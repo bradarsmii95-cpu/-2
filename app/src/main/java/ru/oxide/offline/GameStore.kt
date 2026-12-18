@@ -288,6 +288,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             // Любая попытка поиска запускает общий двухминутный кулдаун.
             db.execSQL("UPDATE profile SET farm_search_ready_at=? WHERE id=1", arrayOf(now + 120L))
             if (Random.nextDouble() >= 0.50) {
+                db.execSQL("UPDATE profile SET hp=100 WHERE id=1")
                 db.setTransactionSuccessful()
                 return FarmerSearchResult(true, "Фармила не встретилась. Повтори поиск через 2 минуты.", emptyList(), emptyMap(), false)
             }
@@ -327,7 +328,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 db.execSQL("DELETE FROM inventory")
                 loot.putAll(carried)
             }
-            db.execSQL("UPDATE profile SET hp=? WHERE id=1", arrayOf(fight.playerFinal.hp))
+            // Бой завершён, персонаж вернулся домой: комфорт базы восстанавливает здоровье.\n            db.execSQL("UPDATE profile SET hp=100 WHERE id=1")
             db.setTransactionSuccessful()
             val resultLines = fight.log + if (won)
                 listOf("🏆 Победа! Добыча фармилы перенесена в рюкзак: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
