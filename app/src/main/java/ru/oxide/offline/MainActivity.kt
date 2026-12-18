@@ -508,39 +508,25 @@ class MainActivity : Activity() {
         Thread {
             var connection: HttpURLConnection? = null
             try {
-                connection = (URL("https://api.github.com/repos/bradarsmii95-cpu/-2/releases/latest").openConnection() as HttpURLConnection).apply {
+                connection = (URL("https://raw.githubusercontent.com/bradarsmii95-cpu/-2/android-offline-mvp/update.json").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 12000
                     readTimeout = 12000
-                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("Cache-Control", "no-cache")
                     setRequestProperty("User-Agent", "Mini-RUST-Android")
-                }
-                if (connection.responseCode == 404) {
-                    setUpdateStatus("Пока нет опубликованных обновлений. Текущая версия установлена.")
-                    return@Thread
                 }
                 if (connection.responseCode !in 200..299) {
                     setUpdateStatus("Не удалось проверить обновления (${connection.responseCode}).")
                     return@Thread
                 }
                 val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                val latest = release.optString("tag_name").removePrefix("v")
+                val latest = release.optString("version")
                 val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
                 if (latest.isBlank() || compareVersions(latest, current) <= 0) {
                     setUpdateStatus("У тебя последняя версия: $current")
                     return@Thread
                 }
-                val assetList = release.optJSONArray("assets")
-                var apkUrl: String? = null
-                if (assetList != null) {
-                    for (i in 0 until assetList.length()) {
-                        val asset = assetList.getJSONObject(i)
-                        if (asset.optString("name") == "oxide-offline.apk") {
-                            apkUrl = asset.optString("browser_download_url")
-                            break
-                        }
-                    }
-                }
+                val apkUrl = release.optString("apk_url").takeIf { it.isNotBlank() }
                 if (apkUrl.isNullOrBlank() || !apkUrl.startsWith("https://")) {
                     setUpdateStatus("Найдена версия $latest, но APK ещё не прикреплён к релизу.")
                     return@Thread
