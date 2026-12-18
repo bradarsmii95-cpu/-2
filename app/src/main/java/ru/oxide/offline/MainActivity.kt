@@ -330,8 +330,8 @@ class MainActivity : Activity() {
     private fun addInfoTile(target: LinearLayout, title: String, iconName: String, detail: String) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(6), dp(6), dp(6), dp(6))
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
         val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
@@ -341,12 +341,12 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 background = ColorDrawable(Color.TRANSPARENT)
                 contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(58)).apply { setMargins(0, 0, 0, dp(2)) })
+            }, LinearLayout.LayoutParams(-1, dp(42)))
         }
-        tile.addView(label(title, 12f, true).apply { gravity = Gravity.CENTER })
-        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            setMargins(dp(3), dp(4), dp(3), dp(5))
+        tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(detail, 9f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(3))
         })
     }
 
@@ -360,8 +360,8 @@ class MainActivity : Activity() {
     ) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(6), dp(6), dp(6), dp(6))
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
         val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
@@ -371,30 +371,34 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 background = ColorDrawable(Color.TRANSPARENT)
                 contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(58)).apply { setMargins(0, 0, 0, dp(2)) })
+            }, LinearLayout.LayoutParams(-1, dp(42)))
         } else {
-            tile.addView(label("◆", 26f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER },
-                LinearLayout.LayoutParams(-1, dp(58)))
+            tile.addView(label("◆", 20f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(-1, dp(42)))
         }
-        tile.addView(label(title, 12f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(detail, 9f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(button(actionText) { action() }.apply {
-            textSize = 10f
+            textSize = 9f
             minWidth = 0
             minimumWidth = 0
-            minHeight = dp(30)
-            minimumHeight = dp(30)
-            setPadding(dp(3), 0, dp(3), 0)
-        }, LinearLayout.LayoutParams(-1, dp(32)).apply { setMargins(0, dp(3), 0, 0) })
-        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            setMargins(dp(3), dp(4), dp(3), dp(5))
+            minHeight = dp(26)
+            minimumHeight = dp(26)
+            setPadding(dp(2), 0, dp(2), 0)
+        }, LinearLayout.LayoutParams(-1, dp(28)).apply { setMargins(0, dp(2), 0, 0) })
+        target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(3))
         })
     }
 
-    private fun addGridRow(target: LinearLayout, first: (LinearLayout) -> Unit, second: (LinearLayout) -> Unit) {
+    private fun addGridRow(target: LinearLayout, vararg cells: (LinearLayout) -> Unit) {
         val row = tileRow()
-        first(row)
-        second(row)
+        cells.forEach { it(row) }
+        repeat((3 - cells.size).coerceAtLeast(0)) {
+            row.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(3))
+            })
+        }
         target.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
 
