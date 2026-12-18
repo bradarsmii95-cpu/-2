@@ -81,7 +81,8 @@ jobs:
                           continue
                       # Install every image from the supplied archives; do not silently discard useful icons.
                       image = Image.open(io.BytesIO(z.read(name))).convert("RGBA")
-                      image.save(out / f"icon_{stem}.webp", "WEBP", quality=88, method=6)
+                      image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+                      image.save(out / f"icon_{stem}.webp", "WEBP", quality=88, method=4)
                       count += 1
           aliases = {
               "bow": "bow_hunting",
