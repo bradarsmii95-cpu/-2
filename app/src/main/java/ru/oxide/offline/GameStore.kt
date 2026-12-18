@@ -97,40 +97,61 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
     }
 
     fun startFarm(): Boolean {
-        if (farmStartedAt() > 0L) return false
-        writableDatabase.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1", arrayOf(System.currentTimeMillis() / 1000L))
-        return true
-    }
-
-    fun claimFarm(): Map<String, Int> {
-        val started = farmStartedAt()
-        if (started <= 0L) return emptyMap()
-        val now = System.currentTimeMillis() / 1000L
-        val seconds = (now - started).coerceIn(0L, 3600L).toInt()
-        if (seconds < 10) return emptyMap()
-        val pickaxe = readableDatabase.rawQuery("SELECT pickaxe_key FROM profile WHERE id=1", null).use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        }
-        val mult = when (pickaxe) { "pickaxe" -> 2.0; "pickaxe_stone" -> 1.5; else -> 1.0 }
-        val minutes = seconds / 60.0
-        val loot = linkedMapOf(
-            "wood" to (minutes * Random.nextInt(110, 141) * mult).roundToInt(),
-            "stone" to (minutes * Random.nextInt(80, 111) * mult).roundToInt(),
-            "ore_metal" to (minutes * Random.nextInt(35, 56) * mult).roundToInt(),
-            "cloth" to (minutes * Random.nextInt(12, 21) * mult).roundToInt()
-        ).filterValues { it > 0 }.toMutableMap()
-        val interval = if (mult >= 2.0) 2.0 else if (mult > 1.0) 2.5 else 3.5
-        val hqm = floor(minutes / interval).toInt()
-        if (hqm > 0) loot["ore_hqm"] = hqm
-
         val db = writableDatabase
         db.beginTransaction()
         try {
-            loot.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) + count) }
-            db.execSQL("UPDATE profile SET farm_started_at=0 WHERE id=1")
+            val started = db.rawQuery("SELECT farm_started_at FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) else 0L
+            }
+            if (started > 0L) return false
+            db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",
+                arrayOf(System.currentTimeMillis() / 1000L))
             db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
-        return loot
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun claimFarm(): Map<String, Int> {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val profile = db.rawQuery(
+                "SELECT farm_started_at, pickaxe_key FROM profile WHERE id=1", null
+            ).use { c ->
+                if (c.moveToFirst()) c.getLong(0) to c.getString(1) else 0L to null
+            }
+            val started = profile.first
+            if (started <= 0L) return emptyMap()
+
+            val now = System.currentTimeMillis() / 1000L
+            val seconds = (now - started).coerceIn(0L, 3600L).toInt()
+            if (seconds < 10) return emptyMap()
+
+            val mult = when (profile.second) {
+                "pickaxe" -> 2.0
+                "pickaxe_stone" -> 1.5
+                else -> 1.0
+            }
+            val minutes = seconds / 60.0
+            val loot = linkedMapOf(
+                "wood" to (minutes * Random.nextInt(110, 141) * mult).roundToInt(),
+                "stone" to (minutes * Random.nextInt(80, 111) * mult).roundToInt(),
+                "ore_metal" to (minutes * Random.nextInt(35, 56) * mult).roundToInt(),
+                "cloth" to (minutes * Random.nextInt(12, 21) * mult).roundToInt()
+            ).filterValues { it > 0 }.toMutableMap()
+            val interval = if (mult >= 2.0) 2.0 else if (mult > 1.0) 2.5 else 3.5
+            val hqm = floor(minutes / interval).toInt()
+            if (hqm > 0) loot["ore_hqm"] = hqm
+
+            loot.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) + count) }
+            db.execSQL("UPDATE profile SET farm_started_at=0 WHERE id=1 AND farm_started_at=?", arrayOf(started))
+            db.setTransactionSuccessful()
+            return loot
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun smelt(ore: String, product: String, orePerUnit: Int = 1): Int {
