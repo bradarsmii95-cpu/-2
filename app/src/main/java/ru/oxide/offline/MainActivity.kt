@@ -32,6 +32,7 @@ import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.VideoView
 import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
@@ -42,6 +43,8 @@ class MainActivity : Activity() {
     private var updateStatus: TextView? = null
     @Volatile private var updateCheckInProgress = false
     private var screenOverlay: FrameLayout? = null
+    private var introVideo: VideoView? = null
+    private var introFinished = false
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
     private var baseSection: String? = null
@@ -94,7 +97,7 @@ class MainActivity : Activity() {
         try {
             hideSystemBars()
             store = GameStore(this)
-            render()
+            showStartupIntro()
             checkForUpdates(silent = true)
         } catch (error: Throwable) {
             android.util.Log.e("OxideOffline", "Startup crash", error)
@@ -115,9 +118,55 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showStartupIntro() {
+        introFinished = false
+        val video = VideoView(this)
+        introVideo = video
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        root.addView(video, FrameLayout.LayoutParams(-1, -1))
+        val skip = Button(this).apply {
+            text = "Пропустить"
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(0xAA20272B.toInt())
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), 0xFF8A969B.toInt())
+            }
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setOnClickListener { finishStartupIntro() }
+        }
+        root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(18), dp(22))
+        })
+        setContentView(root)
+        video.setOnCompletionListener { finishStartupIntro() }
+        video.setOnErrorListener { _, _, _ ->
+            finishStartupIntro()
+            true
+        }
+        video.setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.intro}"))
+        video.setOnPreparedListener { player ->
+            player.isLooping = false
+            video.start()
+        }
+    }
+
+    private fun finishStartupIntro() {
+        if (introFinished) return
+        introFinished = true
+        introVideo?.setOnCompletionListener(null)
+        introVideo?.setOnErrorListener(null)
+        introVideo?.stopPlayback()
+        introVideo = null
+        render()
+    }
+
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        if (!introFinished) introVideo?.start()
         if (::store.isInitialized) startLiveTimers()
         if (::store.isInitialized && store.radDeadline() > 0L) {
             if (store.radDeadline() <= System.currentTimeMillis() / 1000L) {
@@ -133,6 +182,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         timerHandler.removeCallbacks(timerTick)
         timerScheduled = false
+        if (!introFinished) introVideo?.pause()
         super.onPause()
     }
 
@@ -235,7 +285,7 @@ class MainActivity : Activity() {
 
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
-        header.addView(label(if (page == "base") "БАЗА" else "Mini_Rust", 24f, true))
+        header.addView(label(if (page == "base") "БАЗА" else "Mini Rust", 24f, true))
         val hudLevel = baseName(store.baseLevel())
         if (page == "base") {
             header.addView(label("Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
