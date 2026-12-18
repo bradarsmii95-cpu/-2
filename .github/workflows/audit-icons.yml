@@ -1,0 +1,77 @@
+name: Audit game icon archives
+
+on:
+  push:
+    branches: [android-offline-mvp]
+    paths:
+      - '.github/workflows/audit-icons.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: android-offline-mvp
+      - name: Build icon inventory and contact sheets
+        run: |
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from PIL import Image, ImageDraw, ImageFont
+          import json, math
+          out = Path('audit-output')
+          out.mkdir()
+          archives = ['Айтемы.zip', 'Компоненты.zip', 'Ресурсы.zip']
+          manifest = []
+          for archive in archives:
+              with ZipFile(archive) as z:
+                  entries = []
+                  thumbs = []
+                  for info in z.infolist():
+                      if info.is_dir():
+                          continue
+                      name = info.filename
+                      ext = Path(name).suffix.lower()
+                      entries.append({'archive': archive, 'path': name, 'size': info.file_size, 'extension': ext})
+                      if ext not in ('.png', '.jpg', '.jpeg', '.webp'):
+                          continue
+                      try:
+                          import io
+                          im = Image.open(io.BytesIO(z.read(info))).convert('RGBA')
+                          im.thumbnail((112, 92))
+                          tile = Image.new('RGB', (160, 132), '#252a30')
+                          tile.paste(im, ((160-im.width)//2, 4+(92-im.height)//2), im)
+                          d = ImageDraw.Draw(tile)
+                          label = Path(name).name[:23]
+                          d.text((5, 101), label, fill='white')
+                          thumbs.append(tile)
+                      except Exception:
+                          pass
+                  manifest.extend(entries)
+                  if thumbs:
+                      cols = 5
+                      rows = math.ceil(len(thumbs)/cols)
+                      sheet = Image.new('RGB', (cols*160, rows*132), '#171b20')
+                      for i, tile in enumerate(thumbs):
+                          sheet.paste(tile, ((i%cols)*160, (i//cols)*132))
+                      sheet.save(out/(Path(archive).stem+'_contact.jpg'), quality=85)
+          (out/'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
+          (out/'manifest.txt').write_text('\n'.join(f"{x['archive']} | {x['path']} | {x['size']} bytes" for x in manifest))
+          print(f"Files inventoried: {len(manifest)}")
+          for archive in archives:
+              subset = [x for x in manifest if x['archive'] == archive]
+              print(f"{archive}: {len(subset)} files")
+              for item in subset[:35]:
+                  print(f"  {item['path']} ({item['size']} bytes)")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: icon-archive-audit
+          path: audit-output/
+          retention-days: 7
