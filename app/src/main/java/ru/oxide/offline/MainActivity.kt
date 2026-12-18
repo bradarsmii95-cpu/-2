@@ -12,6 +12,11 @@ import java.net.URL
 import android.os.Bundle
 import android.graphics.Typeface
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Color
+import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -27,6 +32,7 @@ class MainActivity : Activity() {
     private var page = "island"
     private var cardTone = 0
     private var updateStatus: TextView? = null
+    private var screenOverlay: FrameLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -156,10 +162,10 @@ class MainActivity : Activity() {
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
         header.addView(label("🏝️ ОСТРОВ", 24f, true))
-        header.addView(label("ВЫЖИВАНИЕ  ·  ОФЛАЙН 0.1.0", 11f, true, 0xFF8FA7AD.toInt()))
+        header.addView(label("MINI_RUST  ·  ОФЛАЙН 0.1.0", 11f, true, 0xFF8FA7AD.toInt()))
         header.addView(label("❤️  ${store.hp()} / 100       🏠  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
-        header.addView(button("🔄 Проверить обновления", transparent = true) { checkForUpdates() })
         updateStatus = label("", 11f, false, 0xFFB8D5D0.toInt()).also { header.addView(it) }
+        header.addView(button("🔄 Проверить обновления", transparent = true) { checkForUpdates() })
         root.addView(header)
 
         val nav = LinearLayout(this).apply {
@@ -178,7 +184,11 @@ class MainActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
-        setContentView(root)
+        val screen = FrameLayout(this)
+        screen.addView(root, FrameLayout.LayoutParams(-1, -1))
+        screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
+        screenOverlay = screen
+        setContentView(screen)
 
         when (page) {
             "bag" -> showBag()
@@ -227,9 +237,9 @@ class MainActivity : Activity() {
                 addView(label("Сбор продолжается: ${elapsed / 60} мин. ${elapsed % 60} сек.", 15f, true))
                 addView(button("📦 Забрать добычу") {
                     val loot = store.claimFarm()
-                    if (loot.isEmpty()) toast("Нужно подождать хотя бы 10 секунд")
-                    else toast(loot.entries.joinToString(" · ") { (id, count) -> "${resourceName(id)} +$count" })
                     render()
+                    if (loot.isEmpty()) toast("Нужно подождать хотя бы 10 секунд")
+                    else showLootFeed(loot)
                 })
             }
         }
@@ -247,9 +257,9 @@ class MainActivity : Activity() {
                     addView(label("Вылазка завершена. Можно забрать добычу.", 14f, true))
                     addView(button("📦 Забрать добычу с дороги") {
                         val loot = store.claimRoad()
-                        if (loot.isEmpty()) toast("Не удалось забрать добычу. Попробуй обновить экран.")
-                        else toast(loot.entries.joinToString(" · ") { (id, count) -> "${resourceName(id)} +$count" })
                         render()
+                        if (loot.isEmpty()) toast("Не удалось забрать добычу. Попробуй обновить экран.")
+                        else showLootFeed(loot)
                     })
                 }
             } else if (readyAt > now) {
@@ -487,6 +497,26 @@ class MainActivity : Activity() {
         }
     }
 
+
+    private fun showLootFeed(loot: Map<String, Int>) {
+        val host = screenOverlay ?: return
+        val feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END; setPadding(dp(8), dp(4), dp(8), dp(4)) }
+        loot.entries.forEach { (id, count) ->
+            val row = TextView(this).apply {
+                text = "${itemEmoji(id)} ${resourceName(id)}  +$count"
+                textSize = 13f; maxLines = 1; setTextColor(Color.WHITE)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                background = GradientDrawable().apply { setColor(0xDD20292D.toInt()); cornerRadius = dp(10).toFloat(); setStroke(dp(1), 0x667F969C) }
+                alpha = 0f; translationX = dp(150).toFloat()
+            }
+            feed.addView(row, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, dp(3), 0, dp(3)) })
+            row.animate().alpha(1f).translationX(0f).setStartDelay((feed.childCount - 1) * 280L).setDuration(320).setInterpolator(DecelerateInterpolator()).start()
+        }
+        val params = FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply { setMargins(dp(6), 0, dp(6), dp(8)) }
+        host.addView(feed, params)
+        feed.postDelayed({ feed.animate().alpha(0f).translationX(dp(100).toFloat()).setDuration(300).withEndAction { host.removeView(feed) }.start() }, 2200L + loot.size * 280L)
+    }
+
     private fun itemEmoji(id: String) = when (id) {
         "pipe" -> "🧰"
         "keycard_green" -> "🟩"
@@ -523,4 +553,32 @@ class MainActivity : Activity() {
 
     private fun toast(message: String) =
         android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
+}
+
+private class SnowOverlay(context: android.content.Context) : View(context) {
+    private data class Flake(var x: Float, var y: Float, val radius: Float, val speed: Float, val drift: Float)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val density = resources.displayMetrics.density
+    private val flakes = ArrayList<Flake>()
+    private var lastFrame = 0L
+    init {
+        isClickable = false; isFocusable = false
+        val random = java.util.Random(27L)
+        repeat(34) { flakes.add(Flake(random.nextFloat(), random.nextFloat(), (1f + random.nextFloat() * 1.5f) * density, (14f + random.nextFloat() * 24f) * density, (random.nextFloat() - 0.5f) * 13f * density)) }
+    }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val now = System.nanoTime()
+        val dt = if (lastFrame == 0L) 0f else ((now - lastFrame) / 1_000_000_000f).coerceAtMost(0.05f)
+        lastFrame = now; paint.alpha = 145
+        val w = width.toFloat().coerceAtLeast(1f); val h = height.toFloat().coerceAtLeast(1f)
+        flakes.forEach { flake ->
+            flake.y += flake.speed * dt / h; flake.x += flake.drift * dt / w
+            if (flake.y > 1.03f) { flake.y = -0.03f; flake.x = (flake.x + 0.31f) % 1f }
+            if (flake.x < -0.03f) flake.x = 1.03f
+            if (flake.x > 1.03f) flake.x = -0.03f
+            canvas.drawCircle(flake.x * w, flake.y * h, flake.radius, paint)
+        }
+        postInvalidateDelayed(33L)
+    }
 }
