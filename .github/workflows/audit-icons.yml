@@ -9,6 +9,7 @@ on:
       - 'Компоненты.zip'
       - 'Ресурсы.zip'
       - 'объекты ,структуры.zip'
+      - 'шмот.zip'
       - 'app/src/main/java/ru/oxide/offline/MainActivity.kt'
       - 'app/src/main/java/ru/oxide/offline/GameStore.kt'
   workflow_dispatch:
@@ -33,7 +34,7 @@ jobs:
           import json, math, re, io
           out = Path('audit-output')
           out.mkdir()
-          archives = ['Айтемы.zip', 'Компоненты.zip', 'Ресурсы.zip', 'объекты ,структуры.zip']
+          archives = ['Айтемы.zip', 'Компоненты.zip', 'Ресурсы.zip', 'объекты ,структуры.zip', 'шмот.zip']
           manifest = []
           images = {}
           for archive in archives:
