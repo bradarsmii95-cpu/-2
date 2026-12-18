@@ -208,7 +208,7 @@ class MainActivity : Activity() {
 
     private fun button(text: String, selected: Boolean = false, transparent: Boolean = false, action: () -> Unit): Button =
         Button(this).apply {
-            this.text = cleanButtonLabel(text)
+            this.text = cleanDisplayText(text)
             isAllCaps = false
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
