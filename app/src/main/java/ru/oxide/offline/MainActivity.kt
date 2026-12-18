@@ -1020,6 +1020,106 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun furnaceIconDrawable(): Int {
+        val candidates = listOf(
+            "furnace", "furnace_small", "furnace_icon", "furnace_smelting",
+            "furnace_wood", "furnace_large"
+        )
+        return candidates.asSequence()
+            .map { resources.getIdentifier("icon_" + it, "drawable", packageName) }
+            .firstOrNull { it != 0 } ?: 0
+    }
+
+    private fun formatFurnaceTime(seconds: Long): String {
+        val safe = seconds.coerceAtLeast(0L)
+        val minutes = safe / 60L
+        val rest = safe % 60L
+        return if (minutes > 0L) "${minutes} мин. ${rest} сек." else "${rest} сек."
+    }
+
+    private fun showFurnace() {
+        val state = store.furnaceSnapshot()
+        card("ПЕЧЬ ДЛЯ ПЛАВКИ", "Переплавка руды и получение ресурсов на складе базы") {
+            addCompactButton(this, "← Назад к разделам базы") {
+                baseSection = null
+                render()
+            }
+            if (!state.built) {
+                val stone = store.storageAmount("stone")
+                val wood = store.storageAmount("wood")
+                val fuel = store.storageAmount("fuel")
+                addView(label("Печь ещё не построена. Для установки нужны:", 13f, true))
+                addView(label("Камень: $stone / 200\nДерево: $wood / 100\nТопливо: $fuel / 50", 13f))
+                if (stone >= 200 && wood >= 100 && fuel >= 50) {
+                    addCompactButton(this, "Построить печь") {
+                        toast(if (store.buildFurnace()) "Печь построена" else "Не удалось построить печь")
+                        render()
+                    }
+                } else {
+                    addView(label("Не хватает ресурсов на складе базы.", 12f, false, 0xFFFFC46B.toInt()))
+                }
+                return@card
+            }
+
+            if (state.burning) {
+                if (state.ready) {
+                    addView(label("Плавка завершена. Результат готов к выгрузке в склад.", 14f, true, 0xFFB8D5D0.toInt()))
+                    addCompactButton(this, "Забрать готовые ресурсы") {
+                        val result = store.collectFurnace()
+                        toast(if (result.isEmpty()) "Плавка ещё не готова" else "Ресурсы выгружены на склад")
+                        render()
+                    }
+                } else {
+                    addView(label("Сейчас плавится: ${when(state.oreType) { "metal" -> "металл"; "sulfur" -> "сера"; "hqm" -> "МВК"; else -> "уголь" }}", 14f, true))
+                    addLiveTimer(this, 14f, true, 0xFFFFD27A.toInt()) {
+                        "Осталось: ${formatFurnaceTime(state.secondsLeft)}"
+                    }
+                    addCompactButton(this, "Обновить статус") { render() }
+                }
+                return@card
+            }
+
+            val wood = store.storageAmount("wood")
+            val metalOre = store.storageAmount("ore_metal")
+            val sulfurOre = store.storageAmount("ore_sulfur")
+            val hqmOre = store.storageAmount("ore_hqm")
+            addView(label("Ресурсы на складе базы", 13f, true))
+            addView(label("Дерево: $wood\nЖелезная руда: $metalOre\nСерная руда: $sulfurOre\nМВК-руда: $hqmOre", 12f))
+            val metalLoad = minOf(200, metalOre, wood)
+            val sulfurLoad = minOf(200, sulfurOre, wood)
+            val hqmLoad = minOf(20, hqmOre, wood / 10)
+            val coalLoad = minOf(200, wood)
+            if (metalLoad > 0) addCompactButton(this, "Плавить металл: $metalLoad шт. · ${formatFurnaceTime((metalLoad * 1.2).toLong())}") {
+                val amount = store.startFurnaceSmelt("metal", metalLoad)
+                toast(if (amount > 0) "Печь загружена: $amount ед. металла" else "Не удалось загрузить печь")
+                render()
+            }
+            if (metalLoad > 50) addCompactButton(this, "Быстрая партия металла: 50 шт.") {
+                val amount = store.startFurnaceSmelt("metal", 50)
+                toast(if (amount > 0) "Печь загружена: $amount ед. металла" else "Не удалось загрузить печь")
+                render()
+            }
+            if (sulfurLoad > 0) addCompactButton(this, "Плавить серу: $sulfurLoad шт. · ${formatFurnaceTime((sulfurLoad * 1.2).toLong())}") {
+                val amount = store.startFurnaceSmelt("sulfur", sulfurLoad)
+                toast(if (amount > 0) "Печь загружена: $amount ед. серы" else "Не удалось загрузить печь")
+                render()
+            }
+            if (hqmLoad > 0) addCompactButton(this, "Плавить МВК: $hqmLoad шт. · ${formatFurnaceTime((hqmLoad * 12.0).toLong())}") {
+                val amount = store.startFurnaceSmelt("hqm", hqmLoad)
+                toast(if (amount > 0) "Печь загружена: $amount ед. МВК" else "Не удалось загрузить печь")
+                render()
+            }
+            if (coalLoad > 0) addCompactButton(this, "Обжечь уголь: $coalLoad дерева") {
+                val amount = store.startFurnaceSmelt("coal", coalLoad)
+                toast(if (amount > 0) "Печь загружена для обжига угля" else "Не удалось загрузить печь")
+                render()
+            }
+            if (metalLoad == 0 && sulfurLoad == 0 && hqmLoad == 0 && coalLoad == 0) {
+                addView(label("На складе нет подходящих ресурсов для загрузки печи.", 12f, false, 0xFFFFC46B.toInt()))
+            }
+        }
+    }
+
     private fun showBase() {
         if(storageCategory!=null) { showStorageCategory(); return }
         // Основные показатели базы вынесены в верхний HUD, здесь оставляем только управление.
@@ -1035,9 +1135,12 @@ class MainActivity : Activity() {
             val row=tileRow()
             addMenuTile(row,"Склад","box_wooden_large","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
             addImageMenuTile(row,"Инвентарь",R.drawable.icon_largebackpack,"Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            val furnaceIcon = furnaceIconDrawable().takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
+            addImageMenuTile(row,"Печь",furnaceIcon,"Плавка руды") { baseSection="furnace"; render() }
             content.addView(row,LinearLayout.LayoutParams(-1,-2))
             return
         }
+        if (selected=="furnace") { showFurnace(); return }
         val storage=selected=="storage"
         val side=if(storage) "storage" else "inventory"
         val entries=if(storage) store.storageInventory() else store.inventory()
