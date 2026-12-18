@@ -198,7 +198,7 @@ class MainActivity : Activity() {
             } else {
                 benchRow.addView(label("🛠️", 17f, true), LinearLayout.LayoutParams(dp(24), dp(24)))
             }
-            benchRow.addView(label("Верстак: \${if (benchLevel == 0) "не установлен" else "Т$benchLevel"}", 13f, true, 0xFFB8D5D0.toInt()))
+            benchRow.addView(label("Верстак: ${if (benchLevel == 0) "не установлен" else "Т$benchLevel"}", 13f, true, 0xFFB8D5D0.toInt()))
             header.addView(benchRow, LinearLayout.LayoutParams(-1, dp(28)))
         }
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
@@ -320,7 +320,7 @@ class MainActivity : Activity() {
             "workbench_t$level", "workbench_$level", "workbench$level",
             "workbench_tier_$level", "workbench_tier$level",
             "workbench_level_$level", "workbench_level$level",
-            "workbench_t\${level}_icon", "workbench"
+            "workbench_t${level}_icon", "workbench"
         )
         return candidates.asSequence()
             .map { resources.getIdentifier("icon_" + it, "drawable", packageName) }
