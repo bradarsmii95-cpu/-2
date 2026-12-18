@@ -474,11 +474,24 @@ class MainActivity : Activity() {
                         if (!store.startFarm()) toast("Сначала заверши текущую вылазку")
                         render()
                     }
-                    addCompactButton(this, "🔎 Искать фармилу") {
-                        toast("Сначала начни сбор ресурсов")
+                    val searchReady = store.farmSearchReadyAt()
+                    if (searchReady > System.currentTimeMillis() / 1000L) {
+                        addCompactButton(this, "⏳ Искать фармилу через ${searchReady - System.currentTimeMillis() / 1000L} сек.") { }
+                        this.getChildAt(childCount - 1).isEnabled = false
+                    } else {
+                        addCompactButton(this, "🔎 Искать фармилу") {
+                            val result = store.searchFarmer()
+                            render()
+                            if (result.battleStarted) {
+                                android.app.AlertDialog.Builder(this@MainActivity)
+                                    .setTitle(result.message)
+                                    .setMessage(result.log.joinToString("\n"))
+                                    .setPositiveButton("Понятно", null)
+                                    .show()
+                            } else toast(result.message)
+                        }
                     }
-                    this.getChildAt(childCount - 1).isEnabled = false
-                    addView(label("10 сек. — 60 мин.", 11f, false, 0xFF9FB2B8.toInt()))
+                    addView(label("Выбери вылазку: сбор ресурсов или поиск фармилы.", 11f, false, 0xFF9FB2B8.toInt()))
                 }
             } else {
                 val elapsed = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
