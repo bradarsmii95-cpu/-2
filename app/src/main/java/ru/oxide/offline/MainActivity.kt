@@ -968,8 +968,7 @@ class MainActivity : Activity() {
         "sewing_kit" to "sewingkit", "sheet_metal" to "sheetmetal",
         "rope" to "rope", "tarp" to "tarp", "tech_parts" to "techparts",
         "basic_blueprint_fragment" to "basicblueprintfragment",
-        "advanced_blueprint_fragment" to "advancedblueprintfragment",
-        "pickaxe" to "pickaxe_iron"
+        "advanced_blueprint_fragment" to "advancedblueprintfragment"
     )
     private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)
     private fun addStorageGroupButtons(target: LinearLayout, side: String) {
