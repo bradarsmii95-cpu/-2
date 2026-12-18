@@ -9,6 +9,7 @@ import android.widget.Toast
 class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirmIntent = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
@@ -18,8 +19,8 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS ->
                 Toast.makeText(context, "Обновление установлено", Toast.LENGTH_LONG).show()
             else -> {
-                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Установка не выполнена"
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                val detail = message?.takeIf { it.isNotBlank() } ?: "без описания от Android"
+                Toast.makeText(context, "Android отклонил установку (код $status): $detail", Toast.LENGTH_LONG).show()
             }
         }
     }
