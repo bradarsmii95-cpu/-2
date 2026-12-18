@@ -1,6 +1,7 @@
 package ru.oxide.offline
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
@@ -31,6 +32,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.VideoView
 import kotlin.math.roundToInt
@@ -285,7 +287,23 @@ class MainActivity : Activity() {
 
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
-        header.addView(label(if (page == "base") "БАЗА" else "Mini Rust", 24f, true))
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(label(if (page == "base") "БАЗА" else "Mini Rust", 24f, true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        val settingsButton = TextView(this).apply {
+            text = "⚙"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            contentDescription = "Настройки"
+            background = resources.getDrawable(R.drawable.button_outline_texture, theme)
+            setOnClickListener { showSettingsDialog() }
+        }
+        titleRow.addView(settingsButton, LinearLayout.LayoutParams(dp(44), dp(40)))
+        header.addView(titleRow, LinearLayout.LayoutParams(-1, dp(44)))
         val hudLevel = baseName(store.baseLevel())
         if (page == "base") {
             header.addView(label("Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
@@ -1651,6 +1669,45 @@ class MainActivity : Activity() {
         "bow" -> "Лук"
         "arrow" -> "Стрелы"
         else -> itemNames[id] ?: id
+    }
+
+    private fun showSettingsDialog() {
+        val prefs = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
+        val musicValue = prefs.getInt("background_music_volume", 70).coerceIn(0, 100)
+        val effectsValue = prefs.getInt("action_sounds_volume", 80).coerceIn(0, 100)
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(4))
+        }
+
+        fun addVolumeControl(title: String, key: String, initialValue: Int) {
+            val valueLabel = label("$title: $initialValue%", 14f, true, 0xFFEAF0F2.toInt())
+            layout.addView(valueLabel, LinearLayout.LayoutParams(-1, -2))
+            val seekBar = SeekBar(this).apply {
+                max = 100
+                progress = initialValue
+                contentDescription = title
+            }
+            seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    valueLabel.text = "$title: $progress%"
+                    if (fromUser) prefs.edit().putInt(key, progress).apply()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+            layout.addView(seekBar, LinearLayout.LayoutParams(-1, dp(44)).apply {
+                bottomMargin = dp(12)
+            })
+        }
+
+        addVolumeControl("Фоновая музыка", "background_music_volume", musicValue)
+        addVolumeControl("Звуки действий", "action_sounds_volume", effectsValue)
+        AlertDialog.Builder(this)
+            .setTitle("Настройки")
+            .setView(layout)
+            .setPositiveButton("Готово", null)
+            .show()
     }
 
     private fun baseName(level: String) = when (level) {
