@@ -328,7 +328,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 db.execSQL("DELETE FROM inventory")
                 loot.putAll(carried)
             }
-            // Бой завершён, персонаж вернулся домой: комфорт базы восстанавливает здоровье.\n            db.execSQL("UPDATE profile SET hp=100 WHERE id=1")
+            // Бой завершён, персонаж вернулся домой: комфорт базы восстанавливает здоровье.
+            db.execSQL("UPDATE profile SET hp=100 WHERE id=1")
             db.setTransactionSuccessful()
             val resultLines = fight.log + if (won)
                 listOf("🏆 Победа! Добыча фармилы перенесена в рюкзак: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
