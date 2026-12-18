@@ -77,13 +77,22 @@ class MainActivity : Activity() {
         heading("Берег")
         note("Ты начинаешь один на незнакомом острове. Собирай ресурсы, готовь снаряжение и укрепляй убежище. Прогресс хранится на устройстве.")
         heading("Добыча ресурсов")
-        action("⛏ Собрать ресурсы") {
-            store.add("wood", 35); store.add("stone", 20); store.add("sulfur", 8)
-            store.add("scrap", 5); store.add("cloth", 4)
-            render()
-        }
-        action("🔎 Осмотреть берег (+ткань и камень)") {
-            store.add("cloth", 8); store.add("stone", 12); render()
+        val started = store.farmStartedAt()
+        if (started == 0L) {
+            action("⛏ Начать фарм") {
+                store.startFarm()
+                render()
+            }
+            note("Фарм идёт по реальному времени. Через 10 секунд можно забрать первую добычу, максимум — за 60 минут.")
+        } else {
+            val elapsed = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
+            note("Фарм продолжается: ${elapsed / 60} мин. ${elapsed % 60} сек.")
+            action("🎒 Завершить фарм и забрать добычу") {
+                val loot = store.claimFarm()
+                if (loot.isEmpty()) toast("Нужно провести на фарме хотя бы 10 секунд")
+                else toast("Добыча получена: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
+                render()
+            }
         }
         action("🎒 Открыть рюкзак") { page = "bag"; render() }
         note("Это базовый игровой каркас. Следом подключим настоящие таблицы предметов, рецепты и графику из архивов проекта.")
@@ -91,7 +100,7 @@ class MainActivity : Activity() {
 
     private fun showBag() {
         heading("Рюкзак")
-        val names = mapOf("wood" to "Дерево", "stone" to "Камень", "cloth" to "Ткань", "scrap" to "Скрап", "sulfur" to "Сера", "metal" to "Металл", "hqm" to "МВК", "fuel" to "Топливо", "food" to "Еда", "bandage" to "Бинты", "pickaxe_stone" to "Каменная кирка")
+        val names = mapOf("wood" to "Дерево", "stone" to "Камень", "cloth" to "Ткань", "scrap" to "Скрап", "sulfur" to "Сера", "metal" to "Металл", "hqm" to "МВК", "fuel" to "Топливо", "food" to "Еда", "bandage" to "Бинты", "pickaxe_stone" to "Каменная кирка", "ore_metal" to "Металлическая руда", "ore_sulfur" to "Серная руда", "ore_hqm" to "МВК-руда")
         store.inventory().forEach { (id, count) -> note("${names[id] ?: id}: $count") }
         if (store.inventory().isEmpty()) note("Рюкзак пуст.")
     }
@@ -102,6 +111,11 @@ class MainActivity : Activity() {
         action("🏹 Каменная кирка — 150 дерева, 100 камня") {
             if (store.spend(mapOf("wood" to 150, "stone" to 100))) store.add("pickaxe_stone", 1)
             else toast("Не хватает ресурсов")
+            render()
+        }
+        action("Экипировать каменную кирку (+50% к фарму)") {
+            if (!store.equipStonePickaxe()) toast("Сначала изготовь каменную кирку")
+            else toast("Кирка экипирована")
             render()
         }
         action("🩹 Бинт — 10 ткани") {
