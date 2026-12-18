@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
     private var expandedEquipmentSide: String? = null
+    private var radiationDialogOpen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -521,6 +522,47 @@ class MainActivity : Activity() {
                 }
             }
         }
+        addFarmTile(farmRow, "🛣️ Бочки", R.drawable.farm_barrels) {
+            addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
+            val now = System.currentTimeMillis() / 1000L
+            val started = store.roadStartedAt()
+            val readyAt = store.roadReadyAt()
+            if (started > 0L) {
+                val elapsed = (now - started).coerceAtLeast(0L)
+                val remaining = (60L - elapsed).coerceAtLeast(0L)
+                if (remaining > 0L) {
+                    addView(label("До возврата: $remaining сек.", 12f, true))
+                    addView(label("Бочки ещё собираются", 11f, false, 0xFF9FB2B8.toInt()))
+                } else {
+                    addView(label("Вылазка завершена", 12f, true))
+                    addCompactButton(this, "📦 Забрать") {
+                        val result = store.claimRoad()
+                        render()
+                        if (!result.attempted) toast(result.message)
+                        else {
+                            toast("🏠 Возвращение на базу: комфорт восстановил здоровье до 100%")
+                            if (result.battleStarted) {
+                                android.app.AlertDialog.Builder(this@MainActivity)
+                                    .setTitle(result.message)
+                                    .setMessage(result.log.joinToString("\n"))
+                                    .setPositiveButton("Понятно", null)
+                                    .show()
+                            } else showLootFeed(result.loot)
+                        }
+                    }
+                }
+            } else if (store.farmStartedAt() > 0L) {
+                addView(label("Сначала вернись с добычи ресурсов", 12f, true, 0xFFD8B58A.toInt()))
+            } else if (readyAt > now) {
+                addView(label("Отдых: ${readyAt - now} сек.", 12f, true))
+            } else {
+                addCompactButton(this, "🚙 В путь · 1 мин.") {
+                    if (!store.startRoad()) toast("Сначала заверши текущую вылазку или дождись окончания отдыха")
+                    render()
+                }
+                addView(label("Скрап, ткань, топливо и редкие находки", 11f, false, 0xFF9FB2B8.toInt()))
+            }
+        }
         addFarmTile(farmRow, "☢️ Вылазка на РТ", R.drawable.farm_resources) {
             addView(label("Цветные комнаты и военные ящики", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
@@ -565,47 +607,6 @@ class MainActivity : Activity() {
                 if (!hasCard) addView(label("Нужна зелёная, синяя или красная карта.", 11f, false, 0xFF9FB2B8.toInt()))
             }
         }
-        addFarmTile(farmRow, "🛣️ Бочки", R.drawable.farm_barrels) {
-            addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
-            val now = System.currentTimeMillis() / 1000L
-            val started = store.roadStartedAt()
-            val readyAt = store.roadReadyAt()
-            if (started > 0L) {
-                val elapsed = (now - started).coerceAtLeast(0L)
-                val remaining = (60L - elapsed).coerceAtLeast(0L)
-                if (remaining > 0L) {
-                    addView(label("До возврата: $remaining сек.", 12f, true))
-                    addView(label("Бочки ещё собираются", 11f, false, 0xFF9FB2B8.toInt()))
-                } else {
-                    addView(label("Вылазка завершена", 12f, true))
-                    addCompactButton(this, "📦 Забрать") {
-                        val result = store.claimRoad()
-                        render()
-                        if (!result.attempted) toast(result.message)
-                        else {
-                            toast("🏠 Возвращение на базу: комфорт восстановил здоровье до 100%")
-                            if (result.battleStarted) {
-                                android.app.AlertDialog.Builder(this@MainActivity)
-                                    .setTitle(result.message)
-                                    .setMessage(result.log.joinToString("\n"))
-                                    .setPositiveButton("Понятно", null)
-                                    .show()
-                            } else showLootFeed(result.loot)
-                        }
-                    }
-                }
-            } else if (store.farmStartedAt() > 0L) {
-                addView(label("Сначала вернись с добычи ресурсов", 12f, true, 0xFFD8B58A.toInt()))
-            } else if (readyAt > now) {
-                addView(label("Отдых: ${readyAt - now} сек.", 12f, true))
-            } else {
-                addCompactButton(this, "🚙 В путь · 1 мин.") {
-                    if (!store.startRoad()) toast("Сначала заверши текущую вылазку или дождись окончания отдыха")
-                    render()
-                }
-                addView(label("Скрап, ткань, топливо и редкие находки", 11f, false, 0xFF9FB2B8.toInt()))
-            }
-        }
         content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(3), 0, dp(5))
         })
@@ -625,7 +626,8 @@ class MainActivity : Activity() {
 
     private fun showRadiationAlert() {
         val deadline = store.radDeadline()
-        if (deadline <= 0L) return
+        if (deadline <= 0L || radiationDialogOpen) return
+        radiationDialogOpen = true
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle("☢️ РАДИАЦИОННАЯ ТРЕВОГА")
             .setMessage("Ты вломился на РТ без хазмата. У тебя 10 секунд, чтобы свалить обратно на базу. Иначе персонаж погибнет от радиации, а рюкзак будет потерян.")
@@ -660,7 +662,10 @@ class MainActivity : Activity() {
                 }
             }
         }
-        dialog.setOnDismissListener { timer.cancel() }
+        dialog.setOnDismissListener {
+            timer.cancel()
+            radiationDialogOpen = false
+        }
         timer.start()
     }
 
