@@ -714,6 +714,18 @@ class MainActivity : Activity() {
                 }
             }
         }
+        val basicRecipes = craftRecipes.filter { it.tier == 0 }
+        card("🧰 Рецепты без верстака", "Базовое снаряжение и материалы") {
+            basicRecipes.forEach { recipe ->
+                val costText = recipe.cost.entries.joinToString(" · ") { "${it.value * recipe.amount} ${resourceName(it.key)}" }
+                addView(label("${recipe.name} — ${costText}", 12f, true))
+                addCompactButton(this, "⚒️ Скрафтить: ${recipe.name}") {
+                    if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}")
+                    else toast("Не хватает ресурсов на складе базы")
+                    render()
+                }
+            }
+        }
         (1..3).forEach { tier ->
             val tierRecipes = craftRecipes.filter { it.tier == tier }
             card("🔧 Рецепты верстака Т$tier", when (tier) {
@@ -746,7 +758,7 @@ class MainActivity : Activity() {
         card("🛠️ Базовый крафт", "Предметы начального уровня") {
             addGridRow(this,
                 { row -> addActionTile(row, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня", "⛏️ Создать") {
-                    if (store.spend(mapOf("wood" to 150, "stone" to 100))) { store.add("pickaxe_stone", 1); toast("Кирка создана") } else toast("Не хватает ресурсов")
+                    if (store.craftItem("pickaxe_stone", 0, mapOf("wood" to 150, "stone" to 100))) toast("Кирка создана") else toast("Не хватает ресурсов на складе базы")
                     render()
                 } },
                 { row -> addActionTile(row, "Экипировка", "pickaxe_stone", "+50% к добыче", "🪓 Экипировать") {
@@ -758,11 +770,11 @@ class MainActivity : Activity() {
         card("🏹 Лук и стрелы", "Оружие из рюкзака используется автоматически в бою") {
             addGridRow(this,
                 { row -> addActionTile(row, "Лук", "bow", "200 дерева · 50 ткани", "🏹 Создать") {
-                    if (store.spend(mapOf("wood" to 200, "cloth" to 50))) { store.add("bow", 1); toast("Лук создан") } else toast("Не хватает ресурсов")
+                    if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30))) toast("Лук создан") else toast("Не хватает ресурсов на складе базы")
                     render()
                 } },
-                { row -> addActionTile(row, "Стрелы ×5", "arrow", "25 дерева · 10 камня", "➶ Создать") {
-                    if (store.spend(mapOf("wood" to 25, "stone" to 10))) { store.add("arrow", 5); toast("Создано 5 стрел") } else toast("Не хватает ресурсов")
+                { row -> addActionTile(row, "Стрелы ×10", "arrow", "30 дерева · 10 камня", "➶ Создать") {
+                    if (store.craftItem("arrow", 0, mapOf("wood" to 30, "stone" to 10), 10)) toast("Создано 10 стрел") else toast("Не хватает ресурсов на складе базы")
                     render()
                 } }
             )
@@ -784,7 +796,7 @@ class MainActivity : Activity() {
         card("❤️ Медицина", "Создание и использование лечения") {
             addGridRow(this,
                 { row -> addActionTile(row, "Бинт", "bandage", "Стоимость: 10 ткани", "🩹 Создать") {
-                    if (store.spend(mapOf("cloth" to 10))) { store.add("bandage", 1); toast("Бинт создан") } else toast("Не хватает ткани")
+                    if (store.craftItem("bandage", 0, mapOf("cloth" to 10))) toast("Бинт создан") else toast("Не хватает ткани на складе базы")
                     render()
                 } },
                 { row -> addActionTile(row, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") {
@@ -852,6 +864,10 @@ class MainActivity : Activity() {
     )
 
     private val craftRecipes = listOf(
+        CraftRecipe("armor_cloth", "Тканевая одежда", 0, 0, mapOf("cloth" to 50)),
+        CraftRecipe("armor_wood", "Деревянная броня", 0, 0, mapOf("wood" to 250, "cloth" to 30)),
+        CraftRecipe("knife_bone", "Костяной нож", 0, 0, mapOf("wood" to 100, "stone" to 50, "cloth" to 15)),
+        CraftRecipe("gunpowder", "Порох", 0, 0, mapOf("sulfur" to 20, "charcoal" to 30), 10),
         CraftRecipe("revolver", "Револьвер", 1, 75, mapOf("pipe" to 1, "cloth" to 25, "metal" to 125, "scrap" to 15)),
         CraftRecipe("ammo_pistol", "Патроны 9мм ×10", 1, 50, mapOf("metal" to 20, "gunpowder" to 10), 10),
         CraftRecipe("molotov", "Коктейль Молотова", 1, 50, mapOf("cloth" to 10, "fuel" to 50)),
@@ -878,7 +894,7 @@ class MainActivity : Activity() {
         Triple("ammo","Патроны","🎯"), Triple("armor","Броня","🛡️"), Triple("medicine","Медицина","❤️"), Triple("equipment","Экипировка","🎒")
     )
     private val categoryItems = mapOf(
-        "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","ore_metal","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign","large_furnace","gunpowder","molotov","satchel","rocket","c4","windmill","battery"),
+        "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","sulfur","charcoal","ore_metal","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign","large_furnace","gunpowder","molotov","satchel","rocket","c4","windmill","battery"),
         "tools" to listOf("pickaxe_stone","pickaxe","knife_bone","knife","harpoon"), "weapons" to listOf("bow","revolver","semi_rifle","smg","ak47"), "ammo" to listOf("arrow","ammo_pistol","ammo_harpoon","ammo_556"),
         "armor" to listOf("hazmat","diving_suit","armor_cloth","armor_wood","armor_roadsign","armor_metal","wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
         "equipment" to listOf("keycard_green","keycard_blue","keycard_red","bed","sleepingbag","stash_small","dropbox")
@@ -891,7 +907,7 @@ class MainActivity : Activity() {
         "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Хазмат","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
         "diving_suit" to "Подводный костюм","large_furnace" to "Большая печь","armor_cloth" to "Тканевая одежда","armor_wood" to "Деревянная броня","armor_roadsign" to "Сет дорожных знаков","armor_metal" to "МВК-броня",
         "revolver" to "Револьвер","ammo_pistol" to "Патроны 9мм","molotov" to "Коктейль Молотова","semi_rifle" to "ПЭшка","smg" to "СМГ","harpoon" to "Подводный гарпун","ammo_harpoon" to "Гарпунные стрелы","pickaxe" to "Железная кирка","knife_bone" to "Костяной нож","satchel" to "Сачель","ak47" to "АК-47","ammo_556" to "Патроны 5.56","rocket" to "Ракета","c4" to "Взрывчатка С4","windmill" to "Ветрогенератор","battery" to "Большой аккумулятор","gunpowder" to "Порох",
-        "rifle_body" to "Корпус винтовки","smg_body" to "Корпус ПП","semi_body" to "Полуавтоматический корпус","sewing_kit" to "Швейный набор","sheet_metal" to "Листовой металл","rope" to "Верёвка","tarp" to "Брезент","tech_parts" to "Технические детали",
+        "sulfur" to "Сера","charcoal" to "Древесный уголь","rifle_body" to "Корпус винтовки","smg_body" to "Корпус ПП","semi_body" to "Полуавтоматический корпус","sewing_kit" to "Швейный набор","sheet_metal" to "Листовой металл","rope" to "Верёвка","tarp" to "Брезент","tech_parts" to "Технические детали",
         "basic_blueprint_fragment" to "Фрагмент чертежа","advanced_blueprint_fragment" to "Продвинутый фрагмент чертежа","bed" to "Кровать","sleepingbag" to "Спальник","stash_small" to "Малый тайник","dropbox" to "Ящик для сброса"
     )
     private val itemIcons = mapOf(
