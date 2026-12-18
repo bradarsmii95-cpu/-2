@@ -23,6 +23,10 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.os.Handler
+import android.os.Looper
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ImageView
@@ -43,6 +47,18 @@ class MainActivity : Activity() {
     private var craftSection: Int? = null
     private var expandedEquipmentSide: String? = null
     private var radiationDialogOpen = false
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private val liveTimers = mutableListOf<Pair<TextView, () -> String>>()
+    private var updatePromptVersion: String? = null
+    private val timerTick = object : Runnable {
+        override fun run() {
+            liveTimers.removeAll { !it.first.isAttachedToWindow }
+            liveTimers.toList().forEach { (view, textProvider) ->
+                if (view.isAttachedToWindow) view.text = textProvider()
+            }
+            if (liveTimers.isNotEmpty()) timerHandler.postDelayed(this, 250L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +66,7 @@ class MainActivity : Activity() {
             hideSystemBars()
             store = GameStore(this)
             render()
+            checkForUpdates(silent = true)
         } catch (error: Throwable) {
             android.util.Log.e("OxideOffline", "Startup crash", error)
             val writer = java.io.StringWriter()
@@ -72,6 +89,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        if (::store.isInitialized) startLiveTimers()
         if (::store.isInitialized && store.radDeadline() > 0L) {
             if (store.radDeadline() <= System.currentTimeMillis() / 1000L) {
                 store.failRadiation()
@@ -81,6 +99,11 @@ class MainActivity : Activity() {
                 showRadiationAlert()
             }
         }
+    }
+
+    override fun onPause() {
+        timerHandler.removeCallbacks(timerTick)
+        super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -165,6 +188,8 @@ class MainActivity : Activity() {
         }
 
     private fun render() {
+        timerHandler.removeCallbacks(timerTick)
+        liveTimers.clear()
         cardTone = 0
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -249,7 +274,7 @@ class MainActivity : Activity() {
             nav.addView(navButton,
                 LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
-        val scroll = ScrollView(this)
+        val scroll = SwipeScrollView(this) { direction -> switchPageBySwipe(direction) }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, dp(18))
@@ -269,6 +294,41 @@ class MainActivity : Activity() {
             "base" -> showBase()
             else -> showIsland()
         }
+    }
+
+
+    private fun addLiveTimer(
+        target: LinearLayout,
+        size: Float = 12f,
+        bold: Boolean = true,
+        color: Int = 0xFFEAF0F2.toInt(),
+        textProvider: () -> String
+    ) {
+        val view = label(textProvider(), size, bold, color)
+        target.addView(view)
+        liveTimers.add(view to textProvider)
+        if (!timerHandler.hasCallbacks(timerTick)) timerHandler.postDelayed(timerTick, 250L)
+    }
+
+    private fun startLiveTimers() {
+        if (liveTimers.isNotEmpty() && !timerHandler.hasCallbacks(timerTick)) {
+            timerHandler.post(timerTick)
+        }
+    }
+
+    private fun switchPageBySwipe(direction: Int) {
+        val pages = listOf("island", "craft", "base")
+        val current = pages.indexOf(page).takeIf { it >= 0 } ?: 0
+        val next = (current + direction).coerceIn(0, pages.lastIndex)
+        if (next == current) return
+        page = pages[next]
+        if (page == "base") {
+            baseSection = null
+            storageCategory = null
+            expandedEquipmentSide = null
+        }
+        if (page == "craft") craftSection = null
+        render()
     }
 
     private fun card(title: String, subtitle: String? = null, body: LinearLayout.() -> Unit) {
@@ -577,7 +637,7 @@ class MainActivity : Activity() {
                     }
                     val searchReady = store.farmSearchReadyAt()
                     if (searchReady > System.currentTimeMillis() / 1000L) {
-                        addCompactButton(this, "⏳ Искать фармилу через ${searchReady - System.currentTimeMillis() / 1000L} сек.") { }
+                        addLiveTimer(this, 12f, true) { "⏳ Искать фармилу через ${(searchReady - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
                         this.getChildAt(childCount - 1).isEnabled = false
                     } else {
                         addCompactButton(this, "🔎 Искать фармилу") {
@@ -598,7 +658,10 @@ class MainActivity : Activity() {
                 val elapsed = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
                 val nowSeconds = System.currentTimeMillis() / 1000L
                 val searchReady = store.farmSearchReadyAt()
-                addView(label("Сбор: ${elapsed / 60} мин. ${elapsed % 60} сек.", 12f, true))
+                addLiveTimer(this, 12f, true) {
+                    val seconds = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
+                    "Сбор: ${seconds / 60} мин. ${seconds % 60} сек."
+                }
                 addCompactButton(this, "🔒 Поиск недоступен во время фарма") { }
                 this.getChildAt(childCount - 1).isEnabled = false
                 addCompactButton(this, "📦 Забрать") {
@@ -622,7 +685,7 @@ class MainActivity : Activity() {
                 val elapsed = (now - started).coerceAtLeast(0L)
                 val remaining = (60L - elapsed).coerceAtLeast(0L)
                 if (remaining > 0L) {
-                    addView(label("До возврата: $remaining сек.", 12f, true))
+                    addLiveTimer(this, 12f, true) { "До возврата: ${(60L - (System.currentTimeMillis() / 1000L - started)).coerceAtLeast(0L)} сек." }
                     addView(label("Бочки ещё собираются", 11f, false, 0xFF9FB2B8.toInt()))
                 } else {
                     addView(label("Вылазка завершена", 12f, true))
@@ -645,7 +708,7 @@ class MainActivity : Activity() {
             } else if (store.farmStartedAt() > 0L || store.radtownStartedAt() > 0L || store.radDeadline() > 0L) {
                 addView(label("Сначала вернись с текущей вылазки", 12f, true, 0xFFD8B58A.toInt()))
             } else if (readyAt > now) {
-                addView(label("Отдых: ${readyAt - now} сек.", 12f, true))
+                addLiveTimer(this, 12f, true) { "Отдых: ${(readyAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
             } else {
                 addCompactButton(this, "🚙 В путь · 1 мин.") {
                     if (!store.startRoad()) toast("Сначала заверши текущую вылазку или дождись окончания отдыха")
@@ -662,7 +725,7 @@ class MainActivity : Activity() {
             val readyAt = store.radtownReadyAt()
             if (dangerUntil > 0L) {
                 val left = (dangerUntil - now).coerceAtLeast(0L)
-                addView(label("☢️ Радиация! Осталось: $left сек.", 12f, true, 0xFFFF7777.toInt()))
+                addLiveTimer(this, 12f, true, 0xFFFF7777.toInt()) { "☢️ Радиация! Осталось: ${(dangerUntil - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
                 addCompactButton(this, "🏃 Срочно вернуться на базу") {
                     if (store.escapeRadiation()) toast("Успел! Но в панике потерял карту.")
                     else { store.failRadiation(); toast("☠️ Время вышло. Персонаж погиб от радиации.") }
@@ -671,7 +734,10 @@ class MainActivity : Activity() {
             } else if (started > 0L) {
                 val elapsed = (now - started).coerceAtLeast(0L)
                 val remaining = (180L - elapsed).coerceAtLeast(0L)
-                addView(label(if (remaining > 0L) "До возвращения: $remaining сек." else "Вылазка завершена", 12f, true))
+                addLiveTimer(this, 12f, true) {
+                    val leftNow = (180L - (System.currentTimeMillis() / 1000L - started)).coerceAtLeast(0L)
+                    if (leftNow > 0L) "До возвращения: $leftNow сек." else "Вылазка завершена"
+                }
                 if (remaining == 0L) addCompactButton(this, "📦 Забрать добычу") {
                     val loot = store.claimRadtown()
                     render()
@@ -679,7 +745,7 @@ class MainActivity : Activity() {
                     else showLootFeed(loot)
                 }
             } else if (readyAt > now) {
-                addView(label("РТ восстанавливается: ${readyAt - now} сек.", 12f, true))
+                addLiveTimer(this, 12f, true) { "РТ восстанавливается: ${(readyAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
             } else {
                 addView(label(if (store.amount("hazmat") > 0) "☣️ Хазмат найден — можно входить" else "⚠️ Хазмата нет. Вход запустит 10-секундную тревогу!", 11f, true,
                     if (store.amount("hazmat") > 0) 0xFF9FB2B8.toInt() else 0xFFFFB45C.toInt()))
@@ -1112,10 +1178,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun checkForUpdates() {
+    private fun checkForUpdates(silent: Boolean = false) {
         if (updateCheckInProgress) return
         updateCheckInProgress = true
-        setUpdateStatus("Проверяю GitHub Releases…")
+        if (!silent) setUpdateStatus("Проверяю наличие обновлений…")
         Thread {
             var connection: HttpURLConnection? = null
             try {
@@ -1127,32 +1193,59 @@ class MainActivity : Activity() {
                     setRequestProperty("User-Agent", "Mini-RUST-Android")
                 }
                 if (connection.responseCode !in 200..299) {
-                    setUpdateStatus("Не удалось проверить обновления (${connection.responseCode}).")
+                    if (!silent) setUpdateStatus("Не удалось проверить обновления (${connection.responseCode}).")
                     return@Thread
                 }
                 val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                val latest = release.optString("version")
+                val latest = release.optString("version").trim()
                 val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
                 if (latest.isBlank() || compareVersions(latest, current) <= 0) {
-                    setUpdateStatus("У тебя последняя версия: $current")
+                    if (!silent) setUpdateStatus("У тебя последняя версия: $current")
                     return@Thread
                 }
-                val apkUrl = release.optString("apk_url").takeIf { it.isNotBlank() }
-                if (apkUrl.isNullOrBlank() || !apkUrl.startsWith("https://")) {
-                    setUpdateStatus("Найдена версия $latest, но APK ещё не прикреплён к релизу.")
-                    return@Thread
+                val apkUrl = release.optString("apk_url").trim()
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    updatePromptVersion = latest
+                    setUpdateStatus("Доступно обновление $latest")
+                    val builder = android.app.AlertDialog.Builder(this)
+                        .setTitle("Доступна новая версия")
+                        .setMessage("Установлена версия $current. Доступна версия $latest.")
+                        .setNegativeButton("Позже", null)
+                    if (apkUrl.startsWith("https://")) {
+                        builder.setPositiveButton("Обновить") { _, _ -> downloadUpdate(apkUrl, latest) }
+                    } else {
+                        builder.setPositiveButton("Понятно", null)
+                            .setMessage("Версия $latest найдена, но APK пока не прикреплён к релизу.")
+                    }
+                    builder.show()
                 }
-                setUpdateStatus("Найдена версия $latest. Загружаю APK…")
-                val apkConnection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+            } catch (_: Exception) {
+                if (!silent) setUpdateStatus("Ошибка проверки: проверь интернет и попробуй ещё раз.")
+            } finally {
+                connection?.disconnect()
+                updateCheckInProgress = false
+            }
+        }.start()
+    }
+
+    private fun downloadUpdate(apkUrl: String, latest: String) {
+        if (updateCheckInProgress) return
+        updateCheckInProgress = true
+        setUpdateStatus("Загружаю обновление $latest…")
+        Thread {
+            var apkConnection: HttpURLConnection? = null
+            try {
+                apkConnection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 30000
                     instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Mini-RUST-Android")
                 }
                 val apkFile = java.io.File(cacheDir, "oxide-update.apk")
                 apkConnection.inputStream.use { input ->
                     apkFile.outputStream().use { output -> input.copyTo(output) }
                 }
-                apkConnection.disconnect()
                 if (apkFile.length() < 100_000L) {
                     apkFile.delete()
                     setUpdateStatus("Файл обновления повреждён или слишком мал.")
@@ -1168,6 +1261,7 @@ class MainActivity : Activity() {
                     setUpdateStatus("APK не распознан или предназначен для другого приложения.")
                     return@Thread
                 }
+                @Suppress("DEPRECATION")
                 val installedInfo = packageManager.getPackageInfo(packageName, archiveFlags)
                 @Suppress("DEPRECATION")
                 val archiveVersion = if (Build.VERSION.SDK_INT >= 28) archiveInfo.longVersionCode else archiveInfo.versionCode.toLong()
@@ -1175,7 +1269,7 @@ class MainActivity : Activity() {
                 val installedVersion = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
                 if (archiveVersion <= installedVersion) {
                     apkFile.delete()
-                    setUpdateStatus("Скачан APK не новее установленного (код $archiveVersion / $installedVersion).")
+                    setUpdateStatus("Скачанный APK не новее установленного.")
                     return@Thread
                 }
                 val signaturesMatch = if (Build.VERSION.SDK_INT >= 28) {
@@ -1193,10 +1287,10 @@ class MainActivity : Activity() {
                     return@Thread
                 }
                 runOnUiThread { installDownloadedUpdate(apkFile) }
-            } catch (e: Exception) {
-                setUpdateStatus("Ошибка проверки: проверь интернет и попробуй ещё раз.")
+            } catch (_: Exception) {
+                setUpdateStatus("Ошибка загрузки обновления. Проверь интернет и попробуй ещё раз.")
             } finally {
-                connection?.disconnect()
+                apkConnection?.disconnect()
                 updateCheckInProgress = false
             }
         }.start()
@@ -1358,6 +1452,53 @@ class MainActivity : Activity() {
 
     private fun toast(message: String) =
         android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
+}
+
+
+private class SwipeScrollView(
+    context: android.content.Context,
+    private val onSwipe: (Int) -> Unit
+) : ScrollView(context) {
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var swipeHandled = false
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                swipeHandled = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - downX
+                val dy = event.y - downY
+                if (kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                    swipeHandled = true
+                    return true
+                }
+            }
+        }
+        return super.onInterceptTouchEvent(event)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_UP -> {
+                if (swipeHandled) {
+                    val dx = event.x - downX
+                    if (kotlin.math.abs(dx) > dpThreshold()) onSwipe(if (dx < 0f) 1 else -1)
+                    swipeHandled = false
+                    return true
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> swipeHandled = false
+        }
+        return super.onTouchEvent(event)
+    }
+
+    private fun dpThreshold(): Float = 72f * resources.displayMetrics.density
 }
 
 private class SnowOverlay(context: android.content.Context) : View(context) {
