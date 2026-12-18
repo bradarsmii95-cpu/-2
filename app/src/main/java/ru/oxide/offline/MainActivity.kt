@@ -181,6 +181,26 @@ class MainActivity : Activity() {
         val hudText = if (page == "base") "❤️  ${store.hp()} / 100       🏠  Уровень: $hudLevel"
             else "❤️  ${store.hp()} / 100       🏠  $hudLevel"
         header.addView(label(hudText, 14f, true, 0xFFB8D5D0.toInt()))
+        if (page == "base") {
+            val benchLevel = store.workbenchLevel()
+            val benchRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(2), dp(1), dp(2), dp(1))
+            }
+            val benchIcon = workbenchIconDrawable(benchLevel.coerceIn(1, 3))
+            if (benchLevel > 0 && benchIcon != 0) {
+                benchRow.addView(ImageView(this).apply {
+                    setImageResource(benchIcon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = "Верстак Т$benchLevel"
+                }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { setMargins(0, 0, dp(6), 0) })
+            } else {
+                benchRow.addView(label("🛠️", 17f, true), LinearLayout.LayoutParams(dp(24), dp(24)))
+            }
+            benchRow.addView(label("Верстак: \${if (benchLevel == 0) "не установлен" else "Т$benchLevel"}", 13f, true, 0xFFB8D5D0.toInt()))
+            header.addView(benchRow, LinearLayout.LayoutParams(-1, dp(28)))
+        }
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
             visibility = View.GONE
             setPadding(0, dp(3), 0, dp(1))
@@ -292,6 +312,47 @@ class MainActivity : Activity() {
     private fun tileRow(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(0, dp(1), 0, dp(1))
+    }
+
+    private fun workbenchIconDrawable(level: Int): Int {
+        if (level <= 0) return 0
+        val candidates = listOf(
+            "workbench_t$level", "workbench_$level", "workbench$level",
+            "workbench_tier_$level", "workbench_tier$level",
+            "workbench_level_$level", "workbench_level$level",
+            "workbench_t\${level}_icon", "workbench"
+        )
+        return candidates.asSequence()
+            .map { resources.getIdentifier("icon_" + it, "drawable", packageName) }
+            .firstOrNull { it != 0 } ?: 0
+    }
+
+    private fun addWorkbenchMenuTile(target: LinearLayout, tier: Int, title: String, detail: String, action: () -> Unit) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        val iconId = workbenchIconDrawable(tier)
+        if (iconId != 0) {
+            tile.addView(ImageView(this).apply {
+                setImageResource(iconId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = title
+            }, LinearLayout.LayoutParams(-1, dp(66)))
+        } else {
+            tile.addView(label("🛠️", 36f, true).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(-1, dp(66)))
+        }
+        tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
+            setMargins(dp(4), dp(4), dp(4), dp(6))
+        })
     }
 
     // Компактная сетка для рюкзака: три почти квадратные плитки в ряд.
@@ -704,9 +765,17 @@ class MainActivity : Activity() {
             card("🛠️ Мастерская", "Выбери раздел крафта") {
                 addView(label("Уровень верстака: ${if (bench == 0) "не установлен" else "Т$bench"}", 13f, true, 0xFFB8D5D0.toInt()))
             }
-            listOf(0 to ("Базовый крафт" to "🧰"), 1 to ("Верстак Т1" to "🔧"), 2 to ("Верстак Т2" to "⚙️"), 3 to ("Верстак Т3" to "🏭")).chunked(2).forEach { group ->
+            listOf(0, 1, 2, 3).chunked(2).forEach { group ->
                 val row = tileRow()
-                group.forEach { (tier, data) -> addMenuTile(row, data.first, data.second, if (tier == 0) "Без верстака" else if (bench >= tier) "Уровень открыт" else "Требуется Т$tier") { craftSection = tier; render() } }
+                group.forEach { tier ->
+                    val title = if (tier == 0) "Базовый крафт" else "Верстак Т$tier"
+                    val detail = if (tier == 0) "Без верстака" else if (bench >= tier) "Уровень открыт" else "Требуется Т$tier"
+                    if (tier == 0) {
+                        addMenuTile(row, title, "🧰", detail) { craftSection = tier; render() }
+                    } else {
+                        addWorkbenchMenuTile(row, tier, title, detail) { craftSection = tier; render() }
+                    }
+                }
                 content.addView(row, LinearLayout.LayoutParams(-1, -2))
             }
             return
@@ -899,7 +968,8 @@ class MainActivity : Activity() {
         "sewing_kit" to "sewingkit", "sheet_metal" to "sheetmetal",
         "rope" to "rope", "tarp" to "tarp", "tech_parts" to "techparts",
         "basic_blueprint_fragment" to "basicblueprintfragment",
-        "advanced_blueprint_fragment" to "advancedblueprintfragment"
+        "advanced_blueprint_fragment" to "advancedblueprintfragment",
+        "pickaxe" to "pickaxe_iron"
     )
     private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)
     private fun addStorageGroupButtons(target: LinearLayout, side: String) {
