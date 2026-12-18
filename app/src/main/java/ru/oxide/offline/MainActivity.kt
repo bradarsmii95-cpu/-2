@@ -254,7 +254,11 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(3), dp(4), dp(3))
         }
-        val image = ImageView(this)
+        val image = ImageView(this).apply {
+            background = null
+            setPadding(0, 0, 0, 0)
+            setBackgroundColor(Color.TRANSPARENT)
+        }
         val resourceId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
         if (resourceId != 0) image.setImageResource(resourceId)
         image.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -387,6 +391,9 @@ class MainActivity : Activity() {
                 val iconId = if (icon == null) 0 else resources.getIdentifier("icon_" + icon, "drawable", packageName)
                 if (iconId != 0) {
                     row.addView(ImageView(this@MainActivity).apply {
+                        background = null
+                        setBackgroundColor(Color.TRANSPARENT)
+                        setPadding(0, 0, 0, 0)
                         setImageResource(iconId)
                         scaleType = ImageView.ScaleType.FIT_CENTER
                     }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(0, 0, dp(8), 0) })
