@@ -53,6 +53,32 @@ jobs:
           cp interface.home_stone.jpg app/src/main/res/drawable-nodpi/home_stone.jpg
           cp interface.home_iron.jpg app/src/main/res/drawable-nodpi/home_iron.jpg
           cp interface.home_mwk.jpg app/src/main/res/drawable-nodpi/home_mwk.jpg
+      - name: Install item, component and resource icons
+        run: |
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from PIL import Image
+          import io, re
+          out = Path("app/src/main/res/drawable-nodpi")
+          out.mkdir(parents=True, exist_ok=True)
+          archives = ["Айтемы.zip", "Компоненты.zip", "Ресурсы.zip"]
+          count = 0
+          for archive in archives:
+              with ZipFile(archive) as z:
+                  for name in z.namelist():
+                      if not name.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                          continue
+                      stem = Path(name).stem.lower()
+                      stem = re.sub(r"[^a-z0-9]+", "_", stem).strip("_")
+                      if not stem:
+                          continue
+                      image = Image.open(io.BytesIO(z.read(name))).convert("RGBA")
+                      image.save(out / f"icon_{stem}.webp", "WEBP", quality=88, method=6)
+                      count += 1
+          print(f"Installed {count} game icons")
+          PY
       - name: Build debug APK
         if: github.event_name != 'workflow_dispatch'
         run: gradle --no-daemon assembleDebug
