@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.CountDownTimer
 import android.provider.Settings
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -511,6 +512,50 @@ class MainActivity : Activity() {
                 }
             }
         }
+        addFarmTile(farmRow, "☢️ Вылазка на РТ", R.drawable.farm_resources) {
+            addView(label("Цветные комнаты и военные ящики", 12f, false, 0xFF9FB2B8.toInt()))
+            val now = System.currentTimeMillis() / 1000L
+            val dangerUntil = store.radDeadline()
+            val started = store.radtownStartedAt()
+            val readyAt = store.radtownReadyAt()
+            if (dangerUntil > 0L) {
+                val left = (dangerUntil - now).coerceAtLeast(0L)
+                addView(label("☢️ Радиация! Осталось: $left сек.", 12f, true, 0xFFFF7777.toInt()))
+                addCompactButton(this, "🏃 Срочно вернуться на базу") {
+                    if (store.escapeRadiation()) toast("Успел! Но в панике потерял карту.")
+                    else { store.failRadiation(); toast("☠️ Время вышло. Персонаж погиб от радиации.") }
+                    render()
+                }
+            } else if (started > 0L) {
+                val elapsed = (now - started).coerceAtLeast(0L)
+                val remaining = (180L - elapsed).coerceAtLeast(0L)
+                addView(label(if (remaining > 0L) "До возвращения: $remaining сек." else "Вылазка завершена", 12f, true))
+                if (remaining == 0L) addCompactButton(this, "📦 Забрать добычу") {
+                    val loot = store.claimRadtown()
+                    render()
+                    if (loot.isEmpty()) toast("Не удалось получить добычу")
+                    else showLootFeed(loot)
+                }
+            } else if (readyAt > now) {
+                addView(label("РТ восстанавливается: ${readyAt - now} сек.", 12f, true))
+            } else {
+                addView(label(if (store.amount("hazmat") > 0) "☣️ Хазмат найден — можно входить" else "⚠️ Хазмата нет. Вход запустит 10-секундную тревогу!", 11f, true,
+                    if (store.amount("hazmat") > 0) 0xFF9FB2B8.toInt() else 0xFFFFB45C.toInt()))
+                val cards = listOf(
+                    "keycard_green" to "🟩 Войти с зелёной картой",
+                    "keycard_blue" to "🟦 Войти с синей картой",
+                    "keycard_red" to "🟥 Войти с красной картой"
+                )
+                var hasCard = false
+                cards.forEach { (key, title) ->
+                    if (store.amount(key) > 0) {
+                        hasCard = true
+                        addCompactButton(this, title) { enterRadtown(key) }
+                    }
+                }
+                if (!hasCard) addView(label("Нужна зелёная, синяя или красная карта.", 11f, false, 0xFF9FB2B8.toInt()))
+            }
+        }
         addFarmTile(farmRow, "🛣️ Бочки", R.drawable.farm_barrels) {
             addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
@@ -558,6 +603,58 @@ class MainActivity : Activity() {
         action("🎒 Открыть рюкзак") { page = "bag"; render() }
     }
 
+    private fun enterRadtown(card: String) {
+        when (store.startRadtown(card)) {
+            "started" -> { toast("☢️ Вход на РТ. Хазмат проверен, карта использована."); render() }
+            "danger" -> { render(); showRadiationAlert() }
+            "no_card" -> toast("Этой карты нет в рюкзаке")
+            "cooldown" -> toast("РТ ещё восстанавливается")
+            "busy" -> toast("Сначала заверши другую вылазку")
+            else -> toast("Не удалось начать вылазку")
+        }
+    }
+
+    private fun showRadiationAlert() {
+        val deadline = store.radDeadline()
+        if (deadline <= 0L) return
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("☢️ РАДИАЦИОННАЯ ТРЕВОГА")
+            .setMessage("Ты вломился на РТ без хазмата. У тебя 10 секунд, чтобы свалить обратно на базу. Иначе персонаж погибнет от радиации, а рюкзак будет потерян.")
+            .setCancelable(false)
+            .setPositiveButton("🏃 БЫСТРО НА БАЗУ", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (store.escapeRadiation()) {
+                    dialog.dismiss()
+                    toast("Успел! Карту выронил в панике.")
+                    render()
+                } else {
+                    store.failRadiation()
+                    dialog.dismiss()
+                    toast("☠️ Время вышло. Персонаж погиб от радиации.")
+                    render()
+                }
+            }
+        }
+        dialog.show()
+        val timer = object : CountDownTimer(((deadline - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)) * 1000L, 250L) {
+            override fun onTick(millisUntilFinished: Long) {
+                if (dialog.isShowing) dialog.setMessage("Ты вломился на РТ без хазмата. Осталось ${(millisUntilFinished + 999L) / 1000L} сек. Беги на базу, пока не поздно!")
+            }
+            override fun onFinish() {
+                if (dialog.isShowing) {
+                    store.failRadiation()
+                    dialog.dismiss()
+                    toast("☠️ Время вышло. Персонаж погиб от радиации.")
+                    render()
+                }
+            }
+        }
+        dialog.setOnDismissListener { timer.cancel() }
+        timer.start()
+    }
+
     private fun showBag() {
         if (storageCategory != null) { showStorageCategory(); return }
         addStoragePanel("inventory", "🎒 Рюкзак", "Предметов: ${store.inventory().values.sum()}") 
@@ -567,7 +664,35 @@ class MainActivity : Activity() {
     }
 
     private fun showCraft() {
-        card("🛠️ Верстак", "Создание полезных предметов") {
+        val bench = store.workbenchLevel()
+        card("🛠️ Верстаки базы", "Один верстак с тремя уровнями улучшения") {
+            val benchText = when (bench) {
+                0 -> "Верстака пока нет. Т1: 50 скрапа · 300 дерева · 100 металла."
+                1 -> "Т1 установлен. Улучшение до Т2: 250 скрапа · 500 металла · 15 МВК."
+                2 -> "Т2 установлен. Улучшение до Т3: 750 скрапа · 1000 металла · 50 МВК."
+                else -> "Т3 установлен. Максимальный уровень."
+            }
+            addView(label("Текущий уровень: ${if (bench == 0) "нет" else "Т$bench"}", 14f, true))
+            addView(label(benchText, 12f, false, 0xFF9FB2B8.toInt()))
+            if (bench < 3) addCompactButton(this, if (bench == 0) "🔨 Собрать верстак Т1" else "⬆️ Улучшить до Т${bench + 1}") {
+                if (store.upgradeWorkbench()) toast("Верстак улучшен до Т${bench + 1}")
+                else toast("Не хватает ресурсов на складе базы")
+                render()
+            }
+        }
+        card("☣️ Химическая защита", "Хазмат защищает от радиации на РТ") {
+            if (bench < 2) {
+                addView(label("🔒 Для крафта хазмата нужен верстак Т2.", 12f, true, 0xFFFFB45C.toInt()))
+            } else {
+                addView(label("Стоимость: 40 ткани · 15 топлива · 50 металла · 10 скрапа", 12f, false, 0xFF9FB2B8.toInt()))
+                addCompactButton(this, "☣️ Скрафтить хазмат") {
+                    if (store.craftHazmat()) toast("Хазмат создан")
+                    else toast("Не хватает ресурсов в рюкзаке")
+                    render()
+                }
+            }
+        }
+        card("🛠️ Базовый крафт", "Предметы начального уровня") {
             addGridRow(this,
                 { row -> addActionTile(row, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня", "⛏️ Создать") {
                     if (store.spend(mapOf("wood" to 150, "stone" to 100))) { store.add("pickaxe_stone", 1); toast("Кирка создана") } else toast("Не хватает ресурсов")
@@ -677,7 +802,7 @@ class MainActivity : Activity() {
     private val categoryItems = mapOf(
         "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","ore_metal","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign"),
         "tools" to listOf("pickaxe_stone","knife","harpoon"), "weapons" to listOf("bow"), "ammo" to listOf("arrow"),
-        "armor" to listOf("wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
+        "armor" to listOf("hazmat","wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
         "equipment" to listOf("keycard_green","bed","sleepingbag","stash_small","dropbox")
     )
     private val itemNames = mapOf(
@@ -685,7 +810,7 @@ class MainActivity : Activity() {
         "ore_metal" to "Металлическая руда","ore_hqm" to "МВК-руда","metal_fragments" to "Фрагменты металла","metal_ore" to "Металлическая руда","hq_metal_ore" to "МВК-руда","lowgradefuel" to "Топливо",
         "bandage" to "Бинт","medkit" to "Аптечка","syringe" to "Шприц","pickaxe_stone" to "Каменная кирка","knife" to "Нож","harpoon" to "Гарпун",
         "bow" to "Лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
-        "keycard_green" to "Зелёная карта","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
+        "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Хазмат","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
         "rifle_body" to "Корпус винтовки","smg_body" to "Корпус ПП","semi_body" to "Полуавтоматический корпус","sewing_kit" to "Швейный набор","sheet_metal" to "Листовой металл","rope" to "Верёвка","tarp" to "Брезент","tech_parts" to "Технические детали",
         "basic_blueprint_fragment" to "Фрагмент чертежа","advanced_blueprint_fragment" to "Продвинутый фрагмент чертежа","bed" to "Кровать","sleepingbag" to "Спальник","stash_small" to "Малый тайник","dropbox" to "Ящик для сброса"
     )
@@ -698,7 +823,7 @@ class MainActivity : Activity() {
         "ore_metal" to "metal_ore", "metal_ore" to "metal_ore",
         "ore_hqm" to "hq_metal_ore",
         "bandage" to "bandage", "pickaxe_stone" to "pickaxe_stone",
-        "bow" to "bow", "arrow" to "arrow", "keycard_green" to "green_keycard",
+        "bow" to "bow", "arrow" to "arrow", "keycard_green" to "green_keycard", "keycard_blue" to "blue_keycard", "keycard_red" to "red_keycard", "hazmat" to "hazmat",
         "pipe" to "metalpipe", "roadsign" to "roadsigns", "gears" to "gears",
         "metal_blade" to "metalblade", "metal_spring" to "metalspring",
         "propanetank" to "propanetank", "rifle_body" to "riflebody",
@@ -999,6 +1124,9 @@ class MainActivity : Activity() {
     private fun itemEmoji(id: String) = when (id) {
         "pipe" -> "🧰"
         "keycard_green" -> "🟩"
+        "keycard_blue" -> "🟦"
+        "keycard_red" -> "🟥"
+        "hazmat" -> "☣️"
         "roadsign" -> "🚧"
         "pickaxe_stone" -> "⛏️"
         "ore_metal" -> "🪨"
@@ -1019,6 +1147,9 @@ class MainActivity : Activity() {
         "ore_metal", "metal_ore" -> "Металлическая руда"
         "pipe" -> "Труба"
         "keycard_green" -> "Зелёная карта"
+        "keycard_blue" -> "Синяя карта"
+        "keycard_red" -> "Красная карта"
+        "hazmat" -> "Хазмат"
         "roadsign" -> "Дорожный знак"
         "gears" -> "Шестерни"
         "metal_blade" -> "Металлическое лезвие"
