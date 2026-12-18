@@ -477,8 +477,8 @@ class MainActivity : Activity() {
             addView(label("Добыча материалов", 12f, false, 0xFF9FB2B8.toInt()))
             val started = store.farmStartedAt()
             if (started == 0L) {
-                if (store.roadStartedAt() > 0L) {
-                    addView(label("Сначала вернись с вылазки за бочками", 12f, true, 0xFFD8B58A.toInt()))
+                if (store.roadStartedAt() > 0L || store.radtownStartedAt() > 0L || store.radDeadline() > 0L) {
+                    addView(label("Сначала вернись с текущей вылазки", 12f, true, 0xFFD8B58A.toInt()))
                 } else {
                     addCompactButton(this, "⛏️ Начать сбор") {
                         if (!store.startFarm()) toast("Сначала заверши текущую вылазку")
@@ -551,8 +551,8 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-            } else if (store.farmStartedAt() > 0L) {
-                addView(label("Сначала вернись с добычи ресурсов", 12f, true, 0xFFD8B58A.toInt()))
+            } else if (store.farmStartedAt() > 0L || store.radtownStartedAt() > 0L || store.radDeadline() > 0L) {
+                addView(label("Сначала вернись с текущей вылазки", 12f, true, 0xFFD8B58A.toInt()))
             } else if (readyAt > now) {
                 addView(label("Отдых: ${readyAt - now} сек.", 12f, true))
             } else {
