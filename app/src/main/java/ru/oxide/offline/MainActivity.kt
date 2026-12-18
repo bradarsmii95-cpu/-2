@@ -302,9 +302,14 @@ class MainActivity : Activity() {
         val level = store.baseLevel()
         card("Убежище", "Текущий уровень: ${baseName(level)}") {
             when (level) {
-                "wood" -> addView(button("Каменное убежище · 1000 дерева") {
-                    if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("stone")
+                "twig" -> addView(button("Деревянное убежище · 1000 дерева") {
+                    if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood")
                     else toast("Нужно 1000 дерева")
+                    render()
+                })
+                "wood" -> addView(button("Каменное убежище · 2500 камня, 500 дерева") {
+                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone")
+                    else toast("Не хватает материалов")
                     render()
                 })
                 "stone" -> addView(button("Металлическое убежище · 2500 камня, 500 дерева") {
@@ -450,6 +455,7 @@ class MainActivity : Activity() {
     }
 
     private fun baseName(level: String) = when (level) {
+        "twig" -> "Соломенное"
         "wood" -> "Деревянное"
         "stone" -> "Каменное"
         "metal" -> "Металлическое"
