@@ -68,7 +68,7 @@ jobs:
           import io, re
           out = Path("app/src/main/res/drawable-nodpi")
           out.mkdir(parents=True, exist_ok=True)
-          archives = ["Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip"]
+          archives = ["Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip", "шмот.zip"]
           count = 0
           for archive in archives:
               with ZipFile(archive) as z:
