@@ -163,7 +163,7 @@ class MainActivity : Activity() {
 
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
-        header.addView(label(if (page == "base") "🏠 БАЗА" else "🏝️ ОСТРОВ", 24f, true))
+        header.addView(label(if (page == "base") "🏠 БАЗА" else "Mini_Rust", 24f, true))
         val hudLevel = baseName(store.baseLevel())
         val hudText = if (page == "base") "❤️  ${store.hp()} / 100       🏠  Уровень: $hudLevel"
             else "❤️  ${store.hp()} / 100       🏠  $hudLevel"
@@ -196,7 +196,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(5), dp(4), dp(5))
             setBackgroundColor(Color.TRANSPARENT)
         }
-        listOf("🏝️ Остров" to "island", "🎒 Рюкзак" to "bag", "🛠️ Крафт" to "craft", "🏠 База" to "base").forEach { (title, key) ->
+        listOf("🏝️ Остров" to "island", "🛠️ Крафт" to "craft", "🏠 База" to "base").forEach { (title, key) ->
             val navButton = Button(this).apply {
                 text = title
                 isAllCaps = false
@@ -219,7 +219,6 @@ class MainActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
-        root.addView(label("MINI_RUST  ·  ОФЛАЙН 0.1.0", 10f, true, 0xFF8FA7AD.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(2), 0, dp(2)) }, LinearLayout.LayoutParams(-1, dp(22)))
         val screen = FrameLayout(this)
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
