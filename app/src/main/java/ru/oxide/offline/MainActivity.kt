@@ -163,7 +163,6 @@ class MainActivity : Activity() {
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
         header.addView(label("🏝️ ОСТРОВ", 24f, true))
-        header.addView(label("MINI_RUST  ·  ОФЛАЙН 0.1.0", 11f, true, 0xFF8FA7AD.toInt()))
         header.addView(label("❤️  ${store.hp()} / 100       🏠  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
         updateStatus = label("", 11f, false, 0xFFB8D5D0.toInt()).also { header.addView(it) }
         header.addView(button("🔄 Проверить обновления", transparent = true) { checkForUpdates() })
@@ -185,6 +184,7 @@ class MainActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
+        root.addView(label("MINI_RUST  ·  ОФЛАЙН 0.1.0", 10f, true, 0xFF8FA7AD.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(2), 0, dp(2)) }, LinearLayout.LayoutParams(-1, dp(22)))
         val screen = FrameLayout(this)
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
@@ -210,19 +210,33 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun addFarmImage(target: LinearLayout, resourceId: Int) {
+    private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, body: LinearLayout.() -> Unit) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                setColor(0xFF353D43.toInt())
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), 0x665F7077)
+            }
+        }
+        tile.addView(label(title, 15f, true))
         val image = ImageView(this).apply {
             setImageResource(resourceId)
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply {
                 setColor(0xFF20272B.toInt())
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = dp(12).toFloat()
             }
             clipToOutline = true
-            contentDescription = "Иллюстрация активности"
+            contentDescription = title
         }
-        target.addView(image, LinearLayout.LayoutParams(-1, dp(112)).apply {
-            setMargins(0, dp(2), 0, dp(9))
+        tile.addView(image, LinearLayout.LayoutParams(-1, dp(132)).apply {
+            setMargins(0, dp(3), 0, dp(7))
+        })
+        tile.body()
+        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            setMargins(dp(3), dp(4), dp(3), dp(7))
         })
     }
 
@@ -241,19 +255,23 @@ class MainActivity : Activity() {
             addView(label("Собирай материалы, развивай убежище и следи за запасами. Сохранение работает локально — интернет не нужен.", 14f))
         }
 
-        card("🌾 Фарм ресурсов", "Время добычи сохраняется даже после закрытия приложения") {
-            addFarmImage(this, R.drawable.farm_resources)
+        val farmRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(2), 0, dp(2))
+        }
+        addFarmTile(farmRow, "🌾 Ресурсы", R.drawable.farm_resources) {
+            addView(label("Добыча материалов", 12f, false, 0xFF9FB2B8.toInt()))
             val started = store.farmStartedAt()
             if (started == 0L) {
-                addView(button("⛏️ Начать сбор ресурсов") {
+                addView(button("⛏️ Начать сбор") {
                     store.startFarm()
                     render()
                 })
-                addView(label("Минимум 10 секунд · максимум 60 минут за один заход", 12f, false, 0xFF9FB2B8.toInt()))
+                addView(label("10 сек. — 60 мин.", 11f, false, 0xFF9FB2B8.toInt()))
             } else {
                 val elapsed = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
-                addView(label("Сбор продолжается: ${elapsed / 60} мин. ${elapsed % 60} сек.", 15f, true))
-                addView(button("📦 Забрать добычу") {
+                addView(label("Сбор: ${elapsed / 60} мин. ${elapsed % 60} сек.", 12f, true))
+                addView(button("📦 Забрать") {
                     val loot = store.claimFarm()
                     render()
                     if (loot.isEmpty()) toast("Нужно подождать хотя бы 10 секунд")
@@ -261,8 +279,8 @@ class MainActivity : Activity() {
                 })
             }
         }
-        card("🛣️ Дорога · бочки", "Вылазка на 1 минуту. После возвращения — отдых 5 минут.") {
-            addFarmImage(this, R.drawable.farm_barrels)
+        addFarmTile(farmRow, "🛣️ Бочки", R.drawable.farm_barrels) {
+            addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val started = store.roadStartedAt()
             val readyAt = store.roadReadyAt()
@@ -270,11 +288,11 @@ class MainActivity : Activity() {
                 val elapsed = (now - started).coerceAtLeast(0L)
                 val remaining = (60L - elapsed).coerceAtLeast(0L)
                 if (remaining > 0L) {
-                    addView(label("Ты на дороге. До возвращения: $remaining сек.", 14f, true))
-                    addView(label("Бочки вдоль трассы ещё не все собраны.", 12f, false, 0xFF9FB2B8.toInt()))
+                    addView(label("До возврата: $remaining сек.", 12f, true))
+                    addView(label("Бочки ещё собираются", 11f, false, 0xFF9FB2B8.toInt()))
                 } else {
-                    addView(label("Вылазка завершена. Можно забрать добычу.", 14f, true))
-                    addView(button("📦 Забрать добычу с дороги") {
+                    addView(label("Вылазка завершена", 12f, true))
+                    addView(button("📦 Забрать") {
                         val loot = store.claimRoad()
                         render()
                         if (loot.isEmpty()) toast("Не удалось забрать добычу. Попробуй обновить экран.")
@@ -282,15 +300,18 @@ class MainActivity : Activity() {
                     })
                 }
             } else if (readyAt > now) {
-                addView(label("Бочки ещё не восстановились. Отдых: ${readyAt - now} сек.", 14f, true))
+                addView(label("Отдых: ${readyAt - now} сек.", 12f, true))
             } else {
-                addView(button("🛣 Выйти на дорогу · 1 минута") {
+                addView(button("🚙 В путь · 1 мин.") {
                     if (!store.startRoad()) toast("Дорога пока недоступна")
                     render()
                 })
-                addView(label("Добыча: скрап, ткань, топливо; шанс найти трубу, дорожный знак или зелёную карту.", 12f, false, 0xFF9FB2B8.toInt()))
+                addView(label("Скрап, ткань, топливо и редкие находки", 11f, false, 0xFF9FB2B8.toInt()))
             }
         }
+        content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(0, dp(3), 0, dp(5))
+        })
         action("🎒 Открыть рюкзак") { page = "bag"; render() }
     }
 
