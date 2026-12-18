@@ -8,11 +8,11 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 6) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 7) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked')");
+        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT)");
         db.insert("profile", null, ContentValues().apply {
             put("id", 1); put("hp", 100); put("base_level", "twig")
             put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
@@ -40,6 +40,14 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             db.execSQL("ALTER TABLE profile ADD COLUMN farm_search_ready_at INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE profile ADD COLUMN equipped_weapon TEXT")
             db.execSQL("ALTER TABLE profile ADD COLUMN armor_key TEXT NOT NULL DEFAULT 'naked'")
+        }
+        if (oldVersion < 7) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN workbench_level INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN rad_deadline INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN rad_card TEXT")
+            db.execSQL("ALTER TABLE profile ADD COLUMN radtown_started_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN radtown_ready_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN radtown_card TEXT")
         }
     }
 
@@ -382,7 +390,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 "fuel" to Random.nextInt(5, 16)
             )
             if (Random.nextDouble() < 0.35) roadLoot["pipe"] = 1
-            if (Random.nextDouble() < 0.20) roadLoot["keycard_green"] = 1
+            if (Random.nextDouble() < 0.15) roadLoot["keycard_green"] = 1
+            if (Random.nextDouble() < 0.10) roadLoot["hazmat"] = 1
             if (Random.nextDouble() < 0.15) roadLoot["roadsign"] = 1
 
             val encounter = Random.nextDouble() < 0.25
@@ -450,6 +459,163 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         } finally { db.endTransaction() }
     }
 
+
+    fun workbenchLevel(): Int {
+        readableDatabase.rawQuery("SELECT workbench_level FROM profile WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    fun upgradeWorkbench(): Boolean {
+        val level = workbenchLevel()
+        if (level >= 3) return false
+        val cost = when (level) {
+            0 -> mapOf("scrap" to 50, "wood" to 300, "metal" to 100)
+            1 -> mapOf("scrap" to 250, "metal" to 500, "hqm" to 15)
+            else -> mapOf("scrap" to 750, "metal" to 1000, "hqm" to 50)
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (cost.any { (item, count) -> readAmountFrom(db, "base_storage", item) < count }) return false
+            cost.forEach { (item, count) ->
+                setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) - count)
+            }
+            db.execSQL("UPDATE profile SET workbench_level=? WHERE id=1", arrayOf(level + 1))
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
+    fun craftHazmat(): Boolean {
+        if (workbenchLevel() < 2) return false
+        if (!spend(mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10))) return false
+        add("hazmat", 1)
+        return true
+    }
+
+    fun radDeadline(): Long {
+        readableDatabase.rawQuery("SELECT rad_deadline FROM profile WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) c.getLong(0) else 0L
+        }
+    }
+
+    fun startRadtown(card: String): String {
+        if (card !in listOf("keycard_green", "keycard_blue", "keycard_red")) return "bad_card"
+        if (amount(card) <= 0) return "no_card"
+        val now = System.currentTimeMillis() / 1000L
+        if (radtownStartedAt() > 0L || radDeadline() > now || farmStartedAt() > 0L || roadStartedAt() > 0L) return "busy"
+        if (radtownReadyAt() > now) return "cooldown"
+        if (amount("hazmat") <= 0) {
+            writableDatabase.execSQL("UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1", arrayOf(now + 10L, card))
+            return "danger"
+        }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val available = readAmountFrom(db, "inventory", card)
+            if (available <= 0) return "no_card"
+            setAmountIn(db, "inventory", card, available - 1)
+            db.execSQL("UPDATE profile SET radtown_started_at=?, radtown_card=? WHERE id=1", arrayOf(now, card))
+            db.setTransactionSuccessful()
+            return "started"
+        } finally { db.endTransaction() }
+    }
+
+    fun escapeRadiation(): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val state = db.rawQuery("SELECT rad_deadline, rad_card FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) to c.getString(1) else 0L to null
+            }
+            val now = System.currentTimeMillis() / 1000L
+            if (state.first <= now || state.second.isNullOrBlank()) return false
+            val card = state.second!!
+            setAmountIn(db, "inventory", card, (readAmountFrom(db, "inventory", card) - 1).coerceAtLeast(0))
+            db.execSQL("UPDATE profile SET rad_deadline=0, rad_card=NULL, hp=100 WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
+    fun failRadiation(): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val state = db.rawQuery("SELECT rad_deadline, rad_card FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) to c.getString(1) else 0L to null
+            }
+            val now = System.currentTimeMillis() / 1000L
+            if (state.first <= 0L || now < state.first) return false
+            if (!state.second.isNullOrBlank()) {
+                val card = state.second!!
+                setAmountIn(db, "inventory", card, (readAmountFrom(db, "inventory", card) - 1).coerceAtLeast(0))
+            }
+            db.execSQL("DELETE FROM inventory")
+            db.execSQL("UPDATE profile SET rad_deadline=0, rad_card=NULL, hp=0 WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
+    fun radtownStartedAt(): Long {
+        readableDatabase.rawQuery("SELECT radtown_started_at FROM profile WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) c.getLong(0) else 0L
+        }
+    }
+
+    fun radtownReadyAt(): Long {
+        readableDatabase.rawQuery("SELECT radtown_ready_at FROM profile WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) c.getLong(0) else 0L
+        }
+    }
+
+    fun claimRadtown(): Map<String, Int> {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val state = db.rawQuery("SELECT radtown_started_at, radtown_card FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) to c.getString(1) else 0L to null
+            }
+            val started = state.first
+            val card = state.second
+            val now = System.currentTimeMillis() / 1000L
+            if (started <= 0L || now - started < 180L || card.isNullOrBlank()) return emptyMap()
+            val loot = linkedMapOf(
+                "scrap" to Random.nextInt(60, 121),
+                "pipe" to Random.nextInt(1, 4),
+                "hqm" to Random.nextInt(5, 16)
+            )
+            when (card) {
+                "keycard_green" -> {
+                    loot["scrap"] = loot.getValue("scrap") + Random.nextInt(30, 51)
+                    loot["roadsign"] = Random.nextInt(1, 3)
+                    loot["keycard_blue"] = 1
+                }
+                "keycard_blue" -> {
+                    loot["scrap"] = loot.getValue("scrap") + Random.nextInt(60, 101)
+                    loot["keycard_red"] = 1
+                    if (Random.nextDouble() < 0.50) loot["semi_body"] = 1
+                    if (Random.nextDouble() < 0.50) loot["smg_body"] = 1
+                    if ("semi_body" !in loot && "smg_body" !in loot) loot["semi_body"] = 1
+                }
+                "keycard_red" -> {
+                    loot["scrap"] = loot.getValue("scrap") + Random.nextInt(100, 181)
+                    loot["hqm"] = loot.getValue("hqm") + Random.nextInt(15, 31)
+                    if (Random.nextDouble() < 0.40) loot["rifle_body"] = 1
+                    if (Random.nextDouble() < 0.10) loot["c4"] = 1
+                    else if (Random.nextDouble() < 0.15) loot["rocket"] = 1
+                }
+            }
+            loot.forEach { (item, count) ->
+                setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
+            }
+            db.execSQL("UPDATE profile SET radtown_started_at=0, radtown_card=NULL, radtown_ready_at=?, hp=100 WHERE id=1", arrayOf(now + 900L))
+            db.setTransactionSuccessful()
+            return loot
+        } finally { db.endTransaction() }
+    }
 
     fun smelt(ore: String, product: String, orePerUnit: Int = 1): Int {
         require(orePerUnit > 0)
