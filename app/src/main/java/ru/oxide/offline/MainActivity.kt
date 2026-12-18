@@ -32,6 +32,7 @@ import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
     private lateinit var store: GameStore
