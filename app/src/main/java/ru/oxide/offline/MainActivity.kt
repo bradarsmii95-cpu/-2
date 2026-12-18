@@ -943,14 +943,14 @@ class MainActivity : Activity() {
                 row.addView(ImageView(this).apply {
                     setImageResource(iconId)
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = resourceName(id)
+                    contentDescription = itemNames[id] ?: id
                 }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
             } else {
                 row.addView(label(itemEmoji(id), 18f, true), LinearLayout.LayoutParams(dp(28), dp(28)).apply {
                     rightMargin = dp(8)
                 })
             }
-            row.addView(label("${resourceName(id)}  +$count", 13f, true, Color.WHITE).apply {
+            row.addView(label("${itemNames[id] ?: id}  +$count", 13f, true, Color.WHITE).apply {
                 maxLines = 1
             })
             feed.addView(row, LinearLayout.LayoutParams(-2, -2).apply {
