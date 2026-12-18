@@ -4,19 +4,28 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.random.Random
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 1) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT)")
         db.insert("profile", null, ContentValues().apply {
-            put("id", 1); put("hp", 100); put("base_level", "wood"); put("created_at", System.currentTimeMillis())
+            put("id", 1); put("hp", 100); put("base_level", "wood")
+            put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
         })
         val starter = mapOf("wood" to 250, "stone" to 100, "cloth" to 50, "scrap" to 25, "food" to 5)
         starter.forEach { (key, value) -> setAmount(db, key, value) }
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN farm_started_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN pickaxe_key TEXT")
+        }
+    }
 
     private fun setAmount(db: SQLiteDatabase, item: String, amount: Int) {
         db.insertWithOnConflict("inventory", null, ContentValues().apply {
@@ -39,7 +48,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val db = writableDatabase
         db.beginTransaction()
         try {
-            setAmount(db, item, (readAmount(db, item) + amount))
+            setAmount(db, item, readAmount(db, item) + amount)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
@@ -61,14 +70,14 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
     }
 
-    fun heal(amount: Int) {
-        writableDatabase.execSQL("UPDATE profile SET hp=MIN(100,hp+?) WHERE id=1", arrayOf(amount))
-    }
-
     fun hp(): Int {
         readableDatabase.rawQuery("SELECT hp FROM profile WHERE id=1", null).use { c ->
             return if (c.moveToFirst()) c.getInt(0) else 100
         }
+    }
+
+    fun heal(amount: Int) {
+        writableDatabase.execSQL("UPDATE profile SET hp=MIN(100,hp+?) WHERE id=1", arrayOf(amount))
     }
 
     fun baseLevel(): String {
@@ -79,5 +88,54 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
     fun upgradeBase(next: String) {
         writableDatabase.execSQL("UPDATE profile SET base_level=? WHERE id=1", arrayOf(next))
+    }
+
+    fun farmStartedAt(): Long {
+        readableDatabase.rawQuery("SELECT farm_started_at FROM profile WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) c.getLong(0) else 0L
+        }
+    }
+
+    fun startFarm(): Boolean {
+        if (farmStartedAt() > 0L) return false
+        writableDatabase.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1", arrayOf(System.currentTimeMillis() / 1000L))
+        return true
+    }
+
+    fun claimFarm(): Map<String, Int> {
+        val started = farmStartedAt()
+        if (started <= 0L) return emptyMap()
+        val now = System.currentTimeMillis() / 1000L
+        val seconds = (now - started).coerceIn(0L, 3600L).toInt()
+        if (seconds < 10) return emptyMap()
+        val pickaxe = readableDatabase.rawQuery("SELECT pickaxe_key FROM profile WHERE id=1", null).use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+        val mult = when (pickaxe) { "pickaxe" -> 2.0; "pickaxe_stone" -> 1.5; else -> 1.0 }
+        val minutes = seconds / 60.0
+        val loot = linkedMapOf(
+            "wood" to (minutes * Random.nextInt(110, 141) * mult).roundToInt(),
+            "stone" to (minutes * Random.nextInt(80, 111) * mult).roundToInt(),
+            "ore_metal" to (minutes * Random.nextInt(35, 56) * mult).roundToInt(),
+            "ore_sulfur" to (minutes * Random.nextInt(60, 96) * mult).roundToInt()
+        ).filterValues { it > 0 }.toMutableMap()
+        val interval = if (mult >= 2.0) 2.0 else if (mult > 1.0) 2.5 else 3.5
+        val hqm = floor(minutes / interval).toInt()
+        if (hqm > 0) loot["ore_hqm"] = hqm
+
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            loot.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) + count) }
+            db.execSQL("UPDATE profile SET farm_started_at=0 WHERE id=1")
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        return loot
+    }
+
+    fun equipStonePickaxe(): Boolean {
+        if (amount("pickaxe_stone") <= 0) return false
+        writableDatabase.execSQL("UPDATE profile SET pickaxe_key='pickaxe_stone' WHERE id=1")
+        return true
     }
 }
