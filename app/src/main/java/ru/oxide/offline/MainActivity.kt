@@ -445,7 +445,7 @@ class MainActivity : Activity() {
                     addCompactButton(this, "⛏️ Начать сбор") {
                         if (!store.startFarm()) toast("Сначала заверши текущую вылазку")
                         render()
-                    })
+                    }
                     addView(label("10 сек. — 60 мин.", 11f, false, 0xFF9FB2B8.toInt()))
                 }
             } else {
@@ -456,7 +456,7 @@ class MainActivity : Activity() {
                     render()
                     if (loot.isEmpty()) toast("Нужно подождать хотя бы 10 секунд")
                     else showLootFeed(loot)
-                })
+                }
             }
         }
         addFarmTile(farmRow, "🛣️ Бочки", R.drawable.farm_barrels) {
@@ -477,7 +477,7 @@ class MainActivity : Activity() {
                         render()
                         if (loot.isEmpty()) toast("Не удалось забрать добычу. Попробуй обновить экран.")
                         else showLootFeed(loot)
-                    })
+                    }
                 }
             } else if (store.farmStartedAt() > 0L) {
                 addView(label("Сначала вернись с добычи ресурсов", 12f, true, 0xFFD8B58A.toInt()))
@@ -487,7 +487,7 @@ class MainActivity : Activity() {
                 addCompactButton(this, "🚙 В путь · 1 мин.") {
                     if (!store.startRoad()) toast("Сначала заверши текущую вылазку или дождись окончания отдыха")
                     render()
-                })
+                }
                 addView(label("Скрап, ткань, топливо и редкие находки", 11f, false, 0xFF9FB2B8.toInt()))
             }
         }
