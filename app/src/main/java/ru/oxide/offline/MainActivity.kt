@@ -630,7 +630,7 @@ class MainActivity : Activity() {
         content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(3), 0, dp(5))
         })
-        action("🎒 Открыть рюкзак") { page = "bag"; render() }
+        action("🎒 Открыть рюкзак") { page = "base"; baseSection = "inventory"; storageCategory = null; render() }
     }
 
     private fun enterRadtown(card: String) {
