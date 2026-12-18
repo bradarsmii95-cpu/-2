@@ -37,11 +37,9 @@ class MainActivity : Activity() {
             render()
         } catch (error: Throwable) {
             android.util.Log.e("OxideOffline", "Startup crash", error)
-            val details = android.util.StringBuilderPrinter(java.lang.StringBuilder()).let { printer ->
-                val builder = java.lang.StringBuilder()
-                error.printStackTrace(java.io.PrintWriter(builder))
-                builder.toString()
-            }
+            val writer = java.io.StringWriter()
+            error.printStackTrace(java.io.PrintWriter(writer))
+            val details = writer.toString()
             val message = TextView(this).apply {
                 text = "ОШИБКА ЗАПУСКА\n\n${error.javaClass.name}: ${error.message}\n\n$details"
                 textSize = 13f
