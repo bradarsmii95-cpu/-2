@@ -129,15 +129,16 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
 
-    private fun button(text: String, selected: Boolean = false, action: () -> Unit): Button =
+    private fun button(text: String, selected: Boolean = false, transparent: Boolean = false, action: () -> Unit): Button =
         Button(this).apply {
             this.text = text
             isAllCaps = false
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
-                setColor(if (selected) 0xFF667C78.toInt() else 0xFF454D52.toInt())
+                setColor(if (transparent) 0x00000000 else if (selected) 0xFF667C78.toInt() else 0xFF454D52.toInt())
                 cornerRadius = dp(12).toFloat()
+                if (transparent) setStroke(dp(1), 0x668FA7AD)
             }
             setOnClickListener { action() }
         }
@@ -146,8 +147,9 @@ class MainActivity : Activity() {
         cardTone = 0
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = loadBackground(R.drawable.main_screen, 118)
-                ?: GradientDrawable().apply { setColor(0xFF252D32.toInt()) }
+            // Сильно приглушаем основной фон, чтобы он не спорил с отдельным HUD сверху.
+            background = loadBackground(R.drawable.main_screen, 58)
+                ?: GradientDrawable().apply { setColor(0xFF171D21.toInt()) }
             setPadding(dp(14), dp(12), dp(14), dp(8))
         }
 
@@ -156,7 +158,7 @@ class MainActivity : Activity() {
         header.addView(label("🏝️ ОСТРОВ", 24f, true))
         header.addView(label("ВЫЖИВАНИЕ  ·  ОФЛАЙН 0.1.0", 11f, true, 0xFF8FA7AD.toInt()))
         header.addView(label("❤️  ${store.hp()} / 100       🏠  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
-        header.addView(button("🔄 Проверить обновления") { checkForUpdates() })
+        header.addView(button("🔄 Проверить обновления", transparent = true) { checkForUpdates() })
         updateStatus = label("", 11f, false, 0xFFB8D5D0.toInt()).also { header.addView(it) }
         root.addView(header)
 
@@ -212,15 +214,7 @@ class MainActivity : Activity() {
             addView(label("Собирай материалы, развивай убежище и следи за запасами. Сохранение работает локально — интернет не нужен.", 14f))
         }
 
-        card("📦 Запасы", "Основные ресурсы в рюкзаке") {
-            val resources = listOf("Дерево" to "wood", "Камень" to "stone", "Ткань" to "cloth", "Скрап" to "scrap")
-            resources.forEach { (title, id) ->
-                addView(label("$title: ${store.amount(id)}", 15f, true, 0xFFB8D5D0.toInt()))
-            }
-            addView(label("Еда: ${store.amount("food")}     Металл: ${store.amount("metal")}", 14f))
-        }
-
-        card("🌾 Добыча", "Время добычи сохраняется даже после закрытия приложения") {
+        card("🌾 Фарм ресурсов", "Время добычи сохраняется даже после закрытия приложения") {
             val started = store.farmStartedAt()
             if (started == 0L) {
                 addView(button("⛏️ Начать сбор ресурсов") {
@@ -272,7 +266,13 @@ class MainActivity : Activity() {
     }
 
     private fun showBag() {
-        card("🎒 Рюкзак", "Твои предметы и материалы") {
+        card("📦 Запасы", "Основные ресурсы") {
+            addView(label("🪵 Дерево: ${store.amount("wood")}     🪨 Камень: ${store.amount("stone")}", 15f, true))
+            addView(label("🧵 Ткань: ${store.amount("cloth")}     🔩 Скрап: ${store.amount("scrap")}", 15f, true))
+            addView(label("🍖 Еда: ${store.amount("food")}     ⚙️ Металл: ${store.amount("metal")}", 15f, true))
+            addView(label("💎 МВК: ${store.amount("hqm")}     ⛽ Топливо: ${store.amount("fuel")}", 15f, true))
+        }
+        card("🎒 Рюкзак", "Предметы и материалы") {
             val names = mapOf(
                 "wood" to "Дерево", "stone" to "Камень", "cloth" to "Ткань",
                 "scrap" to "Скрап", "metal" to "Металл", "hqm" to "МВК",
@@ -281,10 +281,11 @@ class MainActivity : Activity() {
                 "pickaxe_stone" to "Каменная кирка", "ore_metal" to "Металлическая руда",
                 "ore_hqm" to "МВК-руда"
             )
-            val items = store.inventory().filterKeys { it in names.keys }
-            if (items.isEmpty()) addView(label("Пока пусто. Отправляйся собирать ресурсы."))
+            val resourceIds = setOf("wood", "stone", "cloth", "scrap", "metal", "hqm", "fuel", "food")
+            val items = store.inventory().filterKeys { it in names.keys && it !in resourceIds }
+            if (items.isEmpty()) addView(label("Особых предметов пока нет. Отправляйся исследовать остров."))
             items.forEach { (id, count) ->
-                addView(label("${names[id] ?: id}     × $count", 15f, true))
+                addView(label("${itemEmoji(id)} ${names[id] ?: id}     × $count", 15f, true))
             }
         }
     }
@@ -486,17 +487,28 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun itemEmoji(id: String) = when (id) {
+        "pipe" -> "🧰"
+        "keycard_green" -> "🟩"
+        "roadsign" -> "🚧"
+        "pickaxe_stone" -> "⛏️"
+        "ore_metal" -> "🪨"
+        "ore_hqm" -> "💎"
+        "bandage" -> "🩹"
+        else -> "📦"
+    }
+
     private fun resourceName(id: String) = when (id) {
-        "wood" -> "Дерево"
-        "stone" -> "Камень"
-        "cloth" -> "Ткань"
-        "scrap" -> "Скрап"
-        "fuel" -> "Топливо"
-        "pipe" -> "Труба"
-        "keycard_green" -> "Зелёная карта"
-        "roadsign" -> "Дорожный знак"
-        "ore_metal" -> "Металлическая руда"
-        "ore_hqm" -> "МВК-руда"
+        "wood" -> "🪵 Дерево"
+        "stone" -> "🪨 Камень"
+        "cloth" -> "🧵 Ткань"
+        "scrap" -> "🔩 Скрап"
+        "fuel" -> "⛽ Топливо"
+        "pipe" -> "🧰 Труба"
+        "keycard_green" -> "🟩 Зелёная карта"
+        "roadsign" -> "🚧 Дорожный знак"
+        "ore_metal" -> "🪨 Металлическая руда"
+        "ore_hqm" -> "💎 МВК-руда"
         else -> id
     }
 
