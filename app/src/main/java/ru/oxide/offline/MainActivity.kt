@@ -118,6 +118,25 @@ class MainActivity : Activity() {
             else toast("Кирка экипирована")
             render()
         }
+        heading("Плавка ресурсов")
+        action("🔥 Переплавить металлическую руду в металл (1:1)") {
+            val count = store.smelt("ore_metal", "metal")
+            if (count == 0) toast("Нет металлической руды")
+            else toast("Получено металла: $count")
+            render()
+        }
+        action("♨ Переплавить серную руду в серу (1:1)") {
+            val count = store.smelt("ore_sulfur", "sulfur")
+            if (count == 0) toast("Нет серной руды")
+            else toast("Получено серы: $count")
+            render()
+        }
+        action("⚙ Переплавить МВК-руду (2:1)") {
+            val count = store.smelt("ore_hqm", "hqm", 2)
+            if (count == 0) toast("Нужно минимум 2 МВК-руды")
+            else toast("Получено МВК: $count")
+            render()
+        }
         action("🩹 Бинт — 10 ткани") {
             if (store.spend(mapOf("cloth" to 10))) store.add("bandage", 1)
             else toast("Не хватает ткани")
@@ -134,19 +153,19 @@ class MainActivity : Activity() {
         val level = store.baseLevel()
         note("Текущий уровень: ${baseName(level)}")
         when (level) {
-            "wood" -> action("Улучшить до каменной базы — 2500 камня и 500 дерева") {
-                if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone")
+            "wood" -> action("Улучшить до каменной базы — 1000 дерева") {
+                if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("stone")
+                else toast("Не хватает ресурсов: нужно 1000 дерева")
+                render()
+            }
+            "stone" -> action("Улучшить до металлической базы — 2500 камня и 500 дерева") {
+                if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("metal")
                 else toast("Не хватает ресурсов: нужно 2500 камня и 500 дерева")
                 render()
             }
-            "stone" -> action("Улучшить до металлической базы — 2000 металла и 500 камня") {
-                if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("metal")
+            "metal" -> action("Улучшить до МВК-бункера — 2000 металла и 500 камня") {
+                if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("hqm")
                 else toast("Не хватает ресурсов: нужно 2000 металла и 500 камня")
-                render()
-            }
-            "metal" -> action("Улучшить до МВК-бункера — 150 МВК и 1000 металла") {
-                if (store.spend(mapOf("hqm" to 150, "metal" to 1000))) store.upgradeBase("hqm")
-                else toast("Не хватает ресурсов: нужно 150 МВК и 1000 металла")
                 render()
             }
             "hqm" -> note("Это максимальный уровень базы.")
