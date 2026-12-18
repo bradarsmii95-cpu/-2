@@ -422,7 +422,7 @@ class MainActivity : Activity() {
             })
         }
 
-        card("♻️ Переработка материалов", "Обрабатывай найденную руду") {
+        card("🔥 Печь", "Переплавляй найденную руду") {
             addView(button("🔥 Переплавить металлическую руду · 1:1") {
                 val count = store.smelt("ore_metal", "metal")
                 if (count == 0) toast("Нет металлической руды") else toast("Получено металла: $count")
