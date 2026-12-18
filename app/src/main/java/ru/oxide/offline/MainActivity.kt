@@ -983,7 +983,7 @@ class MainActivity : Activity() {
     private val itemIcons = mapOf(
         "wood" to "wood", "stone" to "stones", "cloth" to "cloth", "scrap" to "scrap",
         "metal" to "metal_fragments", "metal_fragments" to "metal_fragments",
-        "hqm" to "hq_metal_ore", "hq_metal_ore" to "hq_metal_ore",
+        "hqm" to "metal_refined", "hq_metal_ore" to "hq_metal_ore",
         "fuel" to "lowgradefuel", "lowgradefuel" to "lowgradefuel",
         "food" to "fat_animal", "fat_animal" to "fat_animal",
         "ore_metal" to "metal_ore", "ore_sulfur" to "sulfur_ore", "sulfur" to "sulfur", "charcoal" to "charcoal", "metal_ore" to "metal_ore",
@@ -1327,7 +1327,8 @@ class MainActivity : Activity() {
         "fuel", "lowgradefuel" -> "Топливо"
         "food", "fat_animal" -> "Жир животного"
         "metal", "metal_fragments" -> "Фрагменты металла"
-        "hqm", "hq_metal_ore", "ore_hqm" -> "МВК-руда"
+        "hqm" -> "МВК"
+        "hq_metal_ore", "ore_hqm" -> "МВК-руда"
         "ore_metal", "metal_ore" -> "Металлическая руда"
         "ore_sulfur" -> "Серная руда"
         "pipe" -> "Труба"
