@@ -747,24 +747,16 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             }
             if (active) return 0
             val woodAvailable = readAmountFrom(db, "base_storage", "wood")
-            val (oreKey, oreType, product, cap, woodPerUnit) = when (mode) {
-                "metal" -> arrayOf("ore_metal", "metal", "metal", 200, 1)
-                "sulfur" -> arrayOf("ore_sulfur", "sulfur", "sulfur", 200, 1)
-                "hqm" -> arrayOf("ore_hqm", "hqm", "hqm", 20, 10)
-                "coal" -> arrayOf("", "coal", "charcoal", 200, 1)
-                else -> return 0
-            }.let { a -> FurnaceRecipe(a[0] as String, a[1] as String, a[2] as String, a[3] as Int, a[4] as Int) }
-            val oreAvailable = if (oreKey.isBlank()) Int.MAX_VALUE else readAmountFrom(db, "base_storage", oreKey)
-            val actual = minOf(cap, requested.coerceAtLeast(0), oreAvailable, woodAvailable / woodPerUnit)
+            if (mode != "metal") return 0
+            val oreAvailable = readAmountFrom(db, "base_storage", "ore_metal")
+            val actual = minOf(200, requested.coerceAtLeast(0), oreAvailable, woodAvailable)
             if (actual <= 0) return 0
-            val woodNeeded = actual * woodPerUnit
-            val oreNeeded = if (oreKey.isBlank()) 0 else actual
-            setAmountIn(db, "base_storage", "wood", woodAvailable - woodNeeded)
-            if (oreKey.isNotBlank()) setAmountIn(db, "base_storage", oreKey, oreAvailable - oreNeeded)
-            val duration = (actual * if (mode == "hqm") 12.0 else 1.2).roundToInt().coerceAtLeast(1)
+            setAmountIn(db, "base_storage", "wood", woodAvailable - actual)
+            setAmountIn(db, "base_storage", "ore_metal", oreAvailable - actual)
+            val duration = (actual * 1.2).roundToInt().coerceAtLeast(1)
             db.execSQL(
-                "UPDATE furnace_state SET wood_in=?, ore_type=?, ore_in=?, start_time=?, duration_seconds=?, is_burning=1 WHERE id=1",
-                arrayOf(woodNeeded, oreType, oreNeeded, System.currentTimeMillis() / 1000L, duration)
+                "UPDATE furnace_state SET wood_in=?, ore_type='metal', ore_in=?, start_time=?, duration_seconds=?, is_burning=1 WHERE id=1",
+                arrayOf(actual, actual, System.currentTimeMillis() / 1000L, duration)
             )
             db.setTransactionSuccessful()
             return actual
@@ -782,12 +774,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 else FurnaceSnapshot(true, false, null, 0, 0, 0L, 0)
             }
             if (!state.burning || !state.ready) return emptyMap()
-            val output = linkedMapOf("charcoal" to (state.woodIn * 0.8).roundToInt())
-            when (state.oreType) {
-                "metal" -> output["metal"] = state.oreIn
-                "sulfur" -> output["sulfur"] = state.oreIn
-                "hqm" -> output["hqm"] = state.oreIn
-            }
+            val output = if (state.oreType == "metal") mapOf("metal" to state.oreIn) else emptyMap()
             output.forEach { (item, amount) ->
                 if (amount > 0) setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + amount)
             }
@@ -796,10 +783,6 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             return output
         } finally { db.endTransaction() }
     }
-
-    private data class FurnaceRecipe(
-        val oreKey: String, val oreType: String, val product: String, val cap: Int, val woodPerUnit: Int
-    )
 
     fun smelt(ore: String, product: String, orePerUnit: Int = 1): Int {
         require(orePerUnit > 0)
