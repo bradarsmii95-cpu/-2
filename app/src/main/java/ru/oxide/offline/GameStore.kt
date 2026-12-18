@@ -683,17 +683,17 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
     fun smelt(ore: String, product: String, orePerUnit: Int = 1): Int {
         require(orePerUnit > 0)
-        val available = amount(ore)
+        val available = storageAmount(ore)
         val produced = available / orePerUnit
         if (produced <= 0) return 0
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val current = readAmount(db, ore)
+            val current = readAmountFrom(db, "base_storage", ore)
             val actual = current / orePerUnit
             if (actual <= 0) return 0
-            setAmount(db, ore, current - actual * orePerUnit)
-            setAmount(db, product, readAmount(db, product) + actual)
+            setAmountIn(db, "base_storage", ore, current - actual * orePerUnit)
+            setAmountIn(db, "base_storage", product, readAmountFrom(db, "base_storage", product) + actual)
             db.setTransactionSuccessful()
             return actual
         } finally { db.endTransaction() }
