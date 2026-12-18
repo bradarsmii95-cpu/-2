@@ -694,15 +694,52 @@ class MainActivity : Activity() {
                 render()
             }
         }
-        card("☣️ Химическая защита", "Хазмат защищает от радиации на РТ") {
+        card("☣️ Химическая защита", "Хазмат доступен со второго уровня верстака") {
+            val learned = store.isBlueprintUnlocked("hazmat")
             if (bench < 2) {
-                addView(label("🔒 Для крафта хазмата нужен верстак Т2.", 12f, true, 0xFFFFB45C.toInt()))
+                addView(label("🔒 Нужен верстак Т2.", 12f, true, 0xFFFFB45C.toInt()))
+            } else if (!learned) {
+                addView(label("Чертёж: 75 скрапа. Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.", 12f, false, 0xFF9FB2B8.toInt()))
+                addCompactButton(this, "🔬 Изучить чертёж хазмата · 75 скрапа") {
+                    if (store.learnBlueprint("hazmat", 2, 75)) toast("Чертёж хазмата изучен")
+                    else toast("Не хватает 75 скрапа на складе базы")
+                    render()
+                }
             } else {
-                addView(label("Стоимость: 40 ткани · 15 топлива · 50 металла · 10 скрапа", 12f, false, 0xFF9FB2B8.toInt()))
+                addView(label("Чертёж изучен. Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.", 12f, false, 0xFF9FB2B8.toInt()))
                 addCompactButton(this, "☣️ Скрафтить хазмат") {
-                    if (store.craftHazmat()) toast("Хазмат создан")
+                    if (store.craftHazmat()) toast("Хазмат создан и помещён в рюкзак")
                     else toast("Не хватает ресурсов на складе базы")
                     render()
+                }
+            }
+        }
+        (1..3).forEach { tier ->
+            val tierRecipes = craftRecipes.filter { it.tier == tier }
+            card("🔧 Рецепты верстака Т$tier", when (tier) {
+                1 -> "Револьвер, патроны и коктейль Молотова"
+                2 -> "Оружие, инструменты, медицина и взрывчатка"
+                else -> "Элитное оружие, броня и взрывчатка"
+            }) {
+                tierRecipes.forEach { recipe ->
+                    val learned = store.isBlueprintUnlocked(recipe.id)
+                    val costText = recipe.cost.entries.joinToString(" · ") { "${it.value * recipe.amount} ${resourceName(it.key)}" }
+                    addView(label("${recipe.name} — ${costText}", 12f, true))
+                    if (bench < tier) {
+                        addView(label("🔒 Требуется верстак Т$tier", 11f, false, 0xFFFFB45C.toInt()))
+                    } else if (!learned) {
+                        addCompactButton(this, "🔬 Изучить чертёж · ${recipe.researchCost} скрапа") {
+                            if (store.learnBlueprint(recipe.id, tier, recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен")
+                            else toast("Не хватает скрапа на складе базы")
+                            render()
+                        }
+                    } else {
+                        addCompactButton(this, "⚒️ Скрафтить: ${recipe.name}") {
+                            if (store.craftItem(recipe.id, tier, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}")
+                            else toast("Не хватает ресурсов на складе базы")
+                            render()
+                        }
+                    }
                 }
             }
         }
@@ -809,14 +846,41 @@ class MainActivity : Activity() {
         }
     }
 
-        private val storageCategories = listOf(
+        private data class CraftRecipe(
+        val id: String, val name: String, val tier: Int, val researchCost: Int,
+        val cost: Map<String, Int>, val amount: Int = 1
+    )
+
+    private val craftRecipes = listOf(
+        CraftRecipe("revolver", "Револьвер", 1, 75, mapOf("pipe" to 1, "cloth" to 25, "metal" to 125, "scrap" to 15)),
+        CraftRecipe("ammo_pistol", "Патроны 9мм ×10", 1, 50, mapOf("metal" to 20, "gunpowder" to 10), 10),
+        CraftRecipe("molotov", "Коктейль Молотова", 1, 50, mapOf("cloth" to 10, "fuel" to 50)),
+        CraftRecipe("semi_rifle", "ПЭшка", 2, 175, mapOf("semi_body" to 1, "pipe" to 1, "metal" to 350, "scrap" to 25)),
+        CraftRecipe("smg", "СМГ", 2, 250, mapOf("smg_body" to 1, "pipe" to 2, "metal" to 300, "hqm" to 10, "scrap" to 30)),
+        CraftRecipe("harpoon", "Подводный гарпун", 2, 150, mapOf("pipe" to 1, "metal" to 100, "cloth" to 20)),
+        CraftRecipe("ammo_harpoon", "Гарпунные стрелы ×10", 2, 75, mapOf("metal" to 25, "wood" to 20), 10),
+        CraftRecipe("pickaxe", "Железная кирка", 2, 125, mapOf("wood" to 100, "metal" to 125)),
+        CraftRecipe("knife", "Боевой нож", 2, 125, mapOf("cloth" to 20, "metal" to 100)),
+        CraftRecipe("syringe", "Медшприц", 2, 125, mapOf("cloth" to 15, "metal" to 10, "fuel" to 10)),
+        CraftRecipe("satchel", "Сачель", 2, 150, mapOf("gunpowder" to 240, "metal" to 80, "cloth" to 10)),
+        CraftRecipe("ak47", "АК-47", 3, 750, mapOf("rifle_body" to 1, "pipe" to 2, "wood" to 200, "hqm" to 50, "scrap" to 50)),
+        CraftRecipe("ammo_556", "Патроны 5.56 ×10", 3, 250, mapOf("metal" to 30, "gunpowder" to 20), 10),
+        CraftRecipe("armor_roadsign", "Сет дорожных знаков", 3, 350, mapOf("roadsign" to 3, "cloth" to 40, "metal" to 150)),
+        CraftRecipe("armor_metal", "МВК-броня", 3, 750, mapOf("hqm" to 40, "cloth" to 50, "scrap" to 30)),
+        CraftRecipe("rocket", "Ракета", 3, 500, mapOf("gunpowder" to 650, "pipe" to 2, "metal" to 100, "fuel" to 30)),
+        CraftRecipe("c4", "Взрывчатка С4", 3, 500, mapOf("gunpowder" to 1000, "metal" to 200, "fuel" to 60, "cloth" to 20)),
+        CraftRecipe("windmill", "Ветрогенератор", 3, 300, mapOf("hqm" to 500, "scrap" to 1000)),
+        CraftRecipe("battery", "Большой аккумулятор", 3, 300, mapOf("hqm" to 500, "scrap" to 1000))
+    )
+
+    private val storageCategories = listOf(
         Triple("resources","Ресурсы","🪵"), Triple("tools","Инструменты","⛏️"), Triple("weapons","Оружие","🏹"),
         Triple("ammo","Патроны","🎯"), Triple("armor","Броня","🛡️"), Triple("medicine","Медицина","❤️"), Triple("equipment","Экипировка","🎒")
     )
     private val categoryItems = mapOf(
-        "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","ore_metal","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign","large_furnace"),
-        "tools" to listOf("pickaxe_stone","knife","harpoon"), "weapons" to listOf("bow"), "ammo" to listOf("arrow"),
-        "armor" to listOf("hazmat","diving_suit","wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
+        "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","ore_metal","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign","large_furnace","gunpowder","molotov","satchel","rocket","c4","windmill","battery"),
+        "tools" to listOf("pickaxe_stone","pickaxe","knife_bone","knife","harpoon"), "weapons" to listOf("bow","revolver","semi_rifle","smg","ak47"), "ammo" to listOf("arrow","ammo_pistol","ammo_harpoon","ammo_556"),
+        "armor" to listOf("hazmat","diving_suit","armor_cloth","armor_wood","armor_roadsign","armor_metal","wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
         "equipment" to listOf("keycard_green","keycard_blue","keycard_red","bed","sleepingbag","stash_small","dropbox")
     )
     private val itemNames = mapOf(
@@ -825,7 +889,9 @@ class MainActivity : Activity() {
         "bandage" to "Бинт","medkit" to "Аптечка","syringe" to "Шприц","pickaxe_stone" to "Каменная кирка","knife" to "Нож","harpoon" to "Гарпун",
         "bow" to "Лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
         "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Хазмат","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
-        "diving_suit" to "Подводный костюм","large_furnace" to "Большая печь","rifle_body" to "Корпус винтовки","smg_body" to "Корпус ПП","semi_body" to "Полуавтоматический корпус","sewing_kit" to "Швейный набор","sheet_metal" to "Листовой металл","rope" to "Верёвка","tarp" to "Брезент","tech_parts" to "Технические детали",
+        "diving_suit" to "Подводный костюм","large_furnace" to "Большая печь","armor_cloth" to "Тканевая одежда","armor_wood" to "Деревянная броня","armor_roadsign" to "Сет дорожных знаков","armor_metal" to "МВК-броня",
+        "revolver" to "Револьвер","ammo_pistol" to "Патроны 9мм","molotov" to "Коктейль Молотова","semi_rifle" to "ПЭшка","smg" to "СМГ","harpoon" to "Подводный гарпун","ammo_harpoon" to "Гарпунные стрелы","pickaxe" to "Железная кирка","knife_bone" to "Костяной нож","satchel" to "Сачель","ak47" to "АК-47","ammo_556" to "Патроны 5.56","rocket" to "Ракета","c4" to "Взрывчатка С4","windmill" to "Ветрогенератор","battery" to "Большой аккумулятор","gunpowder" to "Порох",
+        "rifle_body" to "Корпус винтовки","smg_body" to "Корпус ПП","semi_body" to "Полуавтоматический корпус","sewing_kit" to "Швейный набор","sheet_metal" to "Листовой металл","rope" to "Верёвка","tarp" to "Брезент","tech_parts" to "Технические детали",
         "basic_blueprint_fragment" to "Фрагмент чертежа","advanced_blueprint_fragment" to "Продвинутый фрагмент чертежа","bed" to "Кровать","sleepingbag" to "Спальник","stash_small" to "Малый тайник","dropbox" to "Ящик для сброса"
     )
     private val itemIcons = mapOf(
