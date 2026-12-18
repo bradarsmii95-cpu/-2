@@ -685,11 +685,23 @@ class MainActivity : Activity() {
         "basic_blueprint_fragment" to "Фрагмент чертежа","advanced_blueprint_fragment" to "Продвинутый фрагмент чертежа","bed" to "Кровать","sleepingbag" to "Спальник","stash_small" to "Малый тайник","dropbox" to "Ящик для сброса"
     )
     private val itemIcons = mapOf(
-        "wood" to "wood","stone" to "stones","cloth" to "cloth","scrap" to "scrap","metal" to "metal_fragments","hqm" to "hq_metal_ore","fuel" to "lowgradefuel","food" to "fat_animal",
-        "ore_metal" to "metal_ore","ore_hqm" to "hq_metal_ore","bandage" to "bandage","pickaxe_stone" to "pickaxe_stone","bow" to "bow","arrow" to "arrow","keycard_green" to "green_keycard",
-        "pipe" to "metalpipe","roadsign" to "roadsigns","gears" to "gears","metal_blade" to "metalblade","metal_spring" to "metalspring","propanetank" to "propanetank","rifle_body" to "riflebody",
-        "smg_body" to "smgbody","semi_body" to "semibody","sewing_kit" to "sewingkit","sheet_metal" to "sheetmetal","rope" to "rope","tarp" to "tarp","tech_parts" to "techparts",
-        "basic_blueprint_fragment" to "basicblueprintfragment","advanced_blueprint_fragment" to "advancedblueprintfragment"
+        "wood" to "wood", "stone" to "stones", "cloth" to "cloth", "scrap" to "scrap",
+        "metal" to "metal_fragments", "metal_fragments" to "metal_fragments",
+        "hqm" to "hq_metal_ore", "hq_metal_ore" to "hq_metal_ore",
+        "fuel" to "lowgradefuel", "lowgradefuel" to "lowgradefuel",
+        "food" to "fat_animal", "fat_animal" to "fat_animal",
+        "ore_metal" to "metal_ore", "metal_ore" to "metal_ore",
+        "ore_hqm" to "hq_metal_ore",
+        "bandage" to "bandage", "pickaxe_stone" to "pickaxe_stone",
+        "bow" to "bow", "arrow" to "arrow", "keycard_green" to "green_keycard",
+        "pipe" to "metalpipe", "roadsign" to "roadsigns", "gears" to "gears",
+        "metal_blade" to "metalblade", "metal_spring" to "metalspring",
+        "propanetank" to "propanetank", "rifle_body" to "riflebody",
+        "smg_body" to "smgbody", "semi_body" to "semibody",
+        "sewing_kit" to "sewingkit", "sheet_metal" to "sheetmetal",
+        "rope" to "rope", "tarp" to "tarp", "tech_parts" to "techparts",
+        "basic_blueprint_fragment" to "basicblueprintfragment",
+        "advanced_blueprint_fragment" to "advancedblueprintfragment"
     )
     private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)
     private fun addStorageGroupButtons(target: LinearLayout, side: String) {
@@ -982,17 +994,26 @@ class MainActivity : Activity() {
     }
 
     private fun resourceName(id: String) = when (id) {
-        "wood" -> "🪵 Дерево"
-        "stone" -> "🪨 Камень"
-        "cloth" -> "🧵 Ткань"
-        "scrap" -> "🔩 Скрап"
-        "fuel" -> "⛽ Топливо"
-        "pipe" -> "🧰 Труба"
-        "keycard_green" -> "🟩 Зелёная карта"
-        "roadsign" -> "🚧 Дорожный знак"
-        "ore_metal" -> "🪨 Металлическая руда"
-        "ore_hqm" -> "💎 МВК-руда"
-        else -> id
+        "wood" -> "Дерево"
+        "stone" -> "Камень"
+        "cloth" -> "Ткань"
+        "scrap" -> "Скрап"
+        "fuel", "lowgradefuel" -> "Топливо"
+        "food", "fat_animal" -> "Жир животного"
+        "metal", "metal_fragments" -> "Фрагменты металла"
+        "hqm", "hq_metal_ore", "ore_hqm" -> "МВК-руда"
+        "ore_metal", "metal_ore" -> "Металлическая руда"
+        "pipe" -> "Труба"
+        "keycard_green" -> "Зелёная карта"
+        "roadsign" -> "Дорожный знак"
+        "gears" -> "Шестерни"
+        "metal_blade" -> "Металлическое лезвие"
+        "metal_spring" -> "Пружина"
+        "propanetank" -> "Баллон пропана"
+        "bandage" -> "Бинт"
+        "bow" -> "Лук"
+        "arrow" -> "Стрелы"
+        else -> itemNames[id] ?: id
     }
 
     private fun baseName(level: String) = when (level) {
