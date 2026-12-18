@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(7), dp(4), dp(7))
-            background = resources.getDrawable(R.drawable.nav_bar, theme)
+            background = loadBackground(R.drawable.nav_bar_texture, 235) ?: resources.getDrawable(R.drawable.nav_bar, theme)
         }
         listOf("🏝️ Остров" to "island", "🎒 Рюкзак" to "bag", "🛠️ Крафт" to "craft", "🏠 База" to "base").forEach { (title, key) ->
             val navButton = Button(this).apply {
