@@ -539,10 +539,10 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val db = writableDatabase
         db.beginTransaction()
         try {
-            if (cost.any { (resource, amount) -> readAmountFrom(db, "base_storage", resource) < amount * count }) return false
+            if (cost.any { (resource, amount) -> readAmountFrom(db, "base_storage", resource) < amount }) return false
             cost.forEach { (resource, amount) ->
                 setAmountIn(db, "base_storage", resource,
-                    readAmountFrom(db, "base_storage", resource) - amount * count)
+                    readAmountFrom(db, "base_storage", resource) - amount)
             }
             setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
             db.setTransactionSuccessful()
