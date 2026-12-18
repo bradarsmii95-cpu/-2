@@ -153,10 +153,10 @@ class MainActivity : Activity() {
 
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
-        header.addView(label("ОСТРОВ", 24f, true))
+        header.addView(label("🏝️ ОСТРОВ", 24f, true))
         header.addView(label("ВЫЖИВАНИЕ  ·  ОФЛАЙН 0.1.0", 11f, true, 0xFF8FA7AD.toInt()))
-        header.addView(label("❤  ${store.hp()} / 100       ⌂  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
-        header.addView(button("Проверить обновления") { checkForUpdates() })
+        header.addView(label("❤️  ${store.hp()} / 100       🏠  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
+        header.addView(button("🔄 Проверить обновления") { checkForUpdates() })
         updateStatus = label("", 11f, false, 0xFFB8D5D0.toInt()).also { header.addView(it) }
         root.addView(header)
 
@@ -164,7 +164,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(8), 0, dp(8))
         }
-        listOf("Остров" to "island", "Рюкзак" to "bag", "Крафт" to "craft", "База" to "base").forEach { (title, key) ->
+        listOf("🏝️ Остров" to "island", "🎒 Рюкзак" to "bag", "🛠️ Крафт" to "craft", "🏠 База" to "base").forEach { (title, key) ->
             nav.addView(button(title, page == key) { page = key; render() },
                 LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
@@ -208,11 +208,11 @@ class MainActivity : Activity() {
     }
 
     private fun showIsland() {
-        card("Берег", "Ты на острове. Здесь начинается твоя история.") {
+        card("🏝️ Берег", "Ты на острове. Здесь начинается твоя история.") {
             addView(label("Собирай материалы, развивай убежище и следи за запасами. Сохранение работает локально — интернет не нужен.", 14f))
         }
 
-        card("Запасы", "Основные ресурсы в рюкзаке") {
+        card("📦 Запасы", "Основные ресурсы в рюкзаке") {
             val resources = listOf("Дерево" to "wood", "Камень" to "stone", "Ткань" to "cloth", "Скрап" to "scrap")
             resources.forEach { (title, id) ->
                 addView(label("$title: ${store.amount(id)}", 15f, true, 0xFFB8D5D0.toInt()))
@@ -220,10 +220,10 @@ class MainActivity : Activity() {
             addView(label("Еда: ${store.amount("food")}     Металл: ${store.amount("metal")}", 14f))
         }
 
-        card("Добыча", "Время добычи сохраняется даже после закрытия приложения") {
+        card("🌾 Добыча", "Время добычи сохраняется даже после закрытия приложения") {
             val started = store.farmStartedAt()
             if (started == 0L) {
-                addView(button("⛏  Начать сбор ресурсов") {
+                addView(button("⛏️ Начать сбор ресурсов") {
                     store.startFarm()
                     render()
                 })
@@ -231,7 +231,7 @@ class MainActivity : Activity() {
             } else {
                 val elapsed = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
                 addView(label("Сбор продолжается: ${elapsed / 60} мин. ${elapsed % 60} сек.", 15f, true))
-                addView(button("Забрать добычу") {
+                addView(button("📦 Забрать добычу") {
                     val loot = store.claimFarm()
                     if (loot.isEmpty()) toast("Нужно подождать хотя бы 10 секунд")
                     else toast(loot.entries.joinToString(" · ") { (id, count) -> "${resourceName(id)} +$count" })
@@ -239,7 +239,7 @@ class MainActivity : Activity() {
                 })
             }
         }
-        card("Дорога · бочки", "Вылазка на 1 минуту. После возвращения — отдых 5 минут.") {
+        card("🛣️ Дорога · бочки", "Вылазка на 1 минуту. После возвращения — отдых 5 минут.") {
             val now = System.currentTimeMillis() / 1000L
             val started = store.roadStartedAt()
             val readyAt = store.roadReadyAt()
@@ -251,7 +251,7 @@ class MainActivity : Activity() {
                     addView(label("Бочки вдоль трассы ещё не все собраны.", 12f, false, 0xFF9FB2B8.toInt()))
                 } else {
                     addView(label("Вылазка завершена. Можно забрать добычу.", 14f, true))
-                    addView(button("Забрать добычу с дороги") {
+                    addView(button("📦 Забрать добычу с дороги") {
                         val loot = store.claimRoad()
                         if (loot.isEmpty()) toast("Не удалось забрать добычу. Попробуй обновить экран.")
                         else toast(loot.entries.joinToString(" · ") { (id, count) -> "${resourceName(id)} +$count" })
@@ -268,11 +268,11 @@ class MainActivity : Activity() {
                 addView(label("Добыча: скрап, ткань, топливо; шанс найти трубу, дорожный знак или зелёную карту.", 12f, false, 0xFF9FB2B8.toInt()))
             }
         }
-        action("Открыть рюкзак") { page = "bag"; render() }
+        action("🎒 Открыть рюкзак") { page = "bag"; render() }
     }
 
     private fun showBag() {
-        card("Рюкзак", "Твои предметы и материалы") {
+        card("🎒 Рюкзак", "Твои предметы и материалы") {
             val names = mapOf(
                 "wood" to "Дерево", "stone" to "Камень", "cloth" to "Ткань",
                 "scrap" to "Скрап", "metal" to "Металл", "hqm" to "МВК",
@@ -290,46 +290,46 @@ class MainActivity : Activity() {
     }
 
     private fun showCraft() {
-        card("Верстак", "Создание полезных предметов") {
+        card("🛠️ Верстак", "Создание полезных предметов") {
             addView(label("Каменная кирка", 15f, true))
             addView(label("Стоимость: 150 дерева и 100 камня", 13f, false, 0xFF9FB2B8.toInt()))
-            addView(button("Создать кирку") {
+            addView(button("⛏️ Создать кирку") {
                 if (store.spend(mapOf("wood" to 150, "stone" to 100))) {
                     store.add("pickaxe_stone", 1)
                     toast("Кирка создана")
                 } else toast("Не хватает ресурсов")
                 render()
             })
-            addView(button("Экипировать кирку · +50% к добыче") {
+            addView(button("🪓 Экипировать кирку · +50% к добыче") {
                 if (!store.equipStonePickaxe()) toast("Сначала создай кирку")
                 else toast("Кирка экипирована")
                 render()
             })
         }
 
-        card("Переработка материалов", "Обрабатывай найденную руду") {
-            addView(button("Переплавить металлическую руду · 1:1") {
+        card("♻️ Переработка материалов", "Обрабатывай найденную руду") {
+            addView(button("🔥 Переплавить металлическую руду · 1:1") {
                 val count = store.smelt("ore_metal", "metal")
                 if (count == 0) toast("Нет металлической руды") else toast("Получено металла: $count")
                 render()
             })
-            addView(button("Переработать МВК-руду · 2:1") {
+            addView(button("♻️ Переработать МВК-руду · 2:1") {
                 val count = store.smelt("ore_hqm", "hqm", 2)
                 if (count == 0) toast("Нужно минимум 2 МВК-руды") else toast("Получено МВК: $count")
                 render()
             })
         }
 
-        card("Медицина", "Поддерживай здоровье") {
+        card("❤️ Медицина", "Поддерживай здоровье") {
             addView(label("Бинт: 10 ткани", 14f))
-            addView(button("Создать бинт") {
+            addView(button("🩹 Создать бинт") {
                 if (store.spend(mapOf("cloth" to 10))) {
                     store.add("bandage", 1)
                     toast("Бинт создан")
                 } else toast("Не хватает ткани")
                 render()
             })
-            addView(button("Использовать бинт · +15 здоровья") {
+            addView(button("❤️ Использовать бинт · +15 здоровья") {
                 if (store.spend(mapOf("bandage" to 1))) {
                     store.heal(15)
                     toast("Здоровье восстановлено")
@@ -341,7 +341,7 @@ class MainActivity : Activity() {
 
     private fun showBase() {
         val level = store.baseLevel()
-        card("Убежище", "Текущий уровень: ${baseName(level)}") {
+        card("🏠 Убежище", "Текущий уровень: ${baseName(level)}") {
             when (level) {
                 "twig" -> addView(button("Деревянное убежище · 1000 дерева") {
                     if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood")
@@ -366,7 +366,7 @@ class MainActivity : Activity() {
                 "hqm" -> addView(label("Максимальный уровень уже достигнут."))
             }
         }
-        card("Прогресс") {
+        card("📈 Прогресс") {
             addView(label("Уровни убежища и стоимость улучшений перенесены из конфигурации оригинальной игры.", 14f))
         }
     }
