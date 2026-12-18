@@ -349,35 +349,85 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         } finally { db.endTransaction() }
     }
 
-    fun claimRoad(): Map<String, Int> {
+
+    fun claimRoad(): FarmerSearchResult {
         val db = writableDatabase
         db.beginTransaction()
         try {
             val started = db.rawQuery("SELECT road_started_at FROM profile WHERE id=1", null).use { c ->
                 if (c.moveToFirst()) c.getLong(0) else 0L
             }
-            if (started <= 0L) return emptyMap()
+            if (started <= 0L) return FarmerSearchResult(false, "Вылазка не активна.", emptyList(), emptyMap(), false)
             val now = System.currentTimeMillis() / 1000L
-            if (now - started < 60L) return emptyMap()
+            if (now - started < 60L) return FarmerSearchResult(false, "Вылазка ещё не завершена.", emptyList(), emptyMap(), false)
 
-            val loot = linkedMapOf(
+            val roadLoot = linkedMapOf(
                 "scrap" to Random.nextInt(15, 31),
                 "cloth" to Random.nextInt(10, 26),
                 "fuel" to Random.nextInt(5, 16)
             )
-            if (Random.nextDouble() < 0.35) loot["pipe"] = 1
-            if (Random.nextDouble() < 0.20) loot["keycard_green"] = 1
-            if (Random.nextDouble() < 0.15) loot["roadsign"] = 1
+            if (Random.nextDouble() < 0.35) roadLoot["pipe"] = 1
+            if (Random.nextDouble() < 0.20) roadLoot["keycard_green"] = 1
+            if (Random.nextDouble() < 0.15) roadLoot["roadsign"] = 1
 
-            loot.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) + count) }
-            db.execSQL(
-                "UPDATE profile SET road_started_at=0, road_ready_at=? WHERE id=1",
-                arrayOf(now + 300L)
-            )
+            val encounter = Random.nextDouble() < 0.25
+            var report = emptyList<String>()
+            var resultLoot = roadLoot.toMutableMap()
+            var battleStarted = false
+            if (encounter) {
+                val carried = linkedMapOf<String, Int>()
+                db.rawQuery("SELECT item, amount FROM inventory WHERE amount>0", null).use { c ->
+                    while (c.moveToNext()) carried[c.getString(0)] = c.getInt(1)
+                }
+                val profile = db.rawQuery("SELECT equipped_weapon, armor_key, hp FROM profile WHERE id=1", null).use { c ->
+                    if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "naked", c.getInt(2))
+                    else Triple(null, "naked", 100)
+                }
+                val hasBow = profile.first == "bow" && (carried["bow"] ?: 0) > 0
+                val player = Combatant("Ты", profile.third, if (hasBow) "bow" else null,
+                    if (hasBow) (carried["arrow"] ?: 0) else 0,
+                    carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second)
+                val npcBow = Random.nextBoolean()
+                val npc = Combatant(if (npcBow) "Путник с луком" else "Путник без оружия",
+                    Random.nextInt(75, 101), if (npcBow) "bow" else null,
+                    if (npcBow) Random.nextInt(2, 7) else 0,
+                    Random.nextInt(0, 2), 0, "naked")
+                val fight = CombatEngine.resolve(player, npc, "Дорога")
+                battleStarted = true
+                val won = fight.winner == "player"
+                if (won) {
+                    setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
+                    setAmountIn(db, "inventory", "bandage", fight.playerFinal.bandages)
+                    setAmountIn(db, "inventory", "syringe", fight.playerFinal.syringes)
+                    roadLoot.forEach { (k,v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
+                    val npcLoot = linkedMapOf("scrap" to Random.nextInt(5, 21), "cloth" to Random.nextInt(1, 11))
+                    npcLoot.forEach { (k,v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
+                    resultLoot.clear()
+                    roadLoot.forEach { (k,v) -> resultLoot[k] = v }
+                    npcLoot.forEach { (k,v) -> resultLoot[k] = (resultLoot[k] ?: 0) + v }
+                    report = fight.log + listOf("🏆 Победа! Добыча с дороги и противника перенесена в рюкзак: " +
+                        resultLoot.entries.joinToString { "${it.key}: ${it.value}" })
+                } else {
+                    db.execSQL("DELETE FROM inventory")
+                    resultLoot.clear()
+                    resultLoot.putAll(carried)
+                    roadLoot.forEach { (k,v) -> resultLoot[k] = (resultLoot[k] ?: 0) + v }
+                    report = fight.log + listOf("☠️ Поражение. Рюкзак и добыча вылазки потеряны: " +
+                        resultLoot.entries.joinToString { "${it.key}: ${it.value}" })
+                }
+                db.execSQL("UPDATE profile SET hp=? WHERE id=1", arrayOf(fight.playerFinal.hp))
+            } else {
+                roadLoot.forEach { (item, count) ->
+                    setAmount(db, item, readAmount(db, item) + count)
+                }
+            }
+            db.execSQL("UPDATE profile SET road_started_at=0, road_ready_at=? WHERE id=1", arrayOf(now + 300L))
             db.setTransactionSuccessful()
-            return loot
+            return FarmerSearchResult(true, if (battleStarted) "Встреча на дороге" else "Вылазка завершена",
+                report, resultLoot, battleStarted)
         } finally { db.endTransaction() }
     }
+
 
     fun smelt(ore: String, product: String, orePerUnit: Int = 1): Int {
         require(orePerUnit > 0)
