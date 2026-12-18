@@ -117,7 +117,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             "wood" to (minutes * Random.nextInt(110, 141) * mult).roundToInt(),
             "stone" to (minutes * Random.nextInt(80, 111) * mult).roundToInt(),
             "ore_metal" to (minutes * Random.nextInt(35, 56) * mult).roundToInt(),
-            "ore_sulfur" to (minutes * Random.nextInt(60, 96) * mult).roundToInt()
+            "cloth" to (minutes * Random.nextInt(12, 21) * mult).roundToInt()
         ).filterValues { it > 0 }.toMutableMap()
         val interval = if (mult >= 2.0) 2.0 else if (mult > 1.0) 2.5 else 3.5
         val hqm = floor(minutes / interval).toInt()
