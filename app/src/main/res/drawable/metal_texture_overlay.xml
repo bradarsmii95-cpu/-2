@@ -4,12 +4,7 @@
     android:height="180dp"
     android:viewportWidth="360"
     android:viewportHeight="180">
-    <path
-        android:fillColor="@android:color/transparent"
-        android:pathData="M12,12 L348,12 L348,168 L12,168 Z"
-        android:strokeColor="#20D9E0E2"
-        android:strokeWidth="0.5" />
-    <path
+<path
         android:fillColor="@android:color/transparent"
         android:pathData="M18,26 l28,-3 M68,42 l19,1 M112,24 l34,-2 M178,39 l24,-1 M236,25 l38,2 M302,45 l30,-2 M30,72 l20,-2 M86,88 l32,1 M154,70 l20,-2 M218,92 l28,-1 M278,76 l34,2 M42,126 l24,-2 M104,142 l25,1 M170,119 l35,-2 M244,143 l24,-1 M300,124 l30,2"
         android:strokeColor="#22DDE4E5"
