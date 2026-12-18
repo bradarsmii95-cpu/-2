@@ -30,7 +30,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE profile ADD COLUMN road_started_at INTEGER NOT NULL DEFAULT 0")
-            db.execSQL("ALTER TABLE profile ADD COLUMN road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked')
+            db.execSQL("ALTER TABLE profile ADD COLUMN road_ready_at INTEGER NOT NULL DEFAULT 0")
         }
         if (oldVersion < 5) {
             db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
