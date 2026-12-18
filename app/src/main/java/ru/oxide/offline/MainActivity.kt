@@ -285,7 +285,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
-        val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
+        val iconId = itemIconDrawable(iconName.removePrefix("icon_"))
         if (iconId != 0) {
             tile.addView(ImageView(this).apply {
                 setImageResource(iconId)
@@ -911,23 +911,63 @@ class MainActivity : Activity() {
     }
 
 
+    private fun itemIconDrawable(id: String): Int {
+        val candidates = listOfNotNull(itemIcons[id], id).distinct()
+        return candidates.asSequence()
+            .map { resources.getIdentifier("icon_" + it, "drawable", packageName) }
+            .firstOrNull { it != 0 } ?: 0
+    }
+
     private fun showLootFeed(loot: Map<String, Int>) {
         val host = screenOverlay ?: return
-        val feed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END; setPadding(dp(8), dp(4), dp(8), dp(4)) }
-        loot.entries.forEach { (id, count) ->
-            val row = TextView(this).apply {
-                text = "${itemEmoji(id)} ${resourceName(id)}  +$count"
-                textSize = 13f; maxLines = 1; setTextColor(Color.WHITE)
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                background = GradientDrawable().apply { setColor(0xDD20292D.toInt()); cornerRadius = dp(10).toFloat(); setStroke(dp(1), 0x667F969C) }
-                alpha = 0f; translationX = dp(150).toFloat()
-            }
-            feed.addView(row, LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, dp(3), 0, dp(3)) })
-            row.animate().alpha(1f).translationX(0f).setStartDelay((feed.childCount - 1) * 280L).setDuration(320).setInterpolator(DecelerateInterpolator()).start()
+        val feed = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+            setPadding(dp(8), dp(4), dp(8), dp(4))
         }
-        val params = FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply { setMargins(dp(6), 0, dp(6), dp(8)) }
+        loot.entries.forEach { (id, count) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(9), dp(6), dp(12), dp(6))
+                background = GradientDrawable().apply {
+                    setColor(0xDD20292D.toInt())
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), 0x667F969C)
+                }
+                alpha = 0f
+                translationX = dp(150).toFloat()
+            }
+            val iconId = itemIconDrawable(id)
+            if (iconId != 0) {
+                row.addView(ImageView(this).apply {
+                    setImageResource(iconId)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = resourceName(id)
+                }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
+            } else {
+                row.addView(label(itemEmoji(id), 18f, true), LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+                    rightMargin = dp(8)
+                })
+            }
+            row.addView(label("${resourceName(id)}  +$count", 13f, true, Color.WHITE).apply {
+                maxLines = 1
+            })
+            feed.addView(row, LinearLayout.LayoutParams(-2, -2).apply {
+                setMargins(0, dp(3), 0, dp(3))
+            })
+            row.animate().alpha(1f).translationX(0f)
+                .setStartDelay((feed.childCount - 1) * 280L)
+                .setDuration(320)
+                .setInterpolator(DecelerateInterpolator()).start()
+        }
+        val params = FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL)
+            .apply { setMargins(dp(6), 0, dp(6), dp(8)) }
         host.addView(feed, params)
-        feed.postDelayed({ feed.animate().alpha(0f).translationX(dp(100).toFloat()).setDuration(300).withEndAction { host.removeView(feed) }.start() }, 2200L + loot.size * 280L)
+        feed.postDelayed({
+            feed.animate().alpha(0f).translationX(dp(100).toFloat())
+                .setDuration(300).withEndAction { host.removeView(feed) }.start()
+        }, 2200L + loot.size * 280L)
     }
 
     private fun itemEmoji(id: String) = when (id) {
