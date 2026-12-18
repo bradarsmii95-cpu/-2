@@ -528,14 +528,16 @@ class MainActivity : Activity() {
                         val result = store.claimRoad()
                         render()
                         if (!result.attempted) toast(result.message)
-                        else if (result.battleStarted) {
+                        else {
                             toast("🏠 Возвращение на базу: комфорт восстановил здоровье до 100%")
-                            android.app.AlertDialog.Builder(this@MainActivity)
-                                .setTitle(result.message)
-                                .setMessage(result.log.joinToString("\n"))
-                                .setPositiveButton("Понятно", null)
-                                .show()
-                        } else showLootFeed(result.loot)
+                            if (result.battleStarted) {
+                                android.app.AlertDialog.Builder(this@MainActivity)
+                                    .setTitle(result.message)
+                                    .setMessage(result.log.joinToString("\n"))
+                                    .setPositiveButton("Понятно", null)
+                                    .show()
+                            } else showLootFeed(result.loot)
+                        }
                     }
                 }
             } else if (store.farmStartedAt() > 0L) {
