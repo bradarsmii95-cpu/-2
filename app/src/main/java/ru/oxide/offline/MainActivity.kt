@@ -723,7 +723,7 @@ class MainActivity : Activity() {
                         addLiveTimer(this, 12f, true) { "⏳ Искать фармилу через ${(searchReady - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
                         this.getChildAt(childCount - 1).isEnabled = false
                     } else {
-                        addCompactButton(this, "🔎 Искать фармилу") {
+                        addCompactButton(this, "Искать фармилу", "targeting_computer") {
                             val result = store.searchFarmer()
                             render()
                             if (result.battleStarted) {
@@ -745,7 +745,7 @@ class MainActivity : Activity() {
                     val seconds = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
                     "Сбор: ${seconds / 60} мин. ${seconds % 60} сек."
                 }
-                addCompactButton(this, "🔒 Поиск недоступен во время фарма") { }
+                addCompactButton(this, "Поиск недоступен во время фарма") { }
                 this.getChildAt(childCount - 1).isEnabled = false
                 addCompactButton(this, "Забрать", "largebackpack") {
                     val loot = store.claimFarm()
@@ -772,7 +772,7 @@ class MainActivity : Activity() {
                     addView(label("Бочки ещё собираются", 11f, false, 0xFF9FB2B8.toInt()))
                 } else {
                     addView(label("Вылазка завершена", 12f, true))
-                    addCompactButton(this, "📦 Забрать") {
+                    addCompactButton(this, "Забрать", "largebackpack") {
                         val result = store.claimRoad()
                         render()
                         if (!result.attempted) toast(result.message)
@@ -809,7 +809,7 @@ class MainActivity : Activity() {
             if (dangerUntil > 0L) {
                 val left = (dangerUntil - now).coerceAtLeast(0L)
                 addLiveTimer(this, 12f, true, 0xFFFF7777.toInt()) { "☢️ Радиация! Осталось: ${(dangerUntil - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
-                addCompactButton(this, "🏃 Срочно вернуться на базу") {
+                addCompactButton(this, "Срочно вернуться на базу", "door_double_hinged_wood") {
                     if (store.escapeRadiation()) toast("Успел! Но в панике потерял карту.")
                     else { store.failRadiation(); toast("☠️ Время вышло. Персонаж погиб от радиации.") }
                     render()
@@ -947,7 +947,7 @@ class MainActivity : Activity() {
                 craftRecipes.filter { it.tier == 0 }.forEach { recipe ->
                     val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
                     addView(label("${recipe.name} — $cost", 12f, true))
-                    addCompactButton(this, "⚒️ Скрафтить: ${recipe.name}") {
+                    addCompactButton(this, "Скрафтить: ${recipe.name}", recipe.id) {
                         if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы"); render()
                     }
                 }
@@ -984,13 +984,13 @@ class MainActivity : Activity() {
             if (bench < selected && bench == selected - 1) {
                 val cost = when(selected) { 1 -> "50 скрапа · 300 дерева · 100 металла"; 2 -> "250 скрапа · 500 металла · 15 МВК"; else -> "750 скрапа · 1000 металла · 50 МВК" }
                 addView(label("Для создания/улучшения до Т$selected нужно: $cost.", 12f))
-                addCompactButton(this, if(selected==1) "🔨 Собрать верстак Т1" else "⬆️ Улучшить до Т$selected") {
+                addCompactButton(this, if(selected==1) "Собрать верстак Т1" else "Улучшить до Т$selected", "workbench$selected") {
                     if(store.upgradeWorkbench()) toast("Верстак улучшен до Т$selected") else toast("Не хватает ресурсов на складе базы"); render()
                 }
             } else if (bench < selected) addView(label("🔒 Сначала открой верстак Т${selected-1}.",12f,true,0xFFFFB45C.toInt()))
             else {
                 addView(label("Верстак Т$selected установлен.",12f,true,0xFFB8D5D0.toInt()))
-                if(selected<3 && bench==selected) addCompactButton(this,"⬆️ Перейти к улучшению Т${selected+1}") { craftSection=selected+1; render() }
+                if(selected<3 && bench==selected) addCompactButton(this,"Перейти к улучшению Т${selected+1}","workbench${selected+1}") { craftSection=selected+1; render() }
             }
         }
         if(selected==2) card("☣️ Химическая защита","Хазмат доступен со второго уровня верстака") {
@@ -1011,12 +1011,12 @@ class MainActivity : Activity() {
                 val cost=recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
                 addView(label("${recipe.name} — $cost",12f,true))
                 if(bench<selected) addView(label("🔒 Требуется верстак Т$selected",11f,false,0xFFFFB45C.toInt()))
-                else if(!learned) addCompactButton(this,"🔬 Изучить чертёж · ${recipe.researchCost} скрапа") { if(store.learnBlueprint(recipe.id,selected,recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен") else toast("Не хватает скрапа на складе базы"); render() }
-                else addCompactButton(this,"⚒️ Скрафтить: ${recipe.name}") { if(store.craftItem(recipe.id,selected,recipe.cost,recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы"); render() }
+                else if(!learned) addCompactButton(this,"Изучить чертёж · ${recipe.researchCost} скрапа","advanced_blueprint_fragment") { if(store.learnBlueprint(recipe.id,selected,recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен") else toast("Не хватает скрапа на складе базы"); render() }
+                else addCompactButton(this,"Скрафтить: ${recipe.name}",recipe.id) { if(store.craftItem(recipe.id,selected,recipe.cost,recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы"); render() }
             }
         }
         if(selected==2 && store.amount("pickaxe")>0) card("🪓 Инструменты") {
-            addCompactButton(this,"Экипировать железную кирку") { if(store.equipIronPickaxe()) toast("Железная кирка экипирована") else toast("Сначала создай железную кирку"); render() }
+            addCompactButton(this,"Экипировать железную кирку","pickaxe") { if(store.equipIronPickaxe()) toast("Железная кирка экипирована") else toast("Сначала создай железную кирку"); render() }
         }
     }
 
@@ -1167,6 +1167,8 @@ class MainActivity : Activity() {
                 "tools" -> "pickaxe"
                 "weapons" -> "bow"
                 "medicine" -> "bandage"
+                "ammo" -> "gunpowder"
+                "armor" -> "roadsigns"
                 "equipment" -> "largebackpack"
                 else -> null
             }
@@ -1470,27 +1472,6 @@ class MainActivity : Activity() {
         }, 2200L + loot.size * 280L)
     }
 
-    private fun itemEmoji(id: String) = when (id) {
-        "pipe" -> "🧰"
-        "keycard_green" -> "🟩"
-        "keycard_blue" -> "🟦"
-        "keycard_red" -> "🟥"
-        "hazmat" -> "☣️"
-        "keycard_blue" -> "🟦"
-        "keycard_red" -> "🟥"
-        "hazmat" -> "☣️"
-        "diving_suit" -> "🤿"
-        "large_furnace" -> "🔥"
-        "roadsign" -> "🚧"
-        "pickaxe_stone" -> "⛏️"
-        "ore_metal" -> "🪨"
-        "ore_sulfur", "sulfur" -> "🟡"
-        "charcoal" -> "⚫"
-        "ore_hqm" -> "💎"
-        "bandage" -> "🩹"
-        else -> "📦"
-    }
-
     private fun resourceName(id: String) = when (id) {
         "wood" -> "Дерево"
         "stone" -> "Камень"
@@ -1542,6 +1523,11 @@ private class SwipeFrameLayout(
     private var downY = 0f
     private var horizontalSwipe = false
 
+    init {
+        // Also receive gestures that start on empty parts of the screen.
+        isClickable = true
+    }
+
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -1553,7 +1539,7 @@ private class SwipeFrameLayout(
                 val dx = event.x - downX
                 val dy = event.y - downY
                 if (kotlin.math.abs(dx) > touchSlop &&
-                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.2f) {
                     horizontalSwipe = true
                     return true
                 }
@@ -1563,24 +1549,36 @@ private class SwipeFrameLayout(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (horizontalSwipe) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_UP -> {
-                    val dx = event.x - downX
-                    if (kotlin.math.abs(dx) > 72f * resources.displayMetrics.density) {
-                        onSwipe(if (dx < 0f) 1 else -1)
-                    }
-                    horizontalSwipe = false
-                    return true
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    horizontalSwipe = false
-                    return true
-                }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                horizontalSwipe = false
+                return true
             }
-            return true
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - downX
+                val dy = event.y - downY
+                if (kotlin.math.abs(dx) > touchSlop &&
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.2f) {
+                    horizontalSwipe = true
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                val dx = event.x - downX
+                if (horizontalSwipe && kotlin.math.abs(dx) > 48f * resources.displayMetrics.density) {
+                    onSwipe(if (dx < 0f) 1 else -1)
+                }
+                horizontalSwipe = false
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                horizontalSwipe = false
+                return true
+            }
         }
-        return super.onTouchEvent(event)
+        return true
     }
 }
 
