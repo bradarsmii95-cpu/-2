@@ -18,6 +18,7 @@ import android.graphics.Color
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -244,6 +245,83 @@ class MainActivity : Activity() {
         })
     }
 
+
+    private fun tileRow(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, dp(2), 0, dp(2))
+    }
+
+    private fun addInfoTile(target: LinearLayout, title: String, iconName: String, detail: String) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = resources.getDrawable(R.drawable.tile_texture, theme)
+        }
+        val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
+        if (iconId != 0) {
+            tile.addView(ImageView(this).apply {
+                setImageResource(iconId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                background = ColorDrawable(Color.TRANSPARENT)
+                contentDescription = title
+            }, LinearLayout.LayoutParams(-1, dp(82)).apply {
+                setMargins(0, 0, 0, dp(4))
+            })
+        }
+        tile.addView(label(title, 14f, true).apply { gravity = Gravity.CENTER })
+        tile.addView(label(detail, 12f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER })
+        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            setMargins(dp(3), dp(4), dp(3), dp(5))
+        })
+    }
+
+    private fun addActionTile(
+        target: LinearLayout,
+        title: String,
+        iconName: String,
+        detail: String,
+        actionText: String,
+        action: () -> Unit
+    ) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = resources.getDrawable(R.drawable.tile_texture, theme)
+        }
+        val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
+        if (iconId != 0) {
+            tile.addView(ImageView(this).apply {
+                setImageResource(iconId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                background = Color.TRANSPARENT.toDrawable()
+                contentDescription = title
+            }, LinearLayout.LayoutParams(-1, dp(82)).apply {
+                setMargins(0, 0, 0, dp(4))
+            })
+        } else {
+            tile.addView(label("◆", 34f, true, 0xFF9FB2B8.toInt()).apply {
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(-1, dp(82)))
+        }
+        tile.addView(label(title, 14f, true).apply { gravity = Gravity.CENTER })
+        tile.addView(label(detail, 12f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER })
+        tile.addView(button(actionText) { action() }, LinearLayout.LayoutParams(-1, dp(44)).apply {
+            setMargins(0, dp(5), 0, 0)
+        })
+        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            setMargins(dp(3), dp(4), dp(3), dp(5))
+        })
+    }
+
+    private fun addGridRow(target: LinearLayout, first: (LinearLayout) -> Unit, second: (LinearLayout) -> Unit) {
+        val row = tileRow()
+        first(row)
+        second(row)
+        target.addView(row, LinearLayout.LayoutParams(-1, -2))
+    }
+
     private fun note(text: String) {
         content.addView(label(text, 14f, false, 0xFFCFDADD.toInt()))
     }
@@ -347,110 +425,102 @@ class MainActivity : Activity() {
     }
 
     private fun showBag() {
-        card("📦 Запасы", "Основные ресурсы") {
-            val row1 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            addIconLine(row1, "wood", "Дерево", store.amount("wood"))
-            addIconLine(row1, "stones", "Камень", store.amount("stone"))
-            addView(row1)
-            val row2 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            addIconLine(row2, "cloth", "Ткань", store.amount("cloth"))
-            addIconLine(row2, "scrap", "Скрап", store.amount("scrap"))
-            addView(row2)
-            val row3 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            addIconLine(row3, "metal_fragments", "Металл", store.amount("metal"))
-            addIconLine(row3, "hq_metal_ore", "МВК", store.amount("hqm"))
-            addView(row3)
-            val row4 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            addIconLine(row4, "lowgradefuel", "Топливо", store.amount("fuel"))
-            addIconLine(row4, "fat_animal", "Еда", store.amount("food"))
-            addView(row4)
+        card("📦 Запасы", "Ресурсы и количество") {
+            val resources = listOf(
+                Triple("wood", "Дерево", store.amount("wood")),
+                Triple("stones", "Камень", store.amount("stone")),
+                Triple("cloth", "Ткань", store.amount("cloth")),
+                Triple("scrap", "Скрап", store.amount("scrap")),
+                Triple("metal_fragments", "Металл", store.amount("metal")),
+                Triple("hq_metal_ore", "МВК", store.amount("hqm")),
+                Triple("lowgradefuel", "Топливо", store.amount("fuel")),
+                Triple("fat_animal", "Еда", store.amount("food"))
+            )
+            resources.chunked(2).forEach { pair ->
+                val row = tileRow()
+                pair.forEach { (icon, name, amount) -> addInfoTile(row, name, icon, "В запасе: $amount") }
+                if (pair.size == 1) row.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+                addView(row, LinearLayout.LayoutParams(-1, -2))
+            }
         }
         card("🎒 Рюкзак", "Предметы и материалы") {
             val names = mapOf(
-                "wood" to "Дерево", "stone" to "Камень", "cloth" to "Ткань",
-                "scrap" to "Скрап", "metal" to "Металл", "hqm" to "МВК",
                 "pipe" to "Труба", "keycard_green" to "Зелёная карта", "roadsign" to "Дорожный знак",
-                "fuel" to "Топливо", "food" to "Еда", "bandage" to "Бинты",
-                "pickaxe_stone" to "Каменная кирка", "ore_metal" to "Металлическая руда",
-                "ore_hqm" to "МВК-руда"
+                "bandage" to "Бинты", "pickaxe_stone" to "Каменная кирка",
+                "ore_metal" to "Металлическая руда", "ore_hqm" to "МВК-руда"
             )
-            val resourceIds = setOf("wood", "stone", "cloth", "scrap", "metal", "hqm", "fuel", "food")
-            val items = store.inventory().filterKeys { it in names.keys && it !in resourceIds }
-            if (items.isEmpty()) addView(label("Особых предметов пока нет. Отправляйся исследовать остров."))
             val itemIcons = mapOf(
                 "pipe" to "metalpipe", "roadsign" to "roadsigns",
-                "ore_metal" to "metal_ore", "ore_hqm" to "hq_metal_ore"
+                "ore_metal" to "metal_ore", "ore_hqm" to "hq_metal_ore",
+                "bandage" to "bandage", "pickaxe_stone" to "pickaxe_stone",
+                "keycard_green" to "green_keycard"
             )
-            items.forEach { (id, count) ->
-                val row = LinearLayout(this@MainActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(4), dp(3), dp(4), dp(3))
+            val items = store.inventory().filterKeys { it in names.keys }.filterValues { it > 0 }
+            if (items.isEmpty()) {
+                addView(label("Особых предметов пока нет. Отправляйся исследовать остров."))
+            } else {
+                items.entries.toList().chunked(2).forEach { pair ->
+                    val row = tileRow()
+                    pair.forEach { (id, count) ->
+                        addInfoTile(row, names[id] ?: id, itemIcons[id] ?: id, "Количество: $count")
+                    }
+                    if (pair.size == 1) row.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+                    addView(row, LinearLayout.LayoutParams(-1, -2))
                 }
-                val icon = itemIcons[id]
-                val iconId = if (icon == null) 0 else resources.getIdentifier("icon_" + icon, "drawable", packageName)
-                if (iconId != 0) {
-                    row.addView(ImageView(this@MainActivity).apply {
-                        background = null
-                        setBackgroundColor(Color.TRANSPARENT)
-                        setPadding(0, 0, 0, 0)
-                        setImageResource(iconId)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                    }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(0, 0, dp(8), 0) })
-                }
-                row.addView(label("${names[id] ?: id}     × $count", 15f, true))
-                addView(row)
             }
         }
     }
 
     private fun showCraft() {
         card("🛠️ Верстак", "Создание полезных предметов") {
-            addView(label("Каменная кирка", 15f, true))
-            addView(label("Стоимость: 150 дерева и 100 камня", 13f, false, 0xFF9FB2B8.toInt()))
-            addView(button("⛏️ Создать кирку") {
-                if (store.spend(mapOf("wood" to 150, "stone" to 100))) {
-                    store.add("pickaxe_stone", 1)
-                    toast("Кирка создана")
-                } else toast("Не хватает ресурсов")
-                render()
-            })
-            addView(button("🪓 Экипировать кирку · +50% к добыче") {
-                if (!store.equipStonePickaxe()) toast("Сначала создай кирку")
-                else toast("Кирка экипирована")
-                render()
-            })
+            addGridRow(this,
+                { row -> addActionTile(row, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня", "⛏️ Создать") {
+                    if (store.spend(mapOf("wood" to 150, "stone" to 100))) {
+                        store.add("pickaxe_stone", 1)
+                        toast("Кирка создана")
+                    } else toast("Не хватает ресурсов")
+                    render()
+                } },
+                { row -> addActionTile(row, "Экипировка", "pickaxe_stone", "+50% к добыче", "🪓 Экипировать") {
+                    if (!store.equipStonePickaxe()) toast("Сначала создай кирку")
+                    else toast("Кирка экипирована")
+                    render()
+                } }
+            )
         }
 
         card("🔥 Печь", "Переплавляй найденную руду") {
-            addView(button("🔥 Переплавить металлическую руду · 1:1") {
-                val count = store.smelt("ore_metal", "metal")
-                if (count == 0) toast("Нет металлической руды") else toast("Получено металла: $count")
-                render()
-            })
-            addView(button("♻️ Переработать МВК-руду · 2:1") {
-                val count = store.smelt("ore_hqm", "hqm", 2)
-                if (count == 0) toast("Нужно минимум 2 МВК-руды") else toast("Получено МВК: $count")
-                render()
-            })
+            addGridRow(this,
+                { row -> addActionTile(row, "Металлическая руда", "metal_ore", "Выход: металл · 1:1", "🔥 Переплавить") {
+                    val count = store.smelt("ore_metal", "metal")
+                    if (count == 0) toast("Нет металлической руды") else toast("Получено металла: $count")
+                    render()
+                } },
+                { row -> addActionTile(row, "МВК-руда", "hq_metal_ore", "Выход: МВК · 2:1", "♻️ Переплавить") {
+                    val count = store.smelt("ore_hqm", "hqm", 2)
+                    if (count == 0) toast("Нужно минимум 2 МВК-руды") else toast("Получено МВК: $count")
+                    render()
+                } }
+            )
         }
 
-        card("❤️ Медицина", "Поддерживай здоровье") {
-            addView(label("Бинт: 10 ткани", 14f))
-            addView(button("🩹 Создать бинт") {
-                if (store.spend(mapOf("cloth" to 10))) {
-                    store.add("bandage", 1)
-                    toast("Бинт создан")
-                } else toast("Не хватает ткани")
-                render()
-            })
-            addView(button("❤️ Использовать бинт · +15 здоровья") {
-                if (store.spend(mapOf("bandage" to 1))) {
-                    store.heal(15)
-                    toast("Здоровье восстановлено")
-                } else toast("Нет бинтов")
-                render()
-            })
+        card("❤️ Медицина", "Создание и использование лечения") {
+            addGridRow(this,
+                { row -> addActionTile(row, "Бинт", "bandage", "Стоимость: 10 ткани", "🩹 Создать") {
+                    if (store.spend(mapOf("cloth" to 10))) {
+                        store.add("bandage", 1)
+                        toast("Бинт создан")
+                    } else toast("Не хватает ткани")
+                    render()
+                } },
+                { row -> addActionTile(row, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") {
+                    if (store.spend(mapOf("bandage" to 1))) {
+                        store.heal(15)
+                        toast("Здоровье восстановлено")
+                    } else toast("Нет бинтов")
+                    render()
+                } }
+            )
         }
     }
 
@@ -458,26 +528,38 @@ class MainActivity : Activity() {
         val level = store.baseLevel()
         card("🏠 Убежище", "Текущий уровень: ${baseName(level)}") {
             when (level) {
-                "twig" -> addView(button("Деревянное убежище · 1000 дерева") {
-                    if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood")
-                    else toast("Нужно 1000 дерева")
-                    render()
-                })
-                "wood" -> addView(button("Каменное убежище · 2500 камня, 500 дерева") {
-                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone")
-                    else toast("Не хватает материалов")
-                    render()
-                })
-                "stone" -> addView(button("Металлическое убежище · 2500 камня, 500 дерева") {
-                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("metal")
-                    else toast("Не хватает материалов")
-                    render()
-                })
-                "metal" -> addView(button("Укреплённое убежище · 2000 металла, 500 камня") {
-                    if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("hqm")
-                    else toast("Не хватает материалов")
-                    render()
-                })
+                "twig" -> addGridRow(this,
+                    { row -> addActionTile(row, "Деревянное убежище", "wood", "Стоимость: 1000 дерева", "🪵 Улучшить") {
+                        if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood")
+                        else toast("Нужно 1000 дерева")
+                        render()
+                    } },
+                    { row -> addInfoTile(row, "Текущий уровень", "wood", "Соломенное убежище") }
+                )
+                "wood" -> addGridRow(this,
+                    { row -> addActionTile(row, "Каменное убежище", "stones", "2500 камня · 500 дерева", "🪨 Улучшить") {
+                        if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone")
+                        else toast("Не хватает материалов")
+                        render()
+                    } },
+                    { row -> addInfoTile(row, "Текущий уровень", "wood", "Деревянное убежище") }
+                )
+                "stone" -> addGridRow(this,
+                    { row -> addActionTile(row, "Металлическое убежище", "metal_fragments", "2500 камня · 500 дерева", "⚙️ Улучшить") {
+                        if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("metal")
+                        else toast("Не хватает материалов")
+                        render()
+                    } },
+                    { row -> addInfoTile(row, "Текущий уровень", "stones", "Каменное убежище") }
+                )
+                "metal" -> addGridRow(this,
+                    { row -> addActionTile(row, "Укреплённое убежище", "hq_metal_ore", "2000 металла · 500 камня", "🛡️ Улучшить") {
+                        if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("hqm")
+                        else toast("Не хватает материалов")
+                        render()
+                    } },
+                    { row -> addInfoTile(row, "Текущий уровень", "metal_fragments", "Металлическое убежище") }
+                )
                 "hqm" -> addView(label("Максимальный уровень уже достигнут."))
             }
         }
