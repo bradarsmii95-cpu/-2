@@ -8,7 +8,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 5) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 6) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
@@ -30,11 +30,16 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE profile ADD COLUMN road_started_at INTEGER NOT NULL DEFAULT 0")
-            db.execSQL("ALTER TABLE profile ADD COLUMN road_ready_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked')
         }
         if (oldVersion < 5) {
             db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
             db.execSQL("DELETE FROM inventory")
+        }
+        if (oldVersion < 6) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN farm_search_ready_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN equipped_weapon TEXT")
+            db.execSQL("ALTER TABLE profile ADD COLUMN armor_key TEXT NOT NULL DEFAULT 'naked'")
         }
     }
 
@@ -218,6 +223,95 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             return loot
         } finally {
             db.endTransaction()
+        }
+    }
+
+
+    fun farmSearchReadyAt(): Long {
+        readableDatabase.rawQuery("SELECT farm_search_ready_at FROM profile WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) c.getLong(0) else 0L
+        }
+    }
+
+    fun searchFarmer(): FarmerSearchResult {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val state = db.rawQuery("SELECT farm_started_at, farm_search_ready_at FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L
+            }
+            val started = state.first
+            val now = System.currentTimeMillis() / 1000L
+            if (started <= 0L) return FarmerSearchResult(false, "Сначала отправься фармить ресурсы.", emptyList(), emptyMap(), false)
+            if (state.second > now) return FarmerSearchResult(false, "Поиск доступен через ${state.second - now} сек.", emptyList(), emptyMap(), false)
+            if (Random.nextDouble() >= 0.50) {
+                db.execSQL("UPDATE profile SET farm_search_ready_at=? WHERE id=1", arrayOf(now + 120L))
+                db.setTransactionSuccessful()
+                return FarmerSearchResult(true, "Никого не удалось найти. Повтори поиск через 2 минуты.", emptyList(), emptyMap(), false)
+            }
+
+            val seconds = (now - started).coerceIn(0L, 3600L).toInt()
+            val pickaxe = db.rawQuery("SELECT pickaxe_key FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            val multiplier = when (pickaxe) { "pickaxe" -> 2.0; "pickaxe_stone" -> 1.5; else -> 1.0 }
+            val minutes = seconds / 60.0
+            val farmLoot = linkedMapOf(
+                "wood" to (minutes * Random.nextInt(110, 141) * multiplier).roundToInt(),
+                "stone" to (minutes * Random.nextInt(80, 111) * multiplier).roundToInt(),
+                "ore_metal" to (minutes * Random.nextInt(35, 56) * multiplier).roundToInt(),
+                "cloth" to (minutes * Random.nextInt(12, 21) * multiplier).roundToInt()
+            ).filterValues { it > 0 }.toMutableMap()
+            val interval = if (multiplier >= 2.0) 2.0 else if (multiplier > 1.0) 2.5 else 3.5
+            val hqm = floor(minutes / interval).toInt()
+            if (hqm > 0) farmLoot["ore_hqm"] = hqm
+
+            val carried = linkedMapOf<String, Int>()
+            db.rawQuery("SELECT item, amount FROM inventory WHERE amount>0", null).use { c ->
+                while (c.moveToNext()) carried[c.getString(0)] = c.getInt(1)
+            }
+            val profile = db.rawQuery("SELECT equipped_weapon, armor_key, hp FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "naked", c.getInt(2)) else Triple(null, "naked", 100)
+            }
+            val hasBow = profile.first == "bow" && (carried["bow"] ?: 0) > 0
+            val player = Combatant("Ты", profile.third, if (hasBow) "bow" else null,
+                if (hasBow) (carried["arrow"] ?: 0) else 0, carried["bandage"] ?: 0,
+                carried["syringe"] ?: 0, profile.second)
+            val npcBow = Random.nextBoolean()
+            val npc = Combatant(if (npcBow) "Фармила с луком" else "Фармила без оружия",
+                Random.nextInt(75, 101), if (npcBow) "bow" else null,
+                if (npcBow) Random.nextInt(2, 7) else 0, Random.nextInt(0, 2), 0, "naked")
+            val fight = CombatEngine.resolve(player, npc, "Поиск фармилы")
+            val won = fight.winner == "player"
+            val loot = linkedMapOf<String, Int>()
+            if (won) {
+                farmLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
+                val npcLoot = linkedMapOf("wood" to Random.nextInt(20, 101), "stone" to Random.nextInt(10, 81), "cloth" to Random.nextInt(1, 16))
+                if (Random.nextDouble() < 0.35) npcLoot["scrap"] = Random.nextInt(5, 21)
+                npcLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
+                loot.forEach { (k,v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
+            } else {
+                db.execSQL("DELETE FROM inventory")
+                loot.putAll(carried)
+                farmLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
+            }
+            db.execSQL("UPDATE profile SET hp=?, farm_started_at=0, farm_search_ready_at=? WHERE id=1",
+                arrayOf(fight.playerFinal.hp, now + 120L))
+            db.setTransactionSuccessful()
+            val resultLines = fight.log + if (won)
+                listOf("🏆 Победа! Добыча перенесена в рюкзак: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
+            else listOf("☠️ Поражение. Потеряно: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
+            return FarmerSearchResult(true, if (won) "Победа!" else "Поражение.", resultLines, loot, true)
+        } finally { db.endTransaction() }
+    }
+
+    fun equipBow(): Boolean {
+        if (amount("bow") <= 0) return false
+        writableDatabase.execSQL("UPDATE profile SET equipped_weapon='bow' WHERE id=1")
+        return true
+    }
+
+    fun equippedWeapon(): String? {
+        readableDatabase.rawQuery("SELECT equipped_weapon FROM profile WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) c.getString(0) else null
         }
     }
 
