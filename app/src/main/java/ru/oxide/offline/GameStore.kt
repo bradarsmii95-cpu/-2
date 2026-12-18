@@ -236,7 +236,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             if (hqm > 0) loot["ore_hqm"] = hqm
 
             loot.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) + count) }
-            db.execSQL("UPDATE profile SET farm_started_at=0 WHERE id=1 AND farm_started_at=?", arrayOf(started))
+            // Возвращение на базу запускает эффект комфорта: полное восстановление здоровья.
+            // Во время фарма и любых боёв автоматического лечения нет.
+            db.execSQL("UPDATE profile SET farm_started_at=0, hp=100 WHERE id=1 AND farm_started_at=?", arrayOf(started))
             db.setTransactionSuccessful()
             return loot
         } finally {
@@ -439,7 +441,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     setAmount(db, item, readAmount(db, item) + count)
                 }
             }
-            db.execSQL("UPDATE profile SET road_started_at=0, road_ready_at=? WHERE id=1", arrayOf(now + 300L))
+            // Персонаж вернулся на базу: комфорт полностью восстанавливает здоровье
+            // только после завершения вылазки, а не во время дорожной встречи.
+            db.execSQL("UPDATE profile SET road_started_at=0, road_ready_at=?, hp=100 WHERE id=1", arrayOf(now + 300L))
             db.setTransactionSuccessful()
             return FarmerSearchResult(true, if (battleStarted) "Встреча на дороге" else "Вылазка завершена",
                 report, resultLoot, battleStarted)
