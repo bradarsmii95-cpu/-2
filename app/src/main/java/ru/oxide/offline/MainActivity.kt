@@ -257,6 +257,23 @@ class MainActivity : Activity() {
         content.addView(label(text, 14f, false, 0xFFCFDADD.toInt()))
     }
 
+    private fun addIconLine(target: LinearLayout, iconName: String, title: String, amount: Int) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(3), dp(4), dp(3))
+        }
+        val image = ImageView(this)
+        val resourceId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
+        if (resourceId != 0) image.setImageResource(resourceId)
+        image.scaleType = ImageView.ScaleType.FIT_CENTER
+        row.addView(image, LinearLayout.LayoutParams(dp(38), dp(38)).apply {
+            setMargins(0, 0, dp(8), 0)
+        })
+        row.addView(label("$title: $amount", 14f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        target.addView(row, LinearLayout.LayoutParams(0, -2, 1f))
+    }
+
     private fun action(text: String, callback: () -> Unit) {
         content.addView(button(text) { callback() }, LinearLayout.LayoutParams(-1, dp(50)).apply {
             setMargins(0, dp(5), 0, dp(5))
@@ -336,10 +353,22 @@ class MainActivity : Activity() {
 
     private fun showBag() {
         card("📦 Запасы", "Основные ресурсы") {
-            addView(label("🪵 Дерево: ${store.amount("wood")}     🪨 Камень: ${store.amount("stone")}", 15f, true))
-            addView(label("🧵 Ткань: ${store.amount("cloth")}     🔩 Скрап: ${store.amount("scrap")}", 15f, true))
-            addView(label("🍖 Еда: ${store.amount("food")}     ⚙️ Металл: ${store.amount("metal")}", 15f, true))
-            addView(label("💎 МВК: ${store.amount("hqm")}     ⛽ Топливо: ${store.amount("fuel")}", 15f, true))
+            val row1 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            addIconLine(row1, "wood", "Дерево", store.amount("wood"))
+            addIconLine(row1, "stones", "Камень", store.amount("stone"))
+            addView(row1)
+            val row2 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            addIconLine(row2, "cloth", "Ткань", store.amount("cloth"))
+            addIconLine(row2, "scrap", "Скрап", store.amount("scrap"))
+            addView(row2)
+            val row3 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            addIconLine(row3, "metal_fragments", "Металл", store.amount("metal"))
+            addIconLine(row3, "hq_metal_ore", "МВК", store.amount("hqm"))
+            addView(row3)
+            val row4 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            addIconLine(row4, "lowgradefuel", "Топливо", store.amount("fuel"))
+            addIconLine(row4, "fat_animal", "Еда", store.amount("food"))
+            addView(row4)
         }
         card("🎒 Рюкзак", "Предметы и материалы") {
             val names = mapOf(
@@ -353,8 +382,26 @@ class MainActivity : Activity() {
             val resourceIds = setOf("wood", "stone", "cloth", "scrap", "metal", "hqm", "fuel", "food")
             val items = store.inventory().filterKeys { it in names.keys && it !in resourceIds }
             if (items.isEmpty()) addView(label("Особых предметов пока нет. Отправляйся исследовать остров."))
+            val itemIcons = mapOf(
+                "pipe" to "metalpipe", "roadsign" to "roadsigns",
+                "ore_metal" to "metal_ore", "ore_hqm" to "hq_metal_ore"
+            )
             items.forEach { (id, count) ->
-                addView(label("${itemEmoji(id)} ${names[id] ?: id}     × $count", 15f, true))
+                val row = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(4), dp(3), dp(4), dp(3))
+                }
+                val icon = itemIcons[id]
+                val iconId = if (icon == null) 0 else resources.getIdentifier("icon_" + icon, "drawable", packageName)
+                if (iconId != 0) {
+                    row.addView(ImageView(this@MainActivity).apply {
+                        setImageResource(iconId)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(0, 0, dp(8), 0) })
+                }
+                row.addView(label("${names[id] ?: id}     × $count", 15f, true))
+                addView(row)
             }
         }
     }
