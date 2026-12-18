@@ -670,8 +670,8 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 0)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val resourceId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
-        if (resourceId != 0) image.setImageResource(resourceId)
+        val resourceId = itemIconDrawable(iconName)
+        image.setImageResource(if (resourceId != 0) resourceId else R.drawable.ic_item_placeholder)
         image.scaleType = ImageView.ScaleType.FIT_CENTER
         row.addView(image, LinearLayout.LayoutParams(dp(38), dp(38)).apply {
             setMargins(0, 0, dp(8), 0)
@@ -680,8 +680,16 @@ class MainActivity : Activity() {
         target.addView(row, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
-    private fun action(text: String, callback: () -> Unit) {
-        content.addView(button(text) { callback() }, LinearLayout.LayoutParams(-1, dp(50)).apply {
+    private fun action(text: String, iconName: String? = null, callback: () -> Unit) {
+        content.addView(button(text) { callback() }.apply {
+            val iconId = iconName?.let { itemIconDrawable(it) } ?: 0
+            if (iconId != 0) {
+                val icon = resources.getDrawable(iconId, theme).mutate()
+                icon.setBounds(0, 0, dp(20), dp(20))
+                setCompoundDrawablesRelative(icon, null, null, null)
+                compoundDrawablePadding = dp(8)
+            }
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply {
             setMargins(0, dp(5), 0, dp(5))
         })
     }
@@ -838,7 +846,7 @@ class MainActivity : Activity() {
         content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(3), 0, dp(5))
         })
-        action("🎒 Открыть рюкзак") { page = "base"; baseSection = "inventory"; storageSide = "inventory"; storageCategory = "all"; render() }
+        action("Открыть рюкзак", "largebackpack") { page = "base"; baseSection = "inventory"; storageSide = "inventory"; storageCategory = "all"; render() }
     }
 
     private fun enterRadtown(card: String) {
@@ -1127,13 +1135,13 @@ class MainActivity : Activity() {
         val resourceTotal = (categoryItems["resources"] ?: emptyList()).sumOf { amountForSide(it, side) }
         val equipmentKeys = listOf("tools", "weapons", "ammo", "armor", "medicine", "equipment")
         val equipmentTotal = equipmentKeys.flatMap { categoryItems[it] ?: emptyList() }.distinct().sumOf { amountForSide(it, side) }
-        addCompactButton(target, "🪵 Ресурсы · $resourceTotal") {
+        addCompactButton(target, "Ресурсы · $resourceTotal", "wood") {
             storageSide = side
             expandedEquipmentSide = null
             storageCategory = "resources"
             render()
         }
-        addCompactButton(target, "🎒 Снаряжение · $equipmentTotal") {
+        addCompactButton(target, "Снаряжение · $equipmentTotal", "largebackpack") {
             storageSide = side
             storageCategory = null
             expandedEquipmentSide = if (expandedEquipmentSide == side) null else side
@@ -1143,15 +1151,22 @@ class MainActivity : Activity() {
 
     private fun addEquipmentSubcategoryButtons(target: LinearLayout, side: String) {
         listOf(
-            Triple("tools", "Инструменты", "⛏️"),
-            Triple("weapons", "Оружие", "🏹"),
-            Triple("ammo", "Патроны", "🎯"),
-            Triple("armor", "Броня", "🛡️"),
-            Triple("medicine", "Медицина", "❤️"),
-            Triple("equipment", "Прочее", "🎒")
-        ).forEach { (key, title, emoji) ->
+            "tools" to "Инструменты",
+            "weapons" to "Оружие",
+            "ammo" to "Патроны",
+            "armor" to "Броня",
+            "medicine" to "Медицина",
+            "equipment" to "Прочее"
+        ).forEach { (key, title) ->
             val total = (categoryItems[key] ?: emptyList()).sumOf { amountForSide(it, side) }
-            addCompactButton(target, "  $emoji $title · $total") {
+            val icon = when (key) {
+                "tools" -> "pickaxe"
+                "weapons" -> "bow"
+                "medicine" -> "bandage"
+                "equipment" -> "largebackpack"
+                else -> null
+            }
+            addCompactButton(target, "$title · $total", icon) {
                 storageSide = side
                 storageCategory = key
                 render()
