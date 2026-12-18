@@ -717,7 +717,7 @@ class MainActivity : Activity() {
         val basicRecipes = craftRecipes.filter { it.tier == 0 }
         card("🧰 Рецепты без верстака", "Базовое снаряжение и материалы") {
             basicRecipes.forEach { recipe ->
-                val costText = recipe.cost.entries.joinToString(" · ") { "${it.value * recipe.amount} ${resourceName(it.key)}" }
+                val costText = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
                 addView(label("${recipe.name} — ${costText}", 12f, true))
                 addCompactButton(this, "⚒️ Скрафтить: ${recipe.name}") {
                     if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}")
@@ -735,7 +735,7 @@ class MainActivity : Activity() {
             }) {
                 tierRecipes.forEach { recipe ->
                     val learned = store.isBlueprintUnlocked(recipe.id)
-                    val costText = recipe.cost.entries.joinToString(" · ") { "${it.value * recipe.amount} ${resourceName(it.key)}" }
+                    val costText = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
                     addView(label("${recipe.name} — ${costText}", 12f, true))
                     if (bench < tier) {
                         addView(label("🔒 Требуется верстак Т$tier", 11f, false, 0xFFFFB45C.toInt()))
