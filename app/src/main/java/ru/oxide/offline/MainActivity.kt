@@ -320,7 +320,7 @@ class MainActivity : Activity() {
             "workbench_t$level", "workbench_$level", "workbench$level",
             "workbench_tier_$level", "workbench_tier$level",
             "workbench_level_$level", "workbench_level$level",
-            "workbench_t${level}_icon", "workbench"
+            "workbench_t${level}_icon"
         )
         return candidates.asSequence()
             .map { resources.getIdentifier("icon_" + it, "drawable", packageName) }
