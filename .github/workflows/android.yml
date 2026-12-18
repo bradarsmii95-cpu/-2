@@ -79,6 +79,13 @@ jobs:
                       stem = re.sub(r"[^a-z0-9]+", "_", stem).strip("_")
                       if not stem:
                           continue
+                      # Skip weapon-part and explosive-resource artwork.
+                      restricted_icons = {
+                          "riflebody", "smgbody", "semibody", "metalblade",
+                          "explosives", "gunpowder"
+                      }
+                      if stem in restricted_icons:
+                          continue
                       # Only import the requested safe game UI assets from the structures archive.
                       # Other combat/explosive artwork in that archive is intentionally not bundled.
                       allowed_structure_icons = {
