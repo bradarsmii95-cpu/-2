@@ -644,10 +644,14 @@ class MainActivity : Activity() {
         }
         addStoragePanel("storage", "📦 Склад базы", "Предметов: ${store.storageInventory().values.sum()}")
         addStoragePanel("inventory", "🎒 Рюкзак", "Предметов: ${store.inventory().values.sum()}") {
-            addCompactButton(this, "⚡ Скинуть всё на склад") {
-                val moved = store.depositAll()
-                toast(if (moved == 0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved")
-                render()
+            if (store.isOnOuting()) {
+                addView(label("🔒 Во время вылазки инвентарь доступен только для просмотра.", 12f, true, 0xFFFFC46B.toInt()))
+            } else {
+                addCompactButton(this, "⚡ Скинуть всё на склад") {
+                    val moved = store.depositAll()
+                    toast(if (moved == 0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved")
+                    render()
+                }
             }
         }
     }
@@ -762,11 +766,20 @@ class MainActivity : Activity() {
             group.forEach { (id,count) ->
                 val name = itemNames[id] ?: id
                 val icon = itemIcons[id] ?: id
-                val actionText = if (storageSide == "storage") "⬇ Забрать" else "⬆ Скинуть"
+                val outing = store.isOnOuting()
+                val actionText = when {
+                    outing -> "🔒 Недоступно"
+                    storageSide == "storage" -> "⬇ Забрать"
+                    else -> "⬆ Скинуть"
+                }
                 addActionTile(row,name,icon,"×$count",actionText) {
-                    if (store.moveItem(id,count,storageSide != "storage")) toast(if (storageSide == "storage") "Забрано: $name" else "Скинуто: $name")
-                    else toast("Количество уже изменилось")
-                    render()
+                    if (outing) {
+                        toast("Во время вылазки склад недоступен")
+                    } else {
+                        if (store.moveItem(id,count,storageSide != "storage")) toast(if (storageSide == "storage") "Забрано: $name" else "Скинуто: $name")
+                        else toast("Количество уже изменилось")
+                        render()
+                    }
                 }
             }
             repeat(3-group.size) { row.addView(View(this),LinearLayout.LayoutParams(0,dp(104),1f).apply { setMargins(dp(2),dp(2),dp(2),dp(3)) }) }
