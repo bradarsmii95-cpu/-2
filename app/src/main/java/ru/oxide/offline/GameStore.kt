@@ -704,4 +704,10 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         writableDatabase.execSQL("UPDATE profile SET pickaxe_key='pickaxe_stone' WHERE id=1")
         return true
     }
+
+    fun equipIronPickaxe(): Boolean {
+        if (amount("pickaxe") <= 0) return false
+        writableDatabase.execSQL("UPDATE profile SET pickaxe_key='pickaxe' WHERE id=1")
+        return true
+    }
 }
