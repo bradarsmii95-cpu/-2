@@ -769,7 +769,7 @@ class MainActivity : Activity() {
         }
         card("🏹 Лук и стрелы", "Оружие из рюкзака используется автоматически в бою") {
             addGridRow(this,
-                { row -> addActionTile(row, "Лук", "bow", "200 дерева · 50 ткани", "🏹 Создать") {
+                { row -> addActionTile(row, "Лук", "bow", "150 дерева · 30 ткани", "🏹 Создать") {
                     if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30))) toast("Лук создан") else toast("Не хватает ресурсов на складе базы")
                     render()
                 } },
