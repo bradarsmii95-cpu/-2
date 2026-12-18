@@ -23,6 +23,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 
@@ -209,6 +210,22 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun addFarmImage(target: LinearLayout, resourceId: Int) {
+        val image = ImageView(this).apply {
+            setImageResource(resourceId)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                setColor(0xFF20272B.toInt())
+                cornerRadius = dp(10).toFloat()
+            }
+            clipToOutline = true
+            contentDescription = "Иллюстрация активности"
+        }
+        target.addView(image, LinearLayout.LayoutParams(-1, dp(112)).apply {
+            setMargins(0, dp(2), 0, dp(9))
+        })
+    }
+
     private fun note(text: String) {
         content.addView(label(text, 14f, false, 0xFFCFDADD.toInt()))
     }
@@ -225,6 +242,7 @@ class MainActivity : Activity() {
         }
 
         card("🌾 Фарм ресурсов", "Время добычи сохраняется даже после закрытия приложения") {
+            addFarmImage(this, R.drawable.farm_resources)
             val started = store.farmStartedAt()
             if (started == 0L) {
                 addView(button("⛏️ Начать сбор ресурсов") {
@@ -244,6 +262,7 @@ class MainActivity : Activity() {
             }
         }
         card("🛣️ Дорога · бочки", "Вылазка на 1 минуту. После возвращения — отдых 5 минут.") {
+            addFarmImage(this, R.drawable.farm_barrels)
             val now = System.currentTimeMillis() / 1000L
             val started = store.roadStartedAt()
             val readyAt = store.roadReadyAt()
