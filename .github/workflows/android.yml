@@ -86,7 +86,7 @@ jobs:
                           "keycard_green", "keycard_blue", "keycard_red",
                           "door_double_hinged_wood", "door_double_hinged_metal",
                           "door_double_hinged_toptier",
-                          "pickaxe", "hatchet", "stone_pickaxe", "stonehatchet"
+                          "pickaxe", "stone_pickaxe"
                       }
                       if archive == "объекты ,структуры.zip" and stem not in allowed_structure_icons:
                           continue
