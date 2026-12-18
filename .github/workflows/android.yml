@@ -1,4 +1,5 @@
 name: Build Android APK
+# Rebuild release from the latest branch head
 
 on:
   workflow_dispatch:
