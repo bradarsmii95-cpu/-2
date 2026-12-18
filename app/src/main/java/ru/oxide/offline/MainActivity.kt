@@ -701,7 +701,7 @@ class MainActivity : Activity() {
                 addView(label("Стоимость: 40 ткани · 15 топлива · 50 металла · 10 скрапа", 12f, false, 0xFF9FB2B8.toInt()))
                 addCompactButton(this, "☣️ Скрафтить хазмат") {
                     if (store.craftHazmat()) toast("Хазмат создан")
-                    else toast("Не хватает ресурсов в рюкзаке")
+                    else toast("Не хватает ресурсов на складе базы")
                     render()
                 }
             }
