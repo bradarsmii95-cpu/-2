@@ -874,14 +874,14 @@ class MainActivity : Activity() {
     private fun showBase() {
         if(storageCategory!=null) { showStorageCategory(); return }
         card("🏠 База") {
-            val levelRow = LinearLayout(this).apply {
+            val levelRow = LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(2), 0, dp(2))
             }
             val doorIcon = baseDoorIconDrawable()
             if (doorIcon != 0) {
-                levelRow.addView(ImageView(this).apply {
+                levelRow.addView(ImageView(this@MainActivity).apply {
                     setImageResource(doorIcon)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = "Дверь базы"
@@ -890,6 +890,8 @@ class MainActivity : Activity() {
             levelRow.addView(label("Уровень постройки: ${baseName(store.baseLevel())}", 13f, true, 0xFFB8D5D0.toInt()))
             addView(levelRow, LinearLayout.LayoutParams(-1, dp(46)))
             addView(label("❤️ Здоровье: ${store.hp()} / 100", 13f, true, 0xFFB8D5D0.toInt()))
+            val benchLevel = store.workbenchLevel()
+            addView(label("🛠️ Верстак: ${if (benchLevel == 0) "не установлен" else "Т$benchLevel"}", 13f, true, 0xFFB8D5D0.toInt()))
         }
         when(store.baseLevel()) {
             "twig" -> card("🛠️ Улучшение базы") { addActionTile(this,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() } }
