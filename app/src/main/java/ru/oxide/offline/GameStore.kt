@@ -8,12 +8,26 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 8) {
+data class FurnaceSnapshot(
+    val built: Boolean,
+    val burning: Boolean,
+    val oreType: String?,
+    val oreIn: Int,
+    val woodIn: Int,
+    val startedAt: Long,
+    val durationSeconds: Int
+) {
+    val finishAt: Long get() = startedAt + durationSeconds
+    val ready: Boolean get() = burning && startedAt > 0L && System.currentTimeMillis() / 1000L >= finishAt
+    val secondsLeft: Long get() = if (!burning) 0L else (finishAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)
+}
+
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 9) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE blueprints (item TEXT PRIMARY KEY, unlocked_at INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT)");
+        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, has_furnace INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT)");
         db.insert("profile", null, ContentValues().apply {
             put("id", 1); put("hp", 100); put("base_level", "twig")
             put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
@@ -52,6 +66,11 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
         if (oldVersion < 8) {
             db.execSQL("CREATE TABLE blueprints (item TEXT PRIMARY KEY, unlocked_at INTEGER NOT NULL)")
+        }
+        if (oldVersion < 9) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN has_furnace INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("CREATE TABLE furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("INSERT INTO furnace_state (id) VALUES (1)")
         }
     }
 
@@ -682,6 +701,105 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             return loot
         } finally { db.endTransaction() }
     }
+
+    fun furnaceSnapshot(): FurnaceSnapshot {
+        val built = readableDatabase.rawQuery("SELECT has_furnace FROM profile WHERE id=1", null).use { c ->
+            c.moveToFirst() && c.getInt(0) == 1
+        }
+        return readableDatabase.rawQuery(
+            "SELECT wood_in, ore_type, ore_in, start_time, duration_seconds, is_burning FROM furnace_state WHERE id=1", null
+        ).use { c ->
+            if (c.moveToFirst()) FurnaceSnapshot(
+                built, c.getInt(5) == 1, c.getString(1), c.getInt(2), c.getInt(0), c.getLong(3), c.getInt(4)
+            ) else FurnaceSnapshot(built, false, null, 0, 0, 0L, 0)
+        }
+    }
+
+    fun buildFurnace(): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val built = db.rawQuery("SELECT has_furnace FROM profile WHERE id=1", null).use { c ->
+                c.moveToFirst() && c.getInt(0) == 1
+            }
+            if (built) return false
+            val cost = mapOf("stone" to 200, "wood" to 100, "fuel" to 50)
+            if (cost.any { (item, count) -> readAmountFrom(db, "base_storage", item) < count }) return false
+            cost.forEach { (item, count) ->
+                setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) - count)
+            }
+            db.execSQL("UPDATE profile SET has_furnace=1 WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
+    fun startFurnaceSmelt(mode: String, requested: Int): Int {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val built = db.rawQuery("SELECT has_furnace FROM profile WHERE id=1", null).use { c ->
+                c.moveToFirst() && c.getInt(0) == 1
+            }
+            if (!built) return 0
+            val active = db.rawQuery("SELECT is_burning FROM furnace_state WHERE id=1", null).use { c ->
+                c.moveToFirst() && c.getInt(0) == 1
+            }
+            if (active) return 0
+            val woodAvailable = readAmountFrom(db, "base_storage", "wood")
+            val (oreKey, oreType, product, cap, woodPerUnit) = when (mode) {
+                "metal" -> arrayOf("ore_metal", "metal", "metal", 200, 1)
+                "sulfur" -> arrayOf("ore_sulfur", "sulfur", "sulfur", 200, 1)
+                "hqm" -> arrayOf("ore_hqm", "hqm", "hqm", 20, 10)
+                "coal" -> arrayOf("", "coal", "charcoal", 200, 1)
+                else -> return 0
+            }.let { a -> FurnaceRecipe(a[0] as String, a[1] as String, a[2] as String, a[3] as Int, a[4] as Int) }
+            val oreAvailable = if (oreKey.isBlank()) Int.MAX_VALUE else readAmountFrom(db, "base_storage", oreKey)
+            val actual = minOf(cap, requested.coerceAtLeast(0), oreAvailable, woodAvailable / woodPerUnit)
+            if (actual <= 0) return 0
+            val woodNeeded = actual * woodPerUnit
+            val oreNeeded = if (oreKey.isBlank()) 0 else actual
+            setAmountIn(db, "base_storage", "wood", woodAvailable - woodNeeded)
+            if (oreKey.isNotBlank()) setAmountIn(db, "base_storage", oreKey, oreAvailable - oreNeeded)
+            val duration = (actual * if (mode == "hqm") 12.0 else 1.2).roundToInt().coerceAtLeast(1)
+            db.execSQL(
+                "UPDATE furnace_state SET wood_in=?, ore_type=?, ore_in=?, start_time=?, duration_seconds=?, is_burning=1 WHERE id=1",
+                arrayOf(woodNeeded, oreType, oreNeeded, System.currentTimeMillis() / 1000L, duration)
+            )
+            db.setTransactionSuccessful()
+            return actual
+        } finally { db.endTransaction() }
+    }
+
+    fun collectFurnace(): Map<String, Int> {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val state = db.rawQuery(
+                "SELECT wood_in, ore_type, ore_in, start_time, duration_seconds, is_burning FROM furnace_state WHERE id=1", null
+            ).use { c ->
+                if (c.moveToFirst()) FurnaceSnapshot(true, c.getInt(5) == 1, c.getString(1), c.getInt(2), c.getInt(0), c.getLong(3), c.getInt(4))
+                else FurnaceSnapshot(true, false, null, 0, 0, 0L, 0)
+            }
+            if (!state.burning || !state.ready) return emptyMap()
+            val output = linkedMapOf("charcoal" to (state.woodIn * 0.8).roundToInt())
+            when (state.oreType) {
+                "metal" -> output["metal"] = state.oreIn
+                "sulfur" -> output["sulfur"] = state.oreIn
+                "hqm" -> output["hqm"] = state.oreIn
+            }
+            output.forEach { (item, amount) ->
+                if (amount > 0) setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + amount)
+            }
+            db.execSQL("UPDATE furnace_state SET wood_in=0, ore_type=NULL, ore_in=0, start_time=0, duration_seconds=0, is_burning=0 WHERE id=1")
+            db.setTransactionSuccessful()
+            return output
+        } finally { db.endTransaction() }
+    }
+
+    private data class FurnaceRecipe(
+        val oreKey: String, val oreType: String, val product: String, val cap: Int, val woodPerUnit: Int
+    )
 
     fun smelt(ore: String, product: String, orePerUnit: Int = 1): Int {
         require(orePerUnit > 0)
