@@ -33,7 +33,8 @@ object CombatEngine {
         val player = playerInput.copy()
         val opponent = opponentInput.copy()
         val log = mutableListOf<String>()
-        val first = if (Random.nextDouble() < 0.75) "player" else "opponent"
+        val initiativeChance = if (context == "Дорога") 0.50 else 0.75
+        val first = if (Random.nextDouble() < initiativeChance) "player" else "opponent"
         log += if (first == "player") "🎯 Ты первым заметил противника и начал бой."
             else "⚠️ Противник заметил тебя первым и перехватил инициативу."
 
