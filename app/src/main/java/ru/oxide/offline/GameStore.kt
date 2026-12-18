@@ -133,6 +133,24 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         return loot
     }
 
+    fun smelt(ore: String, product: String, orePerUnit: Int = 1): Int {
+        require(orePerUnit > 0)
+        val available = amount(ore)
+        val produced = available / orePerUnit
+        if (produced <= 0) return 0
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val current = readAmount(db, ore)
+            val actual = current / orePerUnit
+            if (actual <= 0) return 0
+            setAmount(db, ore, current - actual * orePerUnit)
+            setAmount(db, product, readAmount(db, product) + actual)
+            db.setTransactionSuccessful()
+            return actual
+        } finally { db.endTransaction() }
+    }
+
     fun equipStonePickaxe(): Boolean {
         if (amount("pickaxe_stone") <= 0) return false
         writableDatabase.execSQL("UPDATE profile SET pickaxe_key='pickaxe_stone' WHERE id=1")
