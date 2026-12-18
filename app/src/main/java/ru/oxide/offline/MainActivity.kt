@@ -502,8 +502,12 @@ class MainActivity : Activity() {
                 addCompactButton(this, "📦 Забрать") {
                     val loot = store.claimFarm()
                     render()
-                    if (loot.isEmpty()) toast("Нужно подождать хотя бы 10 секунд")
-                    else showLootFeed(loot)
+                    if (store.farmStartedAt() == 0L) {
+                        toast("🏠 Комфорт базы: здоровье восстановлено до 100%")
+                        if (loot.isNotEmpty()) showLootFeed(loot)
+                    } else {
+                        toast("Нужно подождать хотя бы 10 секунд")
+                    }
                 }
             }
         }
@@ -525,6 +529,7 @@ class MainActivity : Activity() {
                         render()
                         if (!result.attempted) toast(result.message)
                         else if (result.battleStarted) {
+                            toast("🏠 Возвращение на базу: комфорт восстановил здоровье до 100%")
                             android.app.AlertDialog.Builder(this@MainActivity)
                                 .setTitle(result.message)
                                 .setMessage(result.log.joinToString("\n"))
