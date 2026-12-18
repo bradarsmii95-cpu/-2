@@ -108,10 +108,11 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val started = db.rawQuery("SELECT farm_started_at FROM profile WHERE id=1", null).use { c ->
-                if (c.moveToFirst()) c.getLong(0) else 0L
+            val state = db.rawQuery("SELECT farm_started_at, road_started_at FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L
             }
-            if (started > 0L) return false
+            // Одновременно разрешена только одна активная вылазка.
+            if (state.first > 0L || state.second > 0L) return false
             db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",
                 arrayOf(System.currentTimeMillis() / 1000L))
             db.setTransactionSuccessful()
@@ -179,10 +180,14 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         db.beginTransaction()
         try {
             val state = db.rawQuery(
-                "SELECT road_started_at, road_ready_at FROM profile WHERE id=1", null
-            ).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
+                "SELECT road_started_at, road_ready_at, farm_started_at FROM profile WHERE id=1", null
+            ).use { c ->
+                if (c.moveToFirst()) Triple(c.getLong(0), c.getLong(1), c.getLong(2))
+                else Triple(0L, 0L, 0L)
+            }
             val now = System.currentTimeMillis() / 1000L
-            if (state.first > 0L || state.second > now) return false
+            // Нельзя начинать дорогу, пока идёт сбор ресурсов.
+            if (state.first > 0L || state.second > now || state.third > 0L) return false
             db.execSQL("UPDATE profile SET road_started_at=? WHERE id=1", arrayOf(now))
             db.setTransactionSuccessful()
             return true
