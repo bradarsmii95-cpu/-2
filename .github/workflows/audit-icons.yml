@@ -5,6 +5,12 @@ on:
     branches: [android-offline-mvp]
     paths:
       - '.github/workflows/audit-icons.yml'
+      - 'Айтемы.zip'
+      - 'Компоненты.zip'
+      - 'Ресурсы.zip'
+      - 'объекты ,структуры.zip'
+      - 'app/src/main/java/ru/oxide/offline/MainActivity.kt'
+      - 'app/src/main/java/ru/oxide/offline/GameStore.kt'
   workflow_dispatch:
 
 permissions:
@@ -17,43 +23,42 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: android-offline-mvp
-      - name: Build icon inventory and contact sheets
+      - name: Build full icon inventory, source mapping and contact sheets
         run: |
           python -m pip install --quiet Pillow
           python - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
-          from PIL import Image, ImageDraw, ImageFont
-          import json, math
+          from PIL import Image, ImageDraw
+          import json, math, re, io
           out = Path('audit-output')
           out.mkdir()
-          archives = ['Айтемы.zip', 'Компоненты.zip', 'Ресурсы.zip']
+          archives = ['Айтемы.zip', 'Компоненты.zip', 'Ресурсы.zip', 'объекты ,структуры.zip']
           manifest = []
+          images = {}
           for archive in archives:
               with ZipFile(archive) as z:
-                  entries = []
                   thumbs = []
                   for info in z.infolist():
                       if info.is_dir():
                           continue
                       name = info.filename
                       ext = Path(name).suffix.lower()
-                      entries.append({'archive': archive, 'path': name, 'size': info.file_size, 'extension': ext})
+                      entry = {'archive': archive, 'path': name, 'size': info.file_size, 'extension': ext}
+                      manifest.append(entry)
                       if ext not in ('.png', '.jpg', '.jpeg', '.webp'):
                           continue
+                      stem = re.sub(r'[^a-z0-9]+', '_', Path(name).stem.lower()).strip('_')
+                      images.setdefault(stem, []).append({'archive': archive, 'path': name})
                       try:
-                          import io
                           im = Image.open(io.BytesIO(z.read(info))).convert('RGBA')
                           im.thumbnail((112, 92))
                           tile = Image.new('RGB', (160, 132), '#252a30')
                           tile.paste(im, ((160-im.width)//2, 4+(92-im.height)//2), im)
-                          d = ImageDraw.Draw(tile)
-                          label = Path(name).name[:23]
-                          d.text((5, 101), label, fill='white')
+                          ImageDraw.Draw(tile).text((5, 101), Path(name).name[:23], fill='white')
                           thumbs.append(tile)
-                      except Exception:
-                          pass
-                  manifest.extend(entries)
+                      except Exception as e:
+                          print(f'BAD IMAGE | {archive} | {name} | {e}')
                   if thumbs:
                       cols = 5
                       rows = math.ceil(len(thumbs)/cols)
@@ -61,14 +66,34 @@ jobs:
                       for i, tile in enumerate(thumbs):
                           sheet.paste(tile, ((i%cols)*160, (i//cols)*132))
                       sheet.save(out/(Path(archive).stem+'_contact.jpg'), quality=85)
+          source = Path('app/src/main/java/ru/oxide/offline/MainActivity.kt').read_text()
+          store = Path('app/src/main/java/ru/oxide/offline/GameStore.kt').read_text()
+          # Capture item identifiers used as icon arguments and inventory/database item keys.
+          expected = set()
+          for text in (source, store):
+              expected.update(re.findall(r'["\\']([a-z][a-z0-9_]{2,})["\\']', text))
+          relevant = re.compile(r'(bow|arrow|ammo|bullet|hazmat|suit|bandage|pickaxe|axe|workbench|metal|wood|stone|scrap|pipe|keycard|backpack|rocket|grenade|c4|shotgun|revolver|smg|armor|helmet|mask|boots|gloves|pants|jacket|roadsign|fuel|gunpowder|explosive|blade|body|gear|spring|ore|sulfur|charcoal|cloth|food|water|furnace)', re.I)
+          expected = sorted(x for x in expected if relevant.search(x))
+          image_stems = set(images)
+          report = []
+          report.append('=== COMPLETE ARCHIVE FILE INVENTORY ===')
+          for x in manifest:
+              report.append(f"{x['archive']} | {x['path']} | {x['size']} bytes")
+          report.append('\\n=== SOURCE ITEM KEYS AND IMAGE MATCHES ===')
+          for key in expected:
+              variants = {key, key.replace('_',''), key.replace('_','_')}
+              matches = sorted(v for v in variants if v in image_stems)
+              report.append(f"{'FOUND' if matches else 'MISSING'} | {key} | {', '.join(matches) if matches else '-'}")
+          report.append('\\n=== IMAGE FILES BY NORMALIZED NAME ===')
+          for stem, files in sorted(images.items()):
+              for x in files:
+                  report.append(f"{stem} | {x['archive']} | {x['path']}")
           (out/'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
-          (out/'manifest.txt').write_text('\n'.join(f"{x['archive']} | {x['path']} | {x['size']} bytes" for x in manifest))
-          print(f"Files inventoried: {len(manifest)}")
-          for archive in archives:
-              subset = [x for x in manifest if x['archive'] == archive]
-              print(f"{archive}: {len(subset)} files")
-              for item in subset[:35]:
-                  print(f"  {item['path']} ({item['size']} bytes)")
+          (out/'manifest.txt').write_text('\\n'.join(report))
+          (out/'image-stems.json').write_text(json.dumps(images, ensure_ascii=False, indent=2))
+          print(f'Total files: {len(manifest)}; image files: {sum(1 for x in manifest if x["extension"] in (".png",".jpg",".jpeg",".webp"))}')
+          for x in report:
+              print(x)
           PY
       - uses: actions/upload-artifact@v4
         with:
