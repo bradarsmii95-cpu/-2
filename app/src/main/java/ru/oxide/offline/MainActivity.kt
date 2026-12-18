@@ -31,9 +31,29 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        hideSystemBars()
-        store = GameStore(this)
-        render()
+        try {
+            hideSystemBars()
+            store = GameStore(this)
+            render()
+        } catch (error: Throwable) {
+            android.util.Log.e("OxideOffline", "Startup crash", error)
+            val details = android.util.StringBuilderPrinter(java.lang.StringBuilder()).let { printer ->
+                val builder = java.lang.StringBuilder()
+                error.printStackTrace(java.io.PrintWriter(builder))
+                builder.toString()
+            }
+            val message = TextView(this).apply {
+                text = "ОШИБКА ЗАПУСКА\n\n${error.javaClass.name}: ${error.message}\n\n$details"
+                textSize = 13f
+                setTextColor(0xFFFFFFFF.toInt())
+                setPadding(32, 32, 32, 32)
+            }
+            val scroll = ScrollView(this).apply {
+                setBackgroundColor(0xFF20272B.toInt())
+                addView(message)
+            }
+            setContentView(scroll)
+        }
     }
 
     override fun onResume() {
