@@ -805,8 +805,8 @@ class MainActivity : Activity() {
         val selected=baseSection
         if(selected==null) {
             val row=tileRow()
-            addMenuTile(row,"Склад","📦","Ресурсы и предметы") { baseSection="storage"; storageCategory=null; expandedEquipmentSide=null; render() }
-            addMenuTile(row,"Инвентарь","🎒","Предметы в рюкзаке") { baseSection="inventory"; storageCategory=null; expandedEquipmentSide=null; render() }
+            addMenuTile(row,"Склад","📦","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            addMenuTile(row,"Инвентарь","🎒","Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
             content.addView(row,LinearLayout.LayoutParams(-1,-2))
             return
         }
@@ -941,6 +941,7 @@ class MainActivity : Activity() {
     private fun showStorageCategory() {
         val category = storageCategory ?: return
         val title = when (category) {
+            "all" -> "Все предметы"
             "resources" -> "Ресурсы"
             "tools" -> "Инструменты"
             "weapons" -> "Оружие"
@@ -952,13 +953,23 @@ class MainActivity : Activity() {
         }
         val sideTitle = if (storageSide == "storage") "Склад базы" else "Рюкзак"
         card("$sideTitle · $title", "Выбери предмет для перемещения") {
-            addCompactButton(this, "← Назад") {
+            addCompactButton(this, if (category == "all") "← Назад к разделам базы" else "← Назад") {
                 storageCategory = null
-                expandedEquipmentSide = if (title == "Ресурсы") null else storageSide
+                if (category == "all") { baseSection = null; expandedEquipmentSide = null }
+                else expandedEquipmentSide = if (title == "Ресурсы") null else storageSide
                 render()
             }
+            if (category == "all" && storageSide == "inventory") {
+                if (store.isOnOuting()) addView(label("🔒 Во время вылазки перемещение предметов недоступно.", 11f, true, 0xFFFFC46B.toInt()))
+                else addCompactButton(this, "⚡ Скинуть всё на склад") {
+                    val moved = store.depositAll()
+                    toast(if (moved == 0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved")
+                    render()
+                }
+            }
         }
-        val items = (categoryItems[category] ?: emptyList()).distinct().map { it to amountForSide(it, storageSide) }.filter { it.second > 0 }
+        val sourceItems = if (category == "all") categoryItems.values.flatten().distinct() else (categoryItems[category] ?: emptyList()).distinct()
+        val items = sourceItems.map { it to amountForSide(it, storageSide) }.filter { it.second > 0 }
         if (items.isEmpty()) { card("Пока пусто") { addView(label("В этой категории пока нет предметов.")) }; return }
         items.chunked(3).forEach { group ->
             val row = tileRow()
