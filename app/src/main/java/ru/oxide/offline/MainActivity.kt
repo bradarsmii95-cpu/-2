@@ -498,22 +498,8 @@ class MainActivity : Activity() {
                 val nowSeconds = System.currentTimeMillis() / 1000L
                 val searchReady = store.farmSearchReadyAt()
                 addView(label("Сбор: ${elapsed / 60} мин. ${elapsed % 60} сек.", 12f, true))
-                if (searchReady > nowSeconds) {
-                    addCompactButton(this, "⏳ Поиск через ${searchReady - nowSeconds} сек.") { }
-                    this.getChildAt(childCount - 1).isEnabled = false
-                } else {
-                    addCompactButton(this, "🔎 Искать фармилу") {
-                        val result = store.searchFarmer()
-                        render()
-                        if (result.battleStarted) {
-                            android.app.AlertDialog.Builder(this@MainActivity)
-                                .setTitle(result.message)
-                                .setMessage(result.log.joinToString("\n"))
-                                .setPositiveButton("Понятно", null)
-                                .show()
-                        } else toast(result.message)
-                    }
-                }
+                addCompactButton(this, "🔒 Поиск недоступен во время фарма") { }
+                this.getChildAt(childCount - 1).isEnabled = false
                 addCompactButton(this, "📦 Забрать") {
                     val loot = store.claimFarm()
                     render()
