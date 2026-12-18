@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private var screenOverlay: FrameLayout? = null
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
+    private var baseSection: String? = null
+    private var craftSection: Int? = null
     private var expandedEquipmentSide: String? = null
     private var radiationDialogOpen = false
 
@@ -288,6 +290,19 @@ class MainActivity : Activity() {
     }
 
     // Компактная сетка для рюкзака: три почти квадратные плитки в ряд.
+    private fun addMenuTile(target: LinearLayout, title: String, emoji: String, detail: String, action: () -> Unit) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            isClickable = true; isFocusable = true; setOnClickListener { action() }
+        }
+        tile.addView(label(emoji, 34f, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(62)))
+        tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(6)) })
+    }
+
     private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -679,192 +694,125 @@ class MainActivity : Activity() {
 
     private fun showCraft() {
         val bench = store.workbenchLevel()
-        card("🛠️ Верстаки базы", "Один верстак с тремя уровнями улучшения") {
-            val benchText = when (bench) {
-                0 -> "Верстака пока нет. Т1: 50 скрапа · 300 дерева · 100 металла."
-                1 -> "Т1 установлен. Улучшение до Т2: 250 скрапа · 500 металла · 15 МВК."
-                2 -> "Т2 установлен. Улучшение до Т3: 750 скрапа · 1000 металла · 50 МВК."
-                else -> "Т3 установлен. Максимальный уровень."
+        val selected = craftSection
+        if (selected == null) {
+            card("🛠️ Мастерская", "Выбери раздел крафта") {
+                addView(label("Уровень верстака: ${if (bench == 0) "не установлен" else "Т$bench"}", 13f, true, 0xFFB8D5D0.toInt()))
             }
-            addView(label("Текущий уровень: ${if (bench == 0) "нет" else "Т$bench"}", 14f, true))
-            addView(label(benchText, 12f, false, 0xFF9FB2B8.toInt()))
-            if (bench < 3) addCompactButton(this, if (bench == 0) "🔨 Собрать верстак Т1" else "⬆️ Улучшить до Т${bench + 1}") {
-                if (store.upgradeWorkbench()) toast("Верстак улучшен до Т${bench + 1}")
-                else toast("Не хватает ресурсов на складе базы")
-                render()
+            listOf(0 to ("Базовый крафт" to "🧰"), 1 to ("Верстак Т1" to "🔧"), 2 to ("Верстак Т2" to "⚙️"), 3 to ("Верстак Т3" to "🏭")).chunked(2).forEach { group ->
+                val row = tileRow()
+                group.forEach { (tier, data) -> addMenuTile(row, data.first, data.second, if (tier == 0) "Без верстака" else if (bench >= tier) "Уровень открыт" else "Требуется Т$tier") { craftSection = tier; render() } }
+                content.addView(row, LinearLayout.LayoutParams(-1, -2))
+            }
+            return
+        }
+        card("← Крафт · ${if (selected == 0) "Базовый" else "Верстак Т$selected"}", "Текущий верстак: ${if (bench == 0) "не установлен" else "Т$bench"}") {
+            addCompactButton(this, "← Все разделы крафта") { craftSection = null; render() }
+        }
+        if (selected == 0) {
+            card("🧰 Рецепты без верстака", "Базовые рецепты") {
+                craftRecipes.filter { it.tier == 0 }.forEach { recipe ->
+                    val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
+                    addView(label("${recipe.name} — $cost", 12f, true))
+                    addCompactButton(this, "⚒️ Скрафтить: ${recipe.name}") {
+                        if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы"); render()
+                    }
+                }
+            }
+            card("⛏️ Инструменты и оружие", "Кирка, лук и стрелы") {
+                addGridRow(this,
+                    { r -> addActionTile(r, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня", "⛏️ Создать") { if (store.craftItem("pickaxe_stone", 0, mapOf("wood" to 150, "stone" to 100))) toast("Кирка создана") else toast("Не хватает ресурсов на складе базы"); render() } },
+                    { r -> addActionTile(r, "Экипировка", "pickaxe_stone", "+50% к добыче", "🪓 Экипировать") { if (!store.equipStonePickaxe()) toast("Сначала создай кирку") else toast("Кирка экипирована"); render() } }
+                )
+                addGridRow(this,
+                    { r -> addActionTile(r, "Лук", "bow", "150 дерева · 30 ткани", "🏹 Создать") { if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30))) toast("Лук создан") else toast("Не хватает ресурсов на складе базы"); render() } },
+                    { r -> addActionTile(r, "Стрелы ×10", "arrow", "30 дерева · 10 камня", "➶ Создать") { if (store.craftItem("arrow", 0, mapOf("wood" to 30, "stone" to 10), 10)) toast("Создано 10 стрел") else toast("Не хватает ресурсов на складе базы"); render() } }
+                )
+            }
+            card("🔥 Переработка", "Металл, МВК, сера и уголь") {
+                addGridRow(this,
+                    { r -> addActionTile(r, "Металлическая руда", "metal_ore", "Выход: металл · 1:1", "🔥 Переплавить") { val n=store.smelt("ore_metal","metal"); if(n==0) toast("Нет металлической руды") else toast("Получено металла: $n"); render() } },
+                    { r -> addActionTile(r, "МВК-руда", "hq_metal_ore", "Выход: МВК · 2:1", "♻️ Переплавить") { val n=store.smelt("ore_hqm","hqm",2); if(n==0) toast("Нужно минимум 2 МВК-руды") else toast("Получено МВК: $n"); render() } }
+                )
+                addGridRow(this,
+                    { r -> addActionTile(r, "Серная руда", "sulfur_ore", "Выход: сера · 1:1", "♨️ Переплавить") { val n=store.smelt("ore_sulfur","sulfur"); if(n==0) toast("Нет серной руды") else toast("Получено серы: $n"); render() } },
+                    { r -> addActionTile(r, "Древесный уголь", "charcoal", "2 дерева : 1 уголь", "♨️ Обжечь") { val n=store.smelt("wood","charcoal",2); if(n==0) toast("Нужно минимум 2 дерева") else toast("Получено угля: $n"); render() } }
+                )
+            }
+            card("❤️ Медицина", "Создание и использование лечения") {
+                addGridRow(this,
+                    { r -> addActionTile(r, "Бинт", "bandage", "Стоимость: 10 ткани", "🩹 Создать") { if(store.craftItem("bandage",0,mapOf("cloth" to 10))) toast("Бинт создан") else toast("Не хватает ткани на складе базы"); render() } },
+                    { r -> addActionTile(r, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") { if(store.spend(mapOf("bandage" to 1))) { store.heal(15); toast("Здоровье восстановлено") } else toast("Нет бинтов"); render() } }
+                )
+            }
+            return
+        }
+        card("🔧 Верстак Т$selected", "Рецепты и развитие оборудования") {
+            if (bench < selected && bench == selected - 1) {
+                val cost = when(selected) { 1 -> "50 скрапа · 300 дерева · 100 металла"; 2 -> "250 скрапа · 500 металла · 15 МВК"; else -> "750 скрапа · 1000 металла · 50 МВК" }
+                addView(label("Для создания/улучшения до Т$selected нужно: $cost.", 12f))
+                addCompactButton(this, if(selected==1) "🔨 Собрать верстак Т1" else "⬆️ Улучшить до Т$selected") {
+                    if(store.upgradeWorkbench()) toast("Верстак улучшен до Т$selected") else toast("Не хватает ресурсов на складе базы"); render()
+                }
+            } else if (bench < selected) addView(label("🔒 Сначала открой верстак Т${selected-1}.",12f,true,0xFFFFB45C.toInt()))
+            else {
+                addView(label("Верстак Т$selected установлен.",12f,true,0xFFB8D5D0.toInt()))
+                if(selected<3 && bench==selected) addCompactButton(this,"⬆️ Перейти к улучшению Т${selected+1}") { craftSection=selected+1; render() }
             }
         }
-        card("☣️ Химическая защита", "Хазмат доступен со второго уровня верстака") {
-            val learned = store.isBlueprintUnlocked("hazmat")
-            if (bench < 2) {
-                addView(label("🔒 Нужен верстак Т2.", 12f, true, 0xFFFFB45C.toInt()))
-            } else if (!learned) {
-                addView(label("Чертёж: 75 скрапа. Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.", 12f, false, 0xFF9FB2B8.toInt()))
-                addCompactButton(this, "🔬 Изучить чертёж хазмата · 75 скрапа") {
-                    if (store.learnBlueprint("hazmat", 2, 75)) toast("Чертёж хазмата изучен")
-                    else toast("Не хватает 75 скрапа на складе базы")
-                    render()
-                }
+        if(selected==2) card("☣️ Химическая защита","Хазмат доступен со второго уровня верстака") {
+            if(bench<2) addView(label("🔒 Нужен верстак Т2.",12f,true,0xFFFFB45C.toInt()))
+            else if(!store.isBlueprintUnlocked("hazmat")) {
+                addView(label("Чертёж: 75 скрапа. Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.",12f))
+                addCompactButton(this,"🔬 Изучить чертёж хазмата · 75 скрапа") { if(store.learnBlueprint("hazmat",2,75)) toast("Чертёж хазмата изучен") else toast("Не хватает 75 скрапа на складе базы"); render() }
             } else {
-                addView(label("Чертёж изучен. Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.", 12f, false, 0xFF9FB2B8.toInt()))
-                addCompactButton(this, "☣️ Скрафтить хазмат") {
-                    if (store.craftHazmat()) toast("Хазмат создан и помещён в рюкзак")
-                    else toast("Не хватает ресурсов на складе базы")
-                    render()
-                }
+                addView(label("Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.",12f))
+                addCompactButton(this,"☣️ Скрафтить хазмат") { if(store.craftHazmat()) toast("Хазмат создан и помещён в рюкзак") else toast("Не хватает ресурсов на складе базы"); render() }
             }
         }
-        val basicRecipes = craftRecipes.filter { it.tier == 0 }
-        card("🧰 Рецепты без верстака", "Базовое снаряжение и материалы") {
-            basicRecipes.forEach { recipe ->
-                val costText = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                addView(label("${recipe.name} — ${costText}", 12f, true))
-                addCompactButton(this, "⚒️ Скрафтить: ${recipe.name}") {
-                    if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}")
-                    else toast("Не хватает ресурсов на складе базы")
-                    render()
-                }
+        card("📋 Рецепты Т$selected","Изучи чертёж, затем создавай предметы") {
+            val recipes=craftRecipes.filter { it.tier==selected }
+            if(recipes.isEmpty()) addView(label("Для этого уровня рецепты пока не добавлены.",12f))
+            recipes.forEach { recipe ->
+                val learned=store.isBlueprintUnlocked(recipe.id)
+                val cost=recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
+                addView(label("${recipe.name} — $cost",12f,true))
+                if(bench<selected) addView(label("🔒 Требуется верстак Т$selected",11f,false,0xFFFFB45C.toInt()))
+                else if(!learned) addCompactButton(this,"🔬 Изучить чертёж · ${recipe.researchCost} скрапа") { if(store.learnBlueprint(recipe.id,selected,recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен") else toast("Не хватает скрапа на складе базы"); render() }
+                else addCompactButton(this,"⚒️ Скрафтить: ${recipe.name}") { if(store.craftItem(recipe.id,selected,recipe.cost,recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы"); render() }
             }
         }
-        (1..3).forEach { tier ->
-            val tierRecipes = craftRecipes.filter { it.tier == tier }
-            card("🔧 Рецепты верстака Т$tier", when (tier) {
-                1 -> "Револьвер, патроны и коктейль Молотова"
-                2 -> "Оружие, инструменты, медицина и взрывчатка"
-                else -> "Элитное оружие, броня и взрывчатка"
-            }) {
-                tierRecipes.forEach { recipe ->
-                    val learned = store.isBlueprintUnlocked(recipe.id)
-                    val costText = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                    addView(label("${recipe.name} — ${costText}", 12f, true))
-                    if (bench < tier) {
-                        addView(label("🔒 Требуется верстак Т$tier", 11f, false, 0xFFFFB45C.toInt()))
-                    } else if (!learned) {
-                        addCompactButton(this, "🔬 Изучить чертёж · ${recipe.researchCost} скрапа") {
-                            if (store.learnBlueprint(recipe.id, tier, recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен")
-                            else toast("Не хватает скрапа на складе базы")
-                            render()
-                        }
-                    } else {
-                        addCompactButton(this, "⚒️ Скрафтить: ${recipe.name}") {
-                            if (store.craftItem(recipe.id, tier, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}")
-                            else toast("Не хватает ресурсов на складе базы")
-                            render()
-                        }
-                    }
-                }
-                if (tier == 2 && store.amount("pickaxe") > 0) {
-                    addCompactButton(this, "🪓 Экипировать железную кирку") {
-                        if (store.equipIronPickaxe()) toast("Железная кирка экипирована")
-                        else toast("Сначала создай железную кирку")
-                        render()
-                    }
-                }
-            }
-        }
-        card("🛠️ Базовый крафт", "Предметы начального уровня") {
-            addGridRow(this,
-                { row -> addActionTile(row, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня", "⛏️ Создать") {
-                    if (store.craftItem("pickaxe_stone", 0, mapOf("wood" to 150, "stone" to 100))) toast("Кирка создана") else toast("Не хватает ресурсов на складе базы")
-                    render()
-                } },
-                { row -> addActionTile(row, "Экипировка", "pickaxe_stone", "+50% к добыче", "🪓 Экипировать") {
-                    if (!store.equipStonePickaxe()) toast("Сначала создай кирку") else toast("Кирка экипирована")
-                    render()
-                } }
-            )
-        }
-        card("🏹 Лук и стрелы", "Оружие из рюкзака используется автоматически в бою") {
-            addGridRow(this,
-                { row -> addActionTile(row, "Лук", "bow", "150 дерева · 30 ткани", "🏹 Создать") {
-                    if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30))) toast("Лук создан") else toast("Не хватает ресурсов на складе базы")
-                    render()
-                } },
-                { row -> addActionTile(row, "Стрелы ×10", "arrow", "30 дерева · 10 камня", "➶ Создать") {
-                    if (store.craftItem("arrow", 0, mapOf("wood" to 30, "stone" to 10), 10)) toast("Создано 10 стрел") else toast("Не хватает ресурсов на складе базы")
-                    render()
-                } }
-            )
-        }
-        card("🔥 Печь", "Переплавляй руду и готовь компоненты для крафта") {
-            addGridRow(this,
-                { row -> addActionTile(row, "Металлическая руда", "metal_ore", "Выход: металл · 1:1", "🔥 Переплавить") {
-                    val count = store.smelt("ore_metal", "metal")
-                    if (count == 0) toast("Нет металлической руды") else toast("Получено металла: $count")
-                    render()
-                } },
-                { row -> addActionTile(row, "МВК-руда", "hq_metal_ore", "Выход: МВК · 2:1", "♻️ Переплавить") {
-                    val count = store.smelt("ore_hqm", "hqm", 2)
-                    if (count == 0) toast("Нужно минимум 2 МВК-руды") else toast("Получено МВК: $count")
-                    render()
-                } }
-            )
-            addGridRow(this,
-                { row -> addActionTile(row, "Серная руда", "sulfur_ore", "Выход: сера · 1:1", "♨️ Переплавить") {
-                    val count = store.smelt("ore_sulfur", "sulfur")
-                    if (count == 0) toast("Нет серной руды") else toast("Получено серы: $count")
-                    render()
-                } },
-                { row -> addActionTile(row, "Древесный уголь", "charcoal", "Выход: уголь · 2 дерева : 1", "♨️ Обжечь") {
-                    val count = store.smelt("wood", "charcoal", 2)
-                    if (count == 0) toast("Нужно минимум 2 дерева") else toast("Получено угля: $count")
-                    render()
-                } }
-            )
-        }
-        card("❤️ Медицина", "Создание и использование лечения") {
-            addGridRow(this,
-                { row -> addActionTile(row, "Бинт", "bandage", "Стоимость: 10 ткани", "🩹 Создать") {
-                    if (store.craftItem("bandage", 0, mapOf("cloth" to 10))) toast("Бинт создан") else toast("Не хватает ткани на складе базы")
-                    render()
-                } },
-                { row -> addActionTile(row, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") {
-                    if (store.spend(mapOf("bandage" to 1))) { store.heal(15); toast("Здоровье восстановлено") } else toast("Нет бинтов")
-                    render()
-                } }
-            )
+        if(selected==2 && store.amount("pickaxe")>0) card("🪓 Инструменты") {
+            addCompactButton(this,"Экипировать железную кирку") { if(store.equipIronPickaxe()) toast("Железная кирка экипирована") else toast("Сначала создай железную кирку"); render() }
         }
     }
 
     private fun showBase() {
-        if (storageCategory != null) { showStorageCategory(); return }
-
-        // Сначала блок текущей базы и улучшение, затем склад и рюкзак.
-        card("🏠 База", "Текущее убежище: ${baseName(store.baseLevel())}") {
-            addView(label("❤️ Здоровье: ${store.hp()} / 100", 13f, true, 0xFFB8D5D0.toInt()))
+        if(storageCategory!=null) { showStorageCategory(); return }
+        card("🏠 База","Текущее убежище: ${baseName(store.baseLevel())}") { addView(label("❤️ Здоровье: ${store.hp()} / 100",13f,true,0xFFB8D5D0.toInt())) }
+        when(store.baseLevel()) {
+            "twig" -> card("🛠️ Улучшение базы") { addActionTile(this,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() } }
+            "wood" -> card("🛠️ Улучшение базы") { addActionTile(this,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов"); render() } }
+            "stone" -> card("🛠️ Улучшение базы") { addActionTile(this,"Металлическое убежище","metal_fragments","2500 камня · 500 дерева","⚙️ Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("metal") else toast("Не хватает материалов"); render() } }
+            "metal" -> card("🛠️ Улучшение базы") { addActionTile(this,"Укреплённое убежище","hq_metal_ore","2000 металла · 500 камня","🛡️ Улучшить",fullWidth=true) { if(store.spend(mapOf("metal" to 2000,"stone" to 500))) store.upgradeBase("hqm") else toast("Не хватает материалов"); render() } }
+            "hqm" -> card("🛠️ Улучшение базы") { addView(label("Максимальный уровень уже достигнут.")) }
         }
-        val level = store.baseLevel()
-        card("🛠️ Улучшение базы") {
-            when (level) {
-                "twig" -> addActionTile(this, "Деревянное убежище", "wood", "Стоимость: 1000 дерева", "🪵 Улучшить", fullWidth = true) {
-                    if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева")
-                    render()
-                }
-                "wood" -> addActionTile(this, "Каменное убежище", "stones", "2500 камня · 500 дерева", "🪨 Улучшить", fullWidth = true) {
-                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов")
-                    render()
-                }
-                "stone" -> addActionTile(this, "Металлическое убежище", "metal_fragments", "2500 камня · 500 дерева", "⚙️ Улучшить", fullWidth = true) {
-                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("metal") else toast("Не хватает материалов")
-                    render()
-                }
-                "metal" -> addActionTile(this, "Укреплённое убежище", "hq_metal_ore", "2000 металла · 500 камня", "🛡️ Улучшить", fullWidth = true) {
-                    if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("hqm") else toast("Не хватает материалов")
-                    render()
-                }
-                "hqm" -> addView(label("Максимальный уровень уже достигнут."))
-            }
+        val selected=baseSection
+        if(selected==null) {
+            val row=tileRow()
+            addMenuTile(row,"Склад","📦","Ресурсы и предметы") { baseSection="storage"; storageCategory=null; expandedEquipmentSide=null; render() }
+            addMenuTile(row,"Инвентарь","🎒","Предметы в рюкзаке") { baseSection="inventory"; storageCategory=null; expandedEquipmentSide=null; render() }
+            content.addView(row,LinearLayout.LayoutParams(-1,-2))
+            return
         }
-        addStoragePanel("storage", "📦 Склад базы", "Предметов: ${store.storageInventory().values.sum()}")
-        addStoragePanel("inventory", "🎒 Рюкзак", "Предметов: ${store.inventory().values.sum()}") {
-            if (store.isOnOuting()) {
-                addView(label("🔒 Во время вылазки инвентарь доступен только для просмотра.", 12f, true, 0xFFFFC46B.toInt()))
-            } else {
-                addCompactButton(this, "⚡ Скинуть всё на склад") {
-                    val moved = store.depositAll()
-                    toast(if (moved == 0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved")
-                    render()
-                }
+        val storage=selected=="storage"
+        val side=if(storage) "storage" else "inventory"
+        val entries=if(storage) store.storageInventory() else store.inventory()
+        addStoragePanel(side,if(storage) "📦 Склад базы" else "🎒 Инвентарь","Предметов: ${entries.values.sum()}") {
+            addCompactButton(this,"← Назад к разделам базы") { baseSection=null; storageCategory=null; expandedEquipmentSide=null; render() }
+            if(!storage) {
+                if(store.isOnOuting()) addView(label("🔒 Во время вылазки инвентарь доступен только для просмотра.",12f,true,0xFFFFC46B.toInt()))
+                else addCompactButton(this,"⚡ Скинуть всё на склад") { val moved=store.depositAll(); toast(if(moved==0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved"); render() }
             }
         }
     }
