@@ -8,7 +8,7 @@ on:
         description: "Версия релиза, например 0.1.1"
         required: true
         type: string
-        default: "0.1.19"
+        default: "0.1.20"
   push:
     branches: [ android-offline-mvp ]
     tags: [ "v*" ]
@@ -79,10 +79,16 @@ jobs:
                       stem = re.sub(r"[^a-z0-9]+", "_", stem).strip("_")
                       if not stem:
                           continue
-                      # Import only the requested non-weapon icons from the structures archive.
-                      if archive == "объекты ,структуры.zip" and not any(
-                          token in stem for token in ("workbench", "keycard", "stone")
-                      ):
+                      # Only import the requested safe game UI assets from the structures archive.
+                      # Other combat/explosive artwork in that archive is intentionally not bundled.
+                      allowed_structure_icons = {
+                          "workbench1", "workbench2", "workbench3",
+                          "keycard_green", "keycard_blue", "keycard_red",
+                          "door_double_hinged_wood", "door_double_hinged_metal",
+                          "door_double_hinged_toptier",
+                          "pickaxe", "hatchet", "stone_pickaxe", "stonehatchet"
+                      }
+                      if archive == "объекты ,структуры.zip" and stem not in allowed_structure_icons:
                           continue
                       image = Image.open(io.BytesIO(z.read(name))).convert("RGBA")
                       image.save(out / f"icon_{stem}.webp", "WEBP", quality=88, method=6)
@@ -116,7 +122,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             VERSION="${{ inputs.release_version }}"
           else
-            VERSION="0.1.19"
+            VERSION="0.1.20"
           fi
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
@@ -130,7 +136,7 @@ jobs:
         if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android-offline-mvp') && env.ANDROID_KEYSTORE_BASE64 != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.event.inputs.release_version || '0.1.19' }}
-          name: Oxide Offline v${{ github.event.inputs.release_version || '0.1.17' }}
+          tag_name: v${{ github.event.inputs.release_version || '0.1.20' }}
+          name: Oxide Offline v${{ github.event.inputs.release_version || '0.1.20' }}
           generate_release_notes: true
           files: oxide-offline.apk
