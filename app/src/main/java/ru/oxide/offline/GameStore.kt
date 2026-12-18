@@ -78,9 +78,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
     fun isOnOuting(): Boolean {
         readableDatabase.rawQuery(
-            "SELECT farm_started_at, road_started_at FROM profile WHERE id=1", null
+            "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null
         ).use { c ->
-            return c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L)
+            return c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L)
         }
     }
 
@@ -91,8 +91,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         try {
             // Во время любой активной вылазки склад недоступен в обе стороны.
             val outing = db.rawQuery(
-                "SELECT farm_started_at, road_started_at FROM profile WHERE id=1", null
-            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L) }
+                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null
+            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L) }
             if (outing) return false
             val source = if (toStorage) "inventory" else "base_storage"
             val destination = if (toStorage) "base_storage" else "inventory"
@@ -111,8 +111,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         try {
             // Нельзя выгружать рюкзак на склад, пока персонаж находится в вылазке.
             val outing = db.rawQuery(
-                "SELECT farm_started_at, road_started_at FROM profile WHERE id=1", null
-            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L) }
+                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null
+            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L) }
             if (outing) return 0
             val items = mutableListOf<Pair<String, Int>>()
             db.rawQuery("SELECT item, amount FROM inventory WHERE amount > 0", null).use { c ->
@@ -197,11 +197,12 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val state = db.rawQuery("SELECT farm_started_at, road_started_at FROM profile WHERE id=1", null).use { c ->
-                if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L
+            val state = db.rawQuery("SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3))
+                else listOf(0L, 0L, 0L, 0L)
             }
             // Одновременно разрешена только одна активная вылазка.
-            if (state.first > 0L || state.second > 0L) return false
+            if (state.any { it > 0L }) return false
             db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",
                 arrayOf(System.currentTimeMillis() / 1000L))
             db.setTransactionSuccessful()
@@ -266,17 +267,18 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         db.beginTransaction()
         try {
             val state = db.rawQuery(
-                "SELECT farm_started_at, road_started_at, farm_search_ready_at FROM profile WHERE id=1", null
+                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, farm_search_ready_at FROM profile WHERE id=1", null
             ).use { c ->
-                if (c.moveToFirst()) Triple(c.getLong(0), c.getLong(1), c.getLong(2))
-                else Triple(0L, 0L, 0L)
+                if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4))
+                else listOf(0L, 0L, 0L, 0L, 0L)
             }
             val now = System.currentTimeMillis() / 1000L
 
-            // Поиск фармилы — отдельный выбор вылазки, а не действие во время обычного фарма.
-            if (state.first > 0L) return FarmerSearchResult(false, "Ты уже отправился собирать ресурсы. Сначала забери добычу.", emptyList(), emptyMap(), false)
-            if (state.second > 0L) return FarmerSearchResult(false, "Сначала заверши вылазку на дорогу.", emptyList(), emptyMap(), false)
-            if (state.third > now) return FarmerSearchResult(false, "Поиск доступен через ${state.third - now} сек.", emptyList(), emptyMap(), false)
+            // Поиск фармилы — отдельный выбор вылазки, а не действие во время другой вылазки.
+            if (state[0] > 0L) return FarmerSearchResult(false, "Ты уже отправился собирать ресурсы. Сначала забери добычу.", emptyList(), emptyMap(), false)
+            if (state[1] > 0L) return FarmerSearchResult(false, "Сначала заверши вылазку на дорогу.", emptyList(), emptyMap(), false)
+            if (state[2] > 0L || state[3] > 0L) return FarmerSearchResult(false, "Сначала вернись с вылазки на РТ.", emptyList(), emptyMap(), false)
+            if (state[4] > now) return FarmerSearchResult(false, "Поиск доступен через ${state[4] - now} сек.", emptyList(), emptyMap(), false)
 
             // Любая попытка поиска запускает общий двухминутный кулдаун.
             db.execSQL("UPDATE profile SET farm_search_ready_at=? WHERE id=1", arrayOf(now + 120L))
@@ -358,14 +360,14 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         db.beginTransaction()
         try {
             val state = db.rawQuery(
-                "SELECT road_started_at, road_ready_at, farm_started_at FROM profile WHERE id=1", null
+                "SELECT road_started_at, road_ready_at, farm_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null
             ).use { c ->
-                if (c.moveToFirst()) Triple(c.getLong(0), c.getLong(1), c.getLong(2))
-                else Triple(0L, 0L, 0L)
+                if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4))
+                else listOf(0L, 0L, 0L, 0L, 0L)
             }
             val now = System.currentTimeMillis() / 1000L
-            // Нельзя начинать дорогу, пока идёт сбор ресурсов.
-            if (state.first > 0L || state.second > now || state.third > 0L) return false
+            // Нельзя начинать дорогу во время другой вылазки.
+            if (state[0] > 0L || state[1] > now || state[2] > 0L || state[3] > 0L || state[4] > 0L) return false
             db.execSQL("UPDATE profile SET road_started_at=? WHERE id=1", arrayOf(now))
             db.setTransactionSuccessful()
             return true
