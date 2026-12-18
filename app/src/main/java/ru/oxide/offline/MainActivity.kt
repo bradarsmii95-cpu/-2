@@ -1007,7 +1007,7 @@ class MainActivity : Activity() {
         if(selected==null) {
             val row=tileRow()
             addMenuTile(row,"Склад","📦","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
-            addImageMenuTile(row,"Инвентарь",R.drawable.icon_backpack,"Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            addImageMenuTile(row,"Инвентарь",R.drawable.icon_largebackpack,"Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
             content.addView(row,LinearLayout.LayoutParams(-1,-2))
             return
         }
