@@ -69,6 +69,15 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        if (::store.isInitialized && store.radDeadline() > 0L) {
+            if (store.radDeadline() <= System.currentTimeMillis() / 1000L) {
+                store.failRadiation()
+                render()
+                toast("☠️ Время вышло. Персонаж погиб от радиации.")
+            } else {
+                showRadiationAlert()
+            }
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -803,7 +812,7 @@ class MainActivity : Activity() {
         "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","ore_metal","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign"),
         "tools" to listOf("pickaxe_stone","knife","harpoon"), "weapons" to listOf("bow"), "ammo" to listOf("arrow"),
         "armor" to listOf("hazmat","wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
-        "equipment" to listOf("keycard_green","bed","sleepingbag","stash_small","dropbox")
+        "equipment" to listOf("keycard_green","keycard_blue","keycard_red","bed","sleepingbag","stash_small","dropbox")
     )
     private val itemNames = mapOf(
         "wood" to "Дерево","stone" to "Камень","cloth" to "Ткань","scrap" to "Скрап","metal" to "Металл","hqm" to "МВК","fuel" to "Топливо","food" to "Еда",
@@ -1124,6 +1133,9 @@ class MainActivity : Activity() {
     private fun itemEmoji(id: String) = when (id) {
         "pipe" -> "🧰"
         "keycard_green" -> "🟩"
+        "keycard_blue" -> "🟦"
+        "keycard_red" -> "🟥"
+        "hazmat" -> "☣️"
         "keycard_blue" -> "🟦"
         "keycard_red" -> "🟥"
         "hazmat" -> "☣️"
