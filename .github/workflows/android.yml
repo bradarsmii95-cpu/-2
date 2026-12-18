@@ -1,14 +1,15 @@
 name: Build Android APK
-# Rebuild release from the latest branch head
+# Pushes build a debug APK. Signed releases are published only on demand,
+# and update.json is changed only after the release asset is verified.
 
 on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Версия релиза, например 0.1.1"
+        description: "Версия релиза, например 0.1.23"
         required: true
         type: string
-        default: "0.1.22"
+        default: "0.1.23"
   push:
     branches: [ android-offline-mvp ]
     tags: [ "v*" ]
@@ -16,7 +17,6 @@ on:
       - "app/**"
       - "*.gradle.kts"
       - "gradle.properties"
-      - "update.json"
       - "*.zip"
       - ".github/workflows/android.yml"
 
@@ -79,15 +79,12 @@ jobs:
                       stem = re.sub(r"[^a-z0-9]+", "_", stem).strip("_")
                       if not stem:
                           continue
-                      # Skip weapon-part and explosive-resource artwork.
                       restricted_icons = {
                           "riflebody", "smgbody", "semibody", "metalblade",
                           "explosives", "gunpowder"
                       }
                       if stem in restricted_icons:
                           continue
-                      # Only import the requested safe game UI assets from the structures archive.
-                      # Other combat/explosive artwork in that archive is intentionally not bundled.
                       allowed_structure_icons = {
                           "workbench1", "workbench2", "workbench3",
                           "keycard_green", "keycard_blue", "keycard_red",
@@ -103,47 +100,95 @@ jobs:
           print(f"Installed {count} game icons")
           PY
       - name: Build debug APK
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
         with:
           name: oxide-offline-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Validate release signing secrets
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android-offline-mvp'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64 secret" && exit 1)
           test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD secret" && exit 1)
           test -n "$ANDROID_KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS secret" && exit 1)
           test -n "$ANDROID_KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD secret" && exit 1)
       - name: Prepare release signing key
-        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android-offline-mvp') && env.ANDROID_KEYSTORE_BASE64 != ''
+        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != ''
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release-keystore.jks
           echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/release-keystore.jks" >> "$GITHUB_ENV"
       - name: Set release version
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android-offline-mvp'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             VERSION="${{ inputs.release_version }}"
           else
-            VERSION="0.1.22"
+            VERSION="${GITHUB_REF_NAME#v}"
           fi
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v$VERSION" >> "$GITHUB_ENV"
       - name: Build signed release APK
-        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android-offline-mvp') && env.ANDROID_KEYSTORE_BASE64 != ''
+        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != ''
         run: gradle --no-daemon assembleRelease
       - name: Rename APK for in-app updater
-        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android-offline-mvp') && env.ANDROID_KEYSTORE_BASE64 != ''
+        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != ''
         run: cp app/build/outputs/apk/release/app-release.apk oxide-offline.apk
       - name: Publish GitHub release
-        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android-offline-mvp') && env.ANDROID_KEYSTORE_BASE64 != ''
+        if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.event.inputs.release_version || '0.1.22' }}
-          name: Oxide Offline v${{ github.event.inputs.release_version || '0.1.22' }}
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.release_version) || github.ref_name }}
+          name: Oxide Offline ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.release_version) || github.ref_name }}
           generate_release_notes: true
           files: oxide-offline.apk
+      - name: Verify published APK asset
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/github-script@v7
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        with:
+          script: |
+            const release = await github.rest.repos.getReleaseByTag({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag: process.env.RELEASE_TAG
+            });
+            const apk = release.data.assets.find(asset => asset.name === "oxide-offline.apk");
+            if (!apk || apk.state !== "uploaded" || apk.size <= 0) {
+              throw new Error("Release APK is missing or not fully uploaded; update.json will not be changed.");
+            }
+            core.info(`Verified ${apk.name}: ${apk.size} bytes`);
+      - name: Publish update manifest after APK verification
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/github-script@v7
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+          APP_VERSION: ${{ env.APP_VERSION }}
+        with:
+          script: |
+            const branch = "android-offline-mvp";
+            const path = "update.json";
+            const current = await github.rest.repos.getContent({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path,
+              ref: branch
+            });
+            const manifest = {
+              version: process.env.APP_VERSION,
+              apk_url: `https://github.com/${context.repo.owner}/${context.repo.repo}/releases/download/${process.env.RELEASE_TAG}/oxide-offline.apk`
+            };
+            await github.rest.repos.createOrUpdateFileContents({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              path,
+              branch,
+              sha: current.data.sha,
+              message: `Publish update manifest for ${process.env.RELEASE_TAG}`,
+              content: Buffer.from(JSON.stringify(manifest, null, 2) + "\n").toString("base64")
+            });
+            core.info(`Published update.json for ${process.env.RELEASE_TAG}`);
