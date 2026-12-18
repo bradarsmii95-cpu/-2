@@ -1144,6 +1144,8 @@ class MainActivity : Activity() {
         "keycard_blue" -> "🟦"
         "keycard_red" -> "🟥"
         "hazmat" -> "☣️"
+        "diving_suit" -> "🤿"
+        "large_furnace" -> "🔥"
         "roadsign" -> "🚧"
         "pickaxe_stone" -> "⛏️"
         "ore_metal" -> "🪨"
