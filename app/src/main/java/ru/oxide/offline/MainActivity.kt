@@ -928,7 +928,7 @@ class MainActivity : Activity() {
         "hqm" to "hq_metal_ore", "hq_metal_ore" to "hq_metal_ore",
         "fuel" to "lowgradefuel", "lowgradefuel" to "lowgradefuel",
         "food" to "fat_animal", "fat_animal" to "fat_animal",
-        "ore_metal" to "metal_ore", "metal_ore" to "metal_ore",
+        "ore_metal" to "metal_ore", "ore_sulfur" to "sulfur_ore", "sulfur" to "sulfur", "charcoal" to "charcoal", "metal_ore" to "metal_ore",
         "ore_hqm" to "hq_metal_ore",
         "bandage" to "bandage", "pickaxe_stone" to "pickaxe_stone",
         "bow" to "bow", "arrow" to "arrow", "keycard_green" to "green_keycard", "keycard_blue" to "blue_keycard", "keycard_red" to "red_keycard", "hazmat" to "hazmat",
@@ -1243,6 +1243,8 @@ class MainActivity : Activity() {
         "roadsign" -> "🚧"
         "pickaxe_stone" -> "⛏️"
         "ore_metal" -> "🪨"
+        "ore_sulfur", "sulfur" -> "🟡"
+        "charcoal" -> "⚫"
         "ore_hqm" -> "💎"
         "bandage" -> "🩹"
         else -> "📦"
