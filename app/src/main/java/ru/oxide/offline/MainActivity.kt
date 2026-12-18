@@ -66,6 +66,24 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun loadBackground(resourceId: Int, alphaValue: Int): BitmapDrawable? {
+        return try {
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = 4
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            val bitmap = BitmapFactory.decodeResource(resources, resourceId, options) ?: return null
+            BitmapDrawable(resources, bitmap).apply {
+                gravity = Gravity.FILL
+                alpha = alphaValue
+            }
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun tierHudBackground(): android.graphics.drawable.Drawable? {
         val resourceName = when (store.baseLevel()) {
             "wood" -> "home_wood"
@@ -76,10 +94,7 @@ class MainActivity : Activity() {
         }
         val resourceId = resources.getIdentifier(resourceName, "drawable", packageName)
         if (resourceId == 0) return null
-        return BitmapDrawable(resources, BitmapFactory.decodeResource(resources, resourceId)).apply {
-            gravity = Gravity.FILL
-            alpha = 150
-        }
+        return loadBackground(resourceId, 150)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -120,10 +135,8 @@ class MainActivity : Activity() {
         cardTone = 0
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = BitmapDrawable(resources, BitmapFactory.decodeResource(resources, R.drawable.main_screen)).apply {
-                gravity = Gravity.FILL
-                alpha = 118
-            }
+            background = loadBackground(R.drawable.main_screen, 118)
+                ?: GradientDrawable().apply { setColor(0xFF252D32.toInt()) }
             setPadding(dp(14), dp(12), dp(14), dp(8))
         }
 
