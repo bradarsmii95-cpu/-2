@@ -264,7 +264,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val profile = db.rawQuery("SELECT equipped_weapon, armor_key, hp FROM profile WHERE id=1", null).use { c ->
                 if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "naked", c.getInt(2)) else Triple(null, "naked", 100)
             }
-            val hasBow = profile.first == "bow" && (carried["bow"] ?: 0) > 0
+            val hasBow = (carried["bow"] ?: 0) > 0 && (carried["arrow"] ?: 0) > 0
             val player = Combatant("Ты", profile.third, if (hasBow) "bow" else null,
                 if (hasBow) (carried["arrow"] ?: 0) else 0, carried["bandage"] ?: 0,
                 carried["syringe"] ?: 0, profile.second)
@@ -378,7 +378,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "naked", c.getInt(2))
                     else Triple(null, "naked", 100)
                 }
-                val hasBow = profile.first == "bow" && (carried["bow"] ?: 0) > 0
+                val hasBow = (carried["bow"] ?: 0) > 0 && (carried["arrow"] ?: 0) > 0
                 val player = Combatant("Ты", profile.third, if (hasBow) "bow" else null,
                     if (hasBow) (carried["arrow"] ?: 0) else 0,
                     carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second)
