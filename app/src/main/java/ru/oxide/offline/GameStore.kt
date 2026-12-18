@@ -12,7 +12,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked')");
         db.insert("profile", null, ContentValues().apply {
             put("id", 1); put("hp", 100); put("base_level", "twig")
             put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
@@ -283,6 +283,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val won = fight.winner == "player"
             val loot = linkedMapOf<String, Int>()
             if (won) {
+                setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
+                setAmountIn(db, "inventory", "bandage", fight.playerFinal.bandages)
+                setAmountIn(db, "inventory", "syringe", fight.playerFinal.syringes)
                 farmLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
                 val npcLoot = linkedMapOf("wood" to Random.nextInt(20, 101), "stone" to Random.nextInt(10, 81), "cloth" to Random.nextInt(1, 16))
                 if (Random.nextDouble() < 0.35) npcLoot["scrap"] = Random.nextInt(5, 21)
