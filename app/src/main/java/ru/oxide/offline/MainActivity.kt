@@ -258,6 +258,16 @@ class MainActivity : Activity() {
     }
 
 
+    private fun compareVersions(first: String, second: String): Int {
+        val a = first.split(".").map { it.toIntOrNull() ?: 0 }
+        val b = second.split(".").map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val difference = (a.getOrElse(i) { 0 }).compareTo(b.getOrElse(i) { 0 })
+            if (difference != 0) return difference
+        }
+        return 0
+    }
+
     private fun setUpdateStatus(message: String) {
         runOnUiThread { updateStatus?.text = message }
     }
@@ -279,14 +289,14 @@ class MainActivity : Activity() {
                     return@Thread
                 }
                 if (connection.responseCode !in 200..299) {
-                    setUpdateStatus("Не удалось проверить обновления (\${connection.responseCode}).")
+                    setUpdateStatus("Не удалось проверить обновления (${connection.responseCode}).")
                     return@Thread
                 }
                 val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                 val latest = release.optString("tag_name").removePrefix("v")
                 val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
-                if (latest.isBlank() || latest == current) {
-                    setUpdateStatus("У тебя последняя версия: \$current")
+                if (latest.isBlank() || compareVersions(latest, current) <= 0) {
+                    setUpdateStatus("У тебя последняя версия: $current")
                     return@Thread
                 }
                 val assetList = release.optJSONArray("assets")
@@ -301,10 +311,10 @@ class MainActivity : Activity() {
                     }
                 }
                 if (apkUrl.isNullOrBlank() || !apkUrl.startsWith("https://")) {
-                    setUpdateStatus("Найдена версия \$latest, но APK ещё не прикреплён к релизу.")
+                    setUpdateStatus("Найдена версия $latest, но APK ещё не прикреплён к релизу.")
                     return@Thread
                 }
-                setUpdateStatus("Найдена версия \$latest. Загружаю APK…")
+                setUpdateStatus("Найдена версия $latest. Загружаю APK…")
                 val apkConnection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 30000
@@ -332,7 +342,7 @@ class MainActivity : Activity() {
     private fun installDownloadedUpdate(apkFile: java.io.File) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             setUpdateStatus("Разреши установку приложений для этого приложения, затем нажми обновление ещё раз.")
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:\$packageName")))
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
         try {
