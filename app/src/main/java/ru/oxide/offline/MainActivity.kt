@@ -196,15 +196,15 @@ class MainActivity : Activity() {
 
     private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
         TextView(this).apply {
-            this.text = cleanButtonLabel(text)
+            this.text = cleanDisplayText(text)
             textSize = size
             setTextColor(color)
             if (bold) setTypeface(null, Typeface.BOLD)
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
 
-    private fun cleanButtonLabel(value: String): String =
-        value.replace(Regex("^[^\\p{L}\\p{N}←]+\\s*"), "")
+    private fun cleanDisplayText(value: String): String =
+        value.replace(Regex("[\\p{So}\\uFE0F\\u200D]"), "").replace(Regex("\\s{2,}"), " ").trim()
 
     private fun button(text: String, selected: Boolean = false, transparent: Boolean = false, action: () -> Unit): Button =
         Button(this).apply {
@@ -234,11 +234,11 @@ class MainActivity : Activity() {
 
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
-        header.addView(label(if (page == "base") "🏠 БАЗА" else "Mini_Rust", 24f, true))
+        header.addView(label(if (page == "base") "БАЗА" else "Mini_Rust", 24f, true))
         val hudLevel = baseName(store.baseLevel())
         if (page == "base") {
-            header.addView(label("❤️  Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
-            header.addView(label("🏠  Уровень постройки: $hudLevel", 14f, true, 0xFFB8D5D0.toInt()))
+            header.addView(label("Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
+            header.addView(label("Уровень постройки: $hudLevel", 14f, true, 0xFFB8D5D0.toInt()))
             val benchLevel = store.workbenchLevel()
             val benchRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -264,7 +264,7 @@ class MainActivity : Activity() {
         } else if (page == "island") {
             header.addView(label("❤️  Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
         } else {
-            header.addView(label("❤️  ${store.hp()} / 100       🏠  $hudLevel", 14f, true, 0xFFB8D5D0.toInt()))
+            header.addView(label("Здоровье: ${store.hp()} / 100       $hudLevel", 14f, true, 0xFFB8D5D0.toInt()))
         }
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
             visibility = View.GONE
@@ -911,8 +911,8 @@ class MainActivity : Activity() {
 
     private fun showBag() {
         if (storageCategory != null) { showStorageCategory(); return }
-        addStoragePanel("inventory", "🎒 Рюкзак", "Предметов: ${store.inventory().values.sum()}") 
-        card("📦 Склад базы", "Открой вкладку «База», чтобы увидеть склад.") {
+        addStoragePanel("inventory", "Рюкзак", "Предметов: ${store.inventory().values.sum()}") 
+        card("Склад базы", "Открой вкладку «База», чтобы увидеть склад.") {
             addCompactButton(this, "Открыть склад базы", "largebackpack") { page = "base"; render() }
         }
     }
@@ -1033,7 +1033,7 @@ class MainActivity : Activity() {
         val selected=baseSection
         if(selected==null) {
             val row=tileRow()
-            addMenuTile(row,"Склад","largebackpack","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            addMenuTile(row,"Склад","box_wooden_large","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
             addImageMenuTile(row,"Инвентарь",R.drawable.icon_largebackpack,"Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
             content.addView(row,LinearLayout.LayoutParams(-1,-2))
             return
@@ -1090,8 +1090,8 @@ class MainActivity : Activity() {
     )
 
     private val storageCategories = listOf(
-        Triple("resources","Ресурсы","🪵"), Triple("tools","Инструменты","⛏️"), Triple("weapons","Оружие","🏹"),
-        Triple("ammo","Патроны","🎯"), Triple("armor","Броня","🛡️"), Triple("medicine","Медицина","❤️"), Triple("equipment","Экипировка","🎒")
+        Triple("resources","Ресурсы","wood"), Triple("tools","Инструменты","pickaxe"), Triple("weapons","Оружие","bow"),
+        Triple("ammo","Патроны","gunpowder"), Triple("armor","Броня","roadsigns"), Triple("medicine","Медицина","bandage"), Triple("equipment","Экипировка","largebackpack")
     )
     private val categoryItems = mapOf(
         "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","sulfur","charcoal","ore_metal","ore_sulfur","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign","large_furnace","gunpowder","molotov","satchel","rocket","c4","windmill","battery"),
