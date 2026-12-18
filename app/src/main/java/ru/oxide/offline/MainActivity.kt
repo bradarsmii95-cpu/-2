@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private var page = "island"
     private var cardTone = 0
     private var updateStatus: TextView? = null
+    @Volatile private var updateCheckInProgress = false
     private var screenOverlay: FrameLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -161,25 +162,27 @@ class MainActivity : Activity() {
         tierHudBackground()?.let { header.background = it }
         header.addView(label("🏝️ ОСТРОВ", 24f, true))
         header.addView(label("❤️  ${store.hp()} / 100       🏠  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
-        val updateRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
             visibility = View.GONE
-            setPadding(0, dp(2), dp(6), dp(2))
+            setPadding(0, dp(3), 0, dp(1))
+            maxLines = 3
         }
-        updateRow.addView(updateStatus, LinearLayout.LayoutParams(0, -2, 1f))
+        val updateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        }
         val updateButton = button("↻ Обновить", transparent = true) { checkForUpdates() }.apply {
             textSize = 11f
             minWidth = 0
             minimumWidth = 0
-            minHeight = dp(30)
-            minimumHeight = dp(30)
+            minHeight = 0
+            minimumHeight = 0
             setPadding(dp(8), 0, dp(8), 0)
+            isSingleLine = true
         }
-        updateRow.addView(updateButton, LinearLayout.LayoutParams(-2, dp(32)))
-        header.addView(updateRow)
+        updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(124), dp(36)))
+        header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(38)))
+        header.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
         root.addView(header)
 
         val nav = LinearLayout(this).apply {
@@ -652,6 +655,8 @@ class MainActivity : Activity() {
     }
 
     private fun checkForUpdates() {
+        if (updateCheckInProgress) return
+        updateCheckInProgress = true
         setUpdateStatus("Проверяю GitHub Releases…")
         Thread {
             var connection: HttpURLConnection? = null
@@ -734,6 +739,7 @@ class MainActivity : Activity() {
                 setUpdateStatus("Ошибка проверки: проверь интернет и попробуй ещё раз.")
             } finally {
                 connection?.disconnect()
+                updateCheckInProgress = false
             }
         }.start()
     }
