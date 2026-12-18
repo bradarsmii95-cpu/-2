@@ -233,10 +233,9 @@ class MainActivity : Activity() {
         tierHudBackground()?.let { header.background = it }
         header.addView(label(if (page == "base") "🏠 БАЗА" else "Mini_Rust", 24f, true))
         val hudLevel = baseName(store.baseLevel())
-        val hudText = if (page == "base") "❤️  ${store.hp()} / 100       🏠  Уровень: $hudLevel"
-            else "❤️  ${store.hp()} / 100       🏠  $hudLevel"
-        header.addView(label(hudText, 14f, true, 0xFFB8D5D0.toInt()))
         if (page == "base") {
+            header.addView(label("❤️  Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
+            header.addView(label("🏠  Уровень постройки: $hudLevel", 14f, true, 0xFFB8D5D0.toInt()))
             val benchLevel = store.workbenchLevel()
             val benchRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -255,6 +254,10 @@ class MainActivity : Activity() {
             }
             benchRow.addView(label("Верстак: ${if (benchLevel == 0) "не установлен" else "Т$benchLevel"}", 13f, true, 0xFFB8D5D0.toInt()))
             header.addView(benchRow, LinearLayout.LayoutParams(-1, dp(28)))
+        } else if (page == "island") {
+            header.addView(label("❤️  Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
+        } else {
+            header.addView(label("❤️  ${store.hp()} / 100       🏠  $hudLevel", 14f, true, 0xFFB8D5D0.toInt()))
         }
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
             visibility = View.GONE
@@ -468,6 +471,28 @@ class MainActivity : Activity() {
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(6)) })
+    }
+
+    private fun addImageMenuTile(target: LinearLayout, title: String, imageRes: Int, detail: String, action: () -> Unit) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        tile.addView(ImageView(this).apply {
+            setImageResource(imageRes)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = title
+        }, LinearLayout.LayoutParams(-1, dp(68)))
+        tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
+            setMargins(dp(4), dp(4), dp(4), dp(6))
+        })
     }
 
     private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String) {
@@ -970,26 +995,7 @@ class MainActivity : Activity() {
 
     private fun showBase() {
         if(storageCategory!=null) { showStorageCategory(); return }
-        card("🏠 База") {
-            val levelRow = LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(2), 0, dp(2))
-            }
-            val doorIcon = baseDoorIconDrawable()
-            if (doorIcon != 0) {
-                levelRow.addView(ImageView(this@MainActivity).apply {
-                    setImageResource(doorIcon)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = "Дверь базы"
-                }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(0, 0, dp(8), 0) })
-            }
-            levelRow.addView(label("Уровень постройки: ${baseName(store.baseLevel())}", 13f, true, 0xFFB8D5D0.toInt()))
-            addView(levelRow, LinearLayout.LayoutParams(-1, dp(46)))
-            addView(label("❤️ Здоровье: ${store.hp()} / 100", 13f, true, 0xFFB8D5D0.toInt()))
-            val benchLevel = store.workbenchLevel()
-            addView(label("🛠️ Верстак: ${if (benchLevel == 0) "не установлен" else "Т$benchLevel"}", 13f, true, 0xFFB8D5D0.toInt()))
-        }
+        // Основные показатели базы вынесены в верхний HUD, здесь оставляем только управление.
         when(store.baseLevel()) {
             "twig" -> card("🛠️ Улучшение базы") { addActionTile(this,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() } }
             "wood" -> card("🛠️ Улучшение базы") { addActionTile(this,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов"); render() } }
@@ -1001,7 +1007,7 @@ class MainActivity : Activity() {
         if(selected==null) {
             val row=tileRow()
             addMenuTile(row,"Склад","📦","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
-            addMenuTile(row,"Инвентарь","🎒","Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            addImageMenuTile(row,"Инвентарь",R.drawable.icon_backpack,"Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
             content.addView(row,LinearLayout.LayoutParams(-1,-2))
             return
         }
