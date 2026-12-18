@@ -66,6 +66,22 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun tierHudBackground(): android.graphics.drawable.Drawable? {
+        val resourceName = when (store.baseLevel()) {
+            "wood" -> "home_wood"
+            "stone" -> "home_stone"
+            "metal" -> "home_iron"
+            "hqm" -> "home_mwk"
+            else -> "home_wood"
+        }
+        val resourceId = resources.getIdentifier(resourceName, "drawable", packageName)
+        if (resourceId == 0) return null
+        return BitmapDrawable(resources, BitmapFactory.decodeResource(resources, resourceId)).apply {
+            gravity = Gravity.FILL
+            alpha = 150
+        }
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun panel(color: Int = 0xFF343B40.toInt()): LinearLayout =
@@ -112,6 +128,7 @@ class MainActivity : Activity() {
         }
 
         val header = panel(0xFF303A40.toInt())
+        tierHudBackground()?.let { header.background = it }
         header.addView(label("ОСТРОВ", 24f, true))
         header.addView(label("ВЫЖИВАНИЕ  ·  ОФЛАЙН 0.1.0", 11f, true, 0xFF8FA7AD.toInt()))
         header.addView(label("❤  ${store.hp()} / 100       ⌂  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
