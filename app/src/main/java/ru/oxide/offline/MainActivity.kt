@@ -779,7 +779,7 @@ class MainActivity : Activity() {
                 } }
             )
         }
-        card("🔥 Печь", "Переплавляй найденную руду") {
+        card("🔥 Печь", "Переплавляй руду и готовь компоненты для крафта") {
             addGridRow(this,
                 { row -> addActionTile(row, "Металлическая руда", "metal_ore", "Выход: металл · 1:1", "🔥 Переплавить") {
                     val count = store.smelt("ore_metal", "metal")
@@ -789,6 +789,18 @@ class MainActivity : Activity() {
                 { row -> addActionTile(row, "МВК-руда", "hq_metal_ore", "Выход: МВК · 2:1", "♻️ Переплавить") {
                     val count = store.smelt("ore_hqm", "hqm", 2)
                     if (count == 0) toast("Нужно минимум 2 МВК-руды") else toast("Получено МВК: $count")
+                    render()
+                } }
+            )
+            addGridRow(this,
+                { row -> addActionTile(row, "Серная руда", "sulfur_ore", "Выход: сера · 1:1", "♨️ Переплавить") {
+                    val count = store.smelt("ore_sulfur", "sulfur")
+                    if (count == 0) toast("Нет серной руды") else toast("Получено серы: $count")
+                    render()
+                } },
+                { row -> addActionTile(row, "Древесный уголь", "charcoal", "Выход: уголь · 2 дерева : 1", "♨️ Обжечь") {
+                    val count = store.smelt("wood", "charcoal", 2)
+                    if (count == 0) toast("Нужно минимум 2 дерева") else toast("Получено угля: $count")
                     render()
                 } }
             )
@@ -894,14 +906,14 @@ class MainActivity : Activity() {
         Triple("ammo","Патроны","🎯"), Triple("armor","Броня","🛡️"), Triple("medicine","Медицина","❤️"), Triple("equipment","Экипировка","🎒")
     )
     private val categoryItems = mapOf(
-        "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","sulfur","charcoal","ore_metal","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign","large_furnace","gunpowder","molotov","satchel","rocket","c4","windmill","battery"),
+        "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","sulfur","charcoal","ore_metal","ore_sulfur","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign","large_furnace","gunpowder","molotov","satchel","rocket","c4","windmill","battery"),
         "tools" to listOf("pickaxe_stone","pickaxe","knife_bone","knife","harpoon"), "weapons" to listOf("bow","revolver","semi_rifle","smg","ak47"), "ammo" to listOf("arrow","ammo_pistol","ammo_harpoon","ammo_556"),
         "armor" to listOf("hazmat","diving_suit","armor_cloth","armor_wood","armor_roadsign","armor_metal","wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
         "equipment" to listOf("keycard_green","keycard_blue","keycard_red","bed","sleepingbag","stash_small","dropbox")
     )
     private val itemNames = mapOf(
         "wood" to "Дерево","stone" to "Камень","cloth" to "Ткань","scrap" to "Скрап","metal" to "Металл","hqm" to "МВК","fuel" to "Топливо","food" to "Еда",
-        "ore_metal" to "Металлическая руда","ore_hqm" to "МВК-руда","metal_fragments" to "Фрагменты металла","metal_ore" to "Металлическая руда","hq_metal_ore" to "МВК-руда","lowgradefuel" to "Топливо",
+        "ore_metal" to "Металлическая руда","ore_sulfur" to "Серная руда","ore_hqm" to "МВК-руда","metal_fragments" to "Фрагменты металла","metal_ore" to "Металлическая руда","hq_metal_ore" to "МВК-руда","lowgradefuel" to "Топливо",
         "bandage" to "Бинт","medkit" to "Аптечка","syringe" to "Шприц","pickaxe_stone" to "Каменная кирка","knife" to "Нож","harpoon" to "Гарпун",
         "bow" to "Лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
         "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Хазмат","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
@@ -1246,6 +1258,7 @@ class MainActivity : Activity() {
         "metal", "metal_fragments" -> "Фрагменты металла"
         "hqm", "hq_metal_ore", "ore_hqm" -> "МВК-руда"
         "ore_metal", "metal_ore" -> "Металлическая руда"
+        "ore_sulfur" -> "Серная руда"
         "pipe" -> "Труба"
         "keycard_green" -> "Зелёная карта"
         "keycard_blue" -> "Синяя карта"
