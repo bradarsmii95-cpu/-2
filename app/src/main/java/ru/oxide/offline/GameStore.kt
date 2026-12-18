@@ -8,7 +8,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 4) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0)")
@@ -16,8 +16,6 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             put("id", 1); put("hp", 100); put("base_level", "twig")
             put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
         })
-        val starter = mapOf("wood" to 250, "stone" to 100, "cloth" to 50, "scrap" to 25, "food" to 5)
-        starter.forEach { (key, value) -> setAmount(db, key, value) }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -32,6 +30,10 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE profile ADD COLUMN road_started_at INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE profile ADD COLUMN road_ready_at INTEGER NOT NULL DEFAULT 0")
+        }
+        if (oldVersion < 5) {
+            db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
+            db.execSQL("DELETE FROM inventory")
         }
     }
 
@@ -50,6 +52,61 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
     }
 
     fun amount(item: String): Int = inventory()[item] ?: 0
+
+    fun storageInventory(): Map<String, Int> {
+        val result = linkedMapOf<String, Int>()
+        readableDatabase.rawQuery("SELECT item, amount FROM base_storage ORDER BY item", null).use { c ->
+            while (c.moveToNext()) result[c.getString(0)] = c.getInt(1)
+        }
+        return result
+    }
+    fun storageAmount(item: String): Int = storageInventory()[item] ?: 0
+
+    fun moveItem(item: String, amount: Int, toStorage: Boolean): Boolean {
+        if (amount <= 0) return false
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val source = if (toStorage) "inventory" else "base_storage"
+            val destination = if (toStorage) "base_storage" else "inventory"
+            val available = readAmountFrom(db, source, item)
+            if (available < amount) return false
+            setAmountIn(db, source, item, available - amount)
+            setAmountIn(db, destination, item, readAmountFrom(db, destination, item) + amount)
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
+    fun depositAll(): Int {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val items = mutableListOf<Pair<String, Int>>()
+            db.rawQuery("SELECT item, amount FROM inventory WHERE amount > 0", null).use { c ->
+                while (c.moveToNext()) items.add(c.getString(0) to c.getInt(1))
+            }
+            items.forEach { (item, count) ->
+                setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + count)
+            }
+            db.execSQL("DELETE FROM inventory")
+            db.setTransactionSuccessful()
+            return items.size
+        } finally { db.endTransaction() }
+    }
+
+    private fun readAmountFrom(db: SQLiteDatabase, table: String, item: String): Int {
+        require(table == "inventory" || table == "base_storage")
+        db.rawQuery("SELECT amount FROM $table WHERE item=?", arrayOf(item)).use { c ->
+            return if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+    private fun setAmountIn(db: SQLiteDatabase, table: String, item: String, amount: Int) {
+        require(table == "inventory" || table == "base_storage")
+        db.insertWithOnConflict(table, null, ContentValues().apply {
+            put("item", item); put("amount", amount.coerceAtLeast(0))
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
 
     fun add(item: String, amount: Int) {
         if (amount <= 0) return

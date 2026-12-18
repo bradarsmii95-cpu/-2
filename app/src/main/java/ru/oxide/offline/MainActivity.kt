@@ -36,6 +36,8 @@ class MainActivity : Activity() {
     private var updateStatus: TextView? = null
     @Volatile private var updateCheckInProgress = false
     private var screenOverlay: FrameLayout? = null
+    private var storageCategory: String? = null
+    private var storageSide: String = "inventory"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -378,7 +380,7 @@ class MainActivity : Activity() {
                 contentDescription = title
             }, LinearLayout.LayoutParams(-1, dp(38)))
         } else {
-            tile.addView(label("◆", 18f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER },
+            tile.addView(label(if (title.contains("Лук")) "🏹" else if (title.contains("Стрел")) "➶" else "◆", 18f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER },
                 LinearLayout.LayoutParams(-1, dp(38)))
         }
         tile.addView(label(title, 10f, true).apply {
@@ -523,61 +525,10 @@ class MainActivity : Activity() {
     }
 
     private fun showBag() {
-        card("📦 Запасы", "Ресурсы и количество") {
-            val resources = listOf(
-                Triple("wood", "Дерево", store.amount("wood")),
-                Triple("stones", "Камень", store.amount("stone")),
-                Triple("cloth", "Ткань", store.amount("cloth")),
-                Triple("scrap", "Скрап", store.amount("scrap")),
-                Triple("metal_fragments", "Металл", store.amount("metal")),
-                Triple("hq_metal_ore", "МВК", store.amount("hqm")),
-                Triple("lowgradefuel", "Топливо", store.amount("fuel")),
-                Triple("fat_animal", "Еда", store.amount("food"))
-            )
-            addBagGrid(this, resources.map { (icon, name, amount) ->
-                Triple(name, icon, "$amount шт.")
-            })
-        }
-        card("🎒 Рюкзак", "Предметы и материалы") {
-            // Имена иконок совпадают с реальными файлами в «Компоненты.zip» и «Ресурсы.zip».
-            val names = mapOf(
-                "pipe" to "Труба", "metal_pipe" to "Труба",
-                "keycard_green" to "Зелёная карта",
-                "roadsign" to "Дорожный знак", "road_sign" to "Дорожный знак",
-                "bandage" to "Бинты", "pickaxe_stone" to "Каменная кирка",
-                "ore_metal" to "Металлическая руда", "ore_hqm" to "МВК-руда",
-                "gears" to "Шестерни", "metal_blade" to "Металлическое лезвие",
-                "metal_spring" to "Пружина", "propanetank" to "Баллон пропана",
-                "rifle_body" to "Корпус винтовки", "smg_body" to "Корпус ПП",
-                "semi_body" to "Полуавтоматический корпус", "sewing_kit" to "Швейный набор",
-                "sheet_metal" to "Листовой металл", "rope" to "Верёвка",
-                "tarp" to "Брезент", "tech_parts" to "Технические детали",
-                "basic_blueprint_fragment" to "Фрагмент чертежа",
-                "advanced_blueprint_fragment" to "Продвинутый фрагмент чертежа"
-            )
-            val itemIcons = mapOf(
-                "pipe" to "metalpipe", "metal_pipe" to "metalpipe",
-                "roadsign" to "roadsigns", "road_sign" to "roadsigns",
-                "ore_metal" to "metal_ore", "ore_hqm" to "hq_metal_ore",
-                "bandage" to "bandage", "pickaxe_stone" to "pickaxe_stone",
-                "keycard_green" to "green_keycard",
-                "gears" to "gears", "metal_blade" to "metalblade",
-                "metal_spring" to "metalspring", "propanetank" to "propanetank",
-                "rifle_body" to "riflebody", "smg_body" to "smgbody",
-                "semi_body" to "semibody", "sewing_kit" to "sewingkit",
-                "sheet_metal" to "sheetmetal", "rope" to "rope",
-                "tarp" to "tarp", "tech_parts" to "techparts",
-                "basic_blueprint_fragment" to "basicblueprintfragment",
-                "advanced_blueprint_fragment" to "advancedblueprintfragment"
-            )
-            val items = store.inventory().filterKeys { it in names.keys }.filterValues { it > 0 }
-            if (items.isEmpty()) {
-                addView(label("Особых предметов пока нет. Отправляйся исследовать остров."))
-            } else {
-                addBagGrid(this, items.entries.toList().map { (id, count) ->
-                    Triple(names[id] ?: id, itemIcons[id] ?: id, "×$count")
-                })
-            }
+        if (storageCategory != null) { showStorageCategory(); return }
+        card("🎒 Рюкзак", "Предметы разложены по категориям") { addStorageCategoryButtons(this, "inventory") }
+        card("📦 Склад базы", "Открой вкладку «База», чтобы увидеть оба хранилища.") {
+            addCompactButton(this, "🏠 Открыть склад базы") { page = "base"; render() }
         }
     }
 
@@ -585,20 +536,27 @@ class MainActivity : Activity() {
         card("🛠️ Верстак", "Создание полезных предметов") {
             addGridRow(this,
                 { row -> addActionTile(row, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня", "⛏️ Создать") {
-                    if (store.spend(mapOf("wood" to 150, "stone" to 100))) {
-                        store.add("pickaxe_stone", 1)
-                        toast("Кирка создана")
-                    } else toast("Не хватает ресурсов")
+                    if (store.spend(mapOf("wood" to 150, "stone" to 100))) { store.add("pickaxe_stone", 1); toast("Кирка создана") } else toast("Не хватает ресурсов")
                     render()
                 } },
                 { row -> addActionTile(row, "Экипировка", "pickaxe_stone", "+50% к добыче", "🪓 Экипировать") {
-                    if (!store.equipStonePickaxe()) toast("Сначала создай кирку")
-                    else toast("Кирка экипирована")
+                    if (!store.equipStonePickaxe()) toast("Сначала создай кирку") else toast("Кирка экипирована")
                     render()
                 } }
             )
         }
-
+        card("🏹 Лук и стрелы", "Оружие и отдельный тип боеприпасов") {
+            addGridRow(this,
+                { row -> addActionTile(row, "Лук", "bow", "200 дерева · 50 ткани", "🏹 Создать") {
+                    if (store.spend(mapOf("wood" to 200, "cloth" to 50))) { store.add("bow", 1); toast("Лук создан") } else toast("Не хватает ресурсов")
+                    render()
+                } },
+                { row -> addActionTile(row, "Стрелы ×5", "arrow", "25 дерева · 10 камня", "➶ Создать") {
+                    if (store.spend(mapOf("wood" to 25, "stone" to 10))) { store.add("arrow", 5); toast("Создано 5 стрел") } else toast("Не хватает ресурсов")
+                    render()
+                } }
+            )
+        }
         card("🔥 Печь", "Переплавляй найденную руду") {
             addGridRow(this,
                 { row -> addActionTile(row, "Металлическая руда", "metal_ore", "Выход: металл · 1:1", "🔥 Переплавить") {
@@ -613,21 +571,14 @@ class MainActivity : Activity() {
                 } }
             )
         }
-
         card("❤️ Медицина", "Создание и использование лечения") {
             addGridRow(this,
                 { row -> addActionTile(row, "Бинт", "bandage", "Стоимость: 10 ткани", "🩹 Создать") {
-                    if (store.spend(mapOf("cloth" to 10))) {
-                        store.add("bandage", 1)
-                        toast("Бинт создан")
-                    } else toast("Не хватает ткани")
+                    if (store.spend(mapOf("cloth" to 10))) { store.add("bandage", 1); toast("Бинт создан") } else toast("Не хватает ткани")
                     render()
                 } },
                 { row -> addActionTile(row, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") {
-                    if (store.spend(mapOf("bandage" to 1))) {
-                        store.heal(15)
-                        toast("Здоровье восстановлено")
-                    } else toast("Нет бинтов")
+                    if (store.spend(mapOf("bandage" to 1))) { store.heal(15); toast("Здоровье восстановлено") } else toast("Нет бинтов")
                     render()
                 } }
             )
@@ -635,31 +586,37 @@ class MainActivity : Activity() {
     }
 
     private fun showBase() {
+        if (storageCategory != null) { showStorageCategory(); return }
+        card("🎒 Рюкзак", "То, что сейчас несёт персонаж") {
+            addView(label("Предметов и ресурсов: ${store.inventory().values.sum()}", 12f, false, 0xFF9FB2B8.toInt()))
+            addCompactButton(this, "⚡ Скинуть всё на склад") {
+                val moved = store.depositAll()
+                toast(if (moved == 0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved")
+                render()
+            }
+            addStorageCategoryButtons(this, "inventory")
+        }
+        card("📦 Склад базы", "Из склада предметы можно только забирать обратно в рюкзак") {
+            addView(label("Предметов и ресурсов: ${store.storageInventory().values.sum()}", 12f, false, 0xFF9FB2B8.toInt()))
+            addStorageCategoryButtons(this, "storage")
+        }
         val level = store.baseLevel()
         card("🛠️ Улучшение базы") {
             when (level) {
-                "twig" -> addActionTile(this, "Деревянное убежище", "wood",
-                    "Стоимость: 1000 дерева", "🪵 Улучшить", fullWidth = true) {
-                    if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood")
-                    else toast("Нужно 1000 дерева")
+                "twig" -> addActionTile(this, "Деревянное убежище", "wood", "Стоимость: 1000 дерева", "🪵 Улучшить", fullWidth = true) {
+                    if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева")
                     render()
                 }
-                "wood" -> addActionTile(this, "Каменное убежище", "stones",
-                    "2500 камня · 500 дерева", "🪨 Улучшить", fullWidth = true) {
-                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone")
-                    else toast("Не хватает материалов")
+                "wood" -> addActionTile(this, "Каменное убежище", "stones", "2500 камня · 500 дерева", "🪨 Улучшить", fullWidth = true) {
+                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов")
                     render()
                 }
-                "stone" -> addActionTile(this, "Металлическое убежище", "metal_fragments",
-                    "2500 камня · 500 дерева", "⚙️ Улучшить", fullWidth = true) {
-                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("metal")
-                    else toast("Не хватает материалов")
+                "stone" -> addActionTile(this, "Металлическое убежище", "metal_fragments", "2500 камня · 500 дерева", "⚙️ Улучшить", fullWidth = true) {
+                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("metal") else toast("Не хватает материалов")
                     render()
                 }
-                "metal" -> addActionTile(this, "Укреплённое убежище", "hq_metal_ore",
-                    "2000 металла · 500 камня", "🛡️ Улучшить", fullWidth = true) {
-                    if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("hqm")
-                    else toast("Не хватает материалов")
+                "metal" -> addActionTile(this, "Укреплённое убежище", "hq_metal_ore", "2000 металла · 500 камня", "🛡️ Улучшить", fullWidth = true) {
+                    if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("hqm") else toast("Не хватает материалов")
                     render()
                 }
                 "hqm" -> addView(label("Максимальный уровень уже достигнут."))
@@ -667,6 +624,64 @@ class MainActivity : Activity() {
         }
     }
 
+        private val storageCategories = listOf(
+        Triple("resources","Ресурсы","🪵"), Triple("tools","Инструменты","⛏️"), Triple("weapons","Оружие","🏹"),
+        Triple("ammo","Патроны","🎯"), Triple("armor","Броня","🛡️"), Triple("medicine","Медицина","❤️"), Triple("equipment","Экипировка","🎒")
+    )
+    private val categoryItems = mapOf(
+        "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","ore_metal","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign"),
+        "tools" to listOf("pickaxe_stone","knife","harpoon"), "weapons" to listOf("bow"), "ammo" to listOf("arrow"),
+        "armor" to listOf("wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
+        "equipment" to listOf("keycard_green","bed","sleepingbag","stash_small","dropbox")
+    )
+    private val itemNames = mapOf(
+        "wood" to "Дерево","stone" to "Камень","cloth" to "Ткань","scrap" to "Скрап","metal" to "Металл","hqm" to "МВК","fuel" to "Топливо","food" to "Еда",
+        "ore_metal" to "Металлическая руда","ore_hqm" to "МВК-руда","metal_fragments" to "Фрагменты металла","metal_ore" to "Металлическая руда","hq_metal_ore" to "МВК-руда","lowgradefuel" to "Топливо",
+        "bandage" to "Бинт","medkit" to "Аптечка","syringe" to "Шприц","pickaxe_stone" to "Каменная кирка","knife" to "Нож","harpoon" to "Гарпун",
+        "bow" to "Лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
+        "keycard_green" to "Зелёная карта","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
+        "rifle_body" to "Корпус винтовки","smg_body" to "Корпус ПП","semi_body" to "Полуавтоматический корпус","sewing_kit" to "Швейный набор","sheet_metal" to "Листовой металл","rope" to "Верёвка","tarp" to "Брезент","tech_parts" to "Технические детали",
+        "basic_blueprint_fragment" to "Фрагмент чертежа","advanced_blueprint_fragment" to "Продвинутый фрагмент чертежа","bed" to "Кровать","sleepingbag" to "Спальник","stash_small" to "Малый тайник","dropbox" to "Ящик для сброса"
+    )
+    private val itemIcons = mapOf(
+        "wood" to "wood","stone" to "stones","cloth" to "cloth","scrap" to "scrap","metal" to "metal_fragments","hqm" to "hq_metal_ore","fuel" to "lowgradefuel","food" to "fat_animal",
+        "ore_metal" to "metal_ore","ore_hqm" to "hq_metal_ore","bandage" to "bandage","pickaxe_stone" to "pickaxe_stone","bow" to "bow","arrow" to "arrow","keycard_green" to "green_keycard",
+        "pipe" to "metalpipe","roadsign" to "roadsigns","gears" to "gears","metal_blade" to "metalblade","metal_spring" to "metalspring","propanetank" to "propanetank","rifle_body" to "riflebody",
+        "smg_body" to "smgbody","semi_body" to "semibody","sewing_kit" to "sewingkit","sheet_metal" to "sheetmetal","rope" to "rope","tarp" to "tarp","tech_parts" to "techparts",
+        "basic_blueprint_fragment" to "basicblueprintfragment","advanced_blueprint_fragment" to "advancedblueprintfragment"
+    )
+    private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)
+    private fun addStorageCategoryButtons(target: LinearLayout, side: String) {
+        storageCategories.forEach { (key,title,emoji) ->
+            val total = (categoryItems[key] ?: emptyList()).sumOf { amountForSide(it, side) }
+            addCompactButton(target, "$emoji $title · $total") { storageSide = side; storageCategory = key; render() }
+        }
+    }
+    private fun showStorageCategory() {
+        val category = storageCategory ?: return
+        val title = storageCategories.firstOrNull { it.first == category }?.second ?: "Предметы"
+        val sideTitle = if (storageSide == "storage") "Склад базы" else "Рюкзак"
+        card("$sideTitle · $title", "Выбери предмет для перемещения") {
+            addCompactButton(this, "← Назад к хранилищам") { storageCategory = null; render() }
+        }
+        val items = (categoryItems[category] ?: emptyList()).distinct().map { it to amountForSide(it, storageSide) }.filter { it.second > 0 }
+        if (items.isEmpty()) { card("Пока пусто") { addView(label("В этой категории пока нет предметов.")) }; return }
+        items.chunked(3).forEach { group ->
+            val row = tileRow()
+            group.forEach { (id,count) ->
+                val name = itemNames[id] ?: id
+                val icon = itemIcons[id] ?: id
+                val actionText = if (storageSide == "storage") "⬇ Забрать" else "⬆ Скинуть"
+                addActionTile(row,name,icon,"×$count",actionText) {
+                    if (store.moveItem(id,count,storageSide != "storage")) toast(if (storageSide == "storage") "Забрано: $name" else "Скинуто: $name")
+                    else toast("Количество уже изменилось")
+                    render()
+                }
+            }
+            repeat(3-group.size) { row.addView(View(this),LinearLayout.LayoutParams(0,dp(104),1f).apply { setMargins(dp(2),dp(2),dp(2),dp(3)) }) }
+            content.addView(row,LinearLayout.LayoutParams(-1,-2))
+        }
+    }
 
     private fun compareVersions(first: String, second: String): Int {
         val a = first.split(".").map { it.toIntOrNull() ?: 0 }
