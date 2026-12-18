@@ -538,9 +538,10 @@ class MainActivity : Activity() {
                     setUpdateStatus("Файл обновления повреждён или слишком мал.")
                     return@Thread
                 }
+                @Suppress("DEPRECATION")
                 val archiveFlags = if (Build.VERSION.SDK_INT >= 28)
                     android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-                else @Suppress("DEPRECATION") android.content.pm.PackageManager.GET_SIGNATURES
+                else android.content.pm.PackageManager.GET_SIGNATURES
                 val archiveInfo = packageManager.getPackageArchiveInfo(apkFile.absolutePath, archiveFlags)
                 if (archiveInfo == null || archiveInfo.packageName != packageName) {
                     apkFile.delete()
@@ -548,8 +549,10 @@ class MainActivity : Activity() {
                     return@Thread
                 }
                 val installedInfo = packageManager.getPackageInfo(packageName, archiveFlags)
-                val archiveVersion = if (Build.VERSION.SDK_INT >= 28) archiveInfo.longVersionCode else @Suppress("DEPRECATION") archiveInfo.versionCode.toLong()
-                val installedVersion = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else @Suppress("DEPRECATION") installedInfo.versionCode.toLong()
+                @Suppress("DEPRECATION")
+                val archiveVersion = if (Build.VERSION.SDK_INT >= 28) archiveInfo.longVersionCode else archiveInfo.versionCode.toLong()
+                @Suppress("DEPRECATION")
+                val installedVersion = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
                 if (archiveVersion <= installedVersion) {
                     apkFile.delete()
                     setUpdateStatus("Скачан APK не новее установленного (код $archiveVersion / $installedVersion).")
