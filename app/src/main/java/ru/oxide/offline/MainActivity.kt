@@ -407,7 +407,7 @@ class MainActivity : Activity() {
                     connectTimeout = 12000
                     readTimeout = 12000
                     setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "Oxide-Offline-Android")
+                    setRequestProperty("User-Agent", "Mini-RUST-Android")
                 }
                 if (connection.responseCode == 404) {
                     setUpdateStatus("Пока нет опубликованных обновлений. Текущая версия установлена.")
