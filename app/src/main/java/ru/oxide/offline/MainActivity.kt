@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private var screenOverlay: FrameLayout? = null
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
+    private var expandedEquipmentSide: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -554,8 +555,8 @@ class MainActivity : Activity() {
 
     private fun showBag() {
         if (storageCategory != null) { showStorageCategory(); return }
-        card("🎒 Рюкзак", "Предметы разложены по категориям") { addStorageCategoryButtons(this, "inventory") }
-        card("📦 Склад базы", "Открой вкладку «База», чтобы увидеть оба хранилища.") {
+        addStoragePanel("inventory", "🎒 Рюкзак", "Предметов: ${store.inventory().values.sum()}") 
+        card("📦 Склад базы", "Открой вкладку «База», чтобы увидеть склад.") {
             addCompactButton(this, "🏠 Открыть склад базы") { page = "base"; render() }
         }
     }
@@ -619,18 +620,10 @@ class MainActivity : Activity() {
 
     private fun showBase() {
         if (storageCategory != null) { showStorageCategory(); return }
-        card("🎒 Рюкзак", "То, что сейчас несёт персонаж") {
-            addView(label("Предметов и ресурсов: ${store.inventory().values.sum()}", 12f, false, 0xFF9FB2B8.toInt()))
-            addCompactButton(this, "⚡ Скинуть всё на склад") {
-                val moved = store.depositAll()
-                toast(if (moved == 0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved")
-                render()
-            }
-            addStorageCategoryButtons(this, "inventory")
-        }
-        card("📦 Склад базы", "Из склада предметы можно только забирать обратно в рюкзак") {
-            addView(label("Предметов и ресурсов: ${store.storageInventory().values.sum()}", 12f, false, 0xFF9FB2B8.toInt()))
-            addStorageCategoryButtons(this, "storage")
+
+        // Сначала блок текущей базы и улучшение, затем склад и рюкзак.
+        card("🏠 База", "Текущее убежище: ${baseName(store.baseLevel())}") {
+            addView(label("❤️ Здоровье: ${store.hp()} / 100", 13f, true, 0xFFB8D5D0.toInt()))
         }
         val level = store.baseLevel()
         card("🛠️ Улучшение базы") {
@@ -653,6 +646,22 @@ class MainActivity : Activity() {
                 }
                 "hqm" -> addView(label("Максимальный уровень уже достигнут."))
             }
+        }
+        addStoragePanel("storage", "📦 Склад базы", "Предметов: ${store.storageInventory().values.sum()}")
+        addStoragePanel("inventory", "🎒 Рюкзак", "Предметов: ${store.inventory().values.sum()}") {
+            addCompactButton(this, "⚡ Скинуть всё на склад") {
+                val moved = store.depositAll()
+                toast(if (moved == 0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved")
+                render()
+            }
+        }
+    }
+
+    private fun addStoragePanel(side: String, title: String, subtitle: String, extra: LinearLayout.() -> Unit = {}) {
+        card(title, subtitle) {
+            extra(this)
+            addStorageGroupButtons(this, side)
+            if (expandedEquipmentSide == side) addEquipmentSubcategoryButtons(this, side)
         }
     }
 
@@ -683,18 +692,61 @@ class MainActivity : Activity() {
         "basic_blueprint_fragment" to "basicblueprintfragment","advanced_blueprint_fragment" to "advancedblueprintfragment"
     )
     private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)
-    private fun addStorageCategoryButtons(target: LinearLayout, side: String) {
-        storageCategories.forEach { (key,title,emoji) ->
-            val total = (categoryItems[key] ?: emptyList()).sumOf { amountForSide(it, side) }
-            addCompactButton(target, "$emoji $title · $total") { storageSide = side; storageCategory = key; render() }
+    private fun addStorageGroupButtons(target: LinearLayout, side: String) {
+        val resourceTotal = (categoryItems["resources"] ?: emptyList()).sumOf { amountForSide(it, side) }
+        val equipmentKeys = listOf("tools", "weapons", "ammo", "armor", "medicine", "equipment")
+        val equipmentTotal = equipmentKeys.flatMap { categoryItems[it] ?: emptyList() }.distinct().sumOf { amountForSide(it, side) }
+        addCompactButton(target, "🪵 Ресурсы · $resourceTotal") {
+            storageSide = side
+            expandedEquipmentSide = null
+            storageCategory = "resources"
+            render()
+        }
+        addCompactButton(target, "🎒 Снаряжение · $equipmentTotal") {
+            storageSide = side
+            storageCategory = null
+            expandedEquipmentSide = if (expandedEquipmentSide == side) null else side
+            render()
         }
     }
+
+    private fun addEquipmentSubcategoryButtons(target: LinearLayout, side: String) {
+        listOf(
+            Triple("tools", "Инструменты", "⛏️"),
+            Triple("weapons", "Оружие", "🏹"),
+            Triple("ammo", "Патроны", "🎯"),
+            Triple("armor", "Броня", "🛡️"),
+            Triple("medicine", "Медицина", "❤️"),
+            Triple("equipment", "Прочее", "🎒")
+        ).forEach { (key, title, emoji) ->
+            val total = (categoryItems[key] ?: emptyList()).sumOf { amountForSide(it, side) }
+            addCompactButton(target, "  $emoji $title · $total") {
+                storageSide = side
+                storageCategory = key
+                render()
+            }
+        }
+    }
+
     private fun showStorageCategory() {
         val category = storageCategory ?: return
-        val title = storageCategories.firstOrNull { it.first == category }?.second ?: "Предметы"
+        val title = when (category) {
+            "resources" -> "Ресурсы"
+            "tools" -> "Инструменты"
+            "weapons" -> "Оружие"
+            "ammo" -> "Патроны"
+            "armor" -> "Броня"
+            "medicine" -> "Медицина"
+            "equipment" -> "Прочее снаряжение"
+            else -> "Предметы"
+        }
         val sideTitle = if (storageSide == "storage") "Склад базы" else "Рюкзак"
         card("$sideTitle · $title", "Выбери предмет для перемещения") {
-            addCompactButton(this, "← Назад к хранилищам") { storageCategory = null; render() }
+            addCompactButton(this, "← Назад") {
+                storageCategory = null
+                expandedEquipmentSide = if (title == "Ресурсы") null else storageSide
+                render()
+            }
         }
         val items = (categoryItems[category] ?: emptyList()).distinct().map { it to amountForSide(it, storageSide) }.filter { it.second > 0 }
         if (items.isEmpty()) { card("Пока пусто") { addView(label("В этой категории пока нет предметов.")) }; return }
