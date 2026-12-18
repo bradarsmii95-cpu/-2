@@ -576,6 +576,10 @@ class MainActivity : Activity() {
                 { row -> addActionTile(row, "Стрелы ×5", "arrow", "25 дерева · 10 камня", "➶ Создать") {
                     if (store.spend(mapOf("wood" to 25, "stone" to 10))) { store.add("arrow", 5); toast("Создано 5 стрел") } else toast("Не хватает ресурсов")
                     render()
+                } },
+                { row -> addActionTile(row, "Экипировать лук", "bow", "Использовать в бою", "🏹 Экипировать") {
+                    if (!store.equipBow()) toast("Сначала создай лук") else toast("Лук экипирован")
+                    render()
                 } }
             )
         }
