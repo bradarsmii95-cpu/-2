@@ -196,12 +196,15 @@ class MainActivity : Activity() {
 
     private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
         TextView(this).apply {
-            this.text = text
+            this.text = cleanButtonLabel(text)
             textSize = size
             setTextColor(color)
             if (bold) setTypeface(null, Typeface.BOLD)
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
+
+    private fun cleanButtonLabel(value: String): String =
+        value.replace(Regex("^[^\\p{L}\\p{N}←]+\\s*"), "")
 
     private fun button(text: String, selected: Boolean = false, transparent: Boolean = false, action: () -> Unit): Button =
         Button(this).apply {
@@ -287,7 +290,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(5), dp(4), dp(5))
             setBackgroundColor(Color.TRANSPARENT)
         }
-        listOf("🏝️ Остров" to "island", "🛠️ Крафт" to "craft", "🏠 База" to "base").forEach { (title, key) ->
+        listOf("Остров" to "island", "Крафт" to "craft", "База" to "base").forEach { (title, key) ->
             val navButton = Button(this).apply {
                 text = title
                 isAllCaps = false
@@ -307,7 +310,7 @@ class MainActivity : Activity() {
             nav.addView(navButton,
                 LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
-        val scroll = SwipeScrollView(this) { direction -> switchPageBySwipe(direction) }
+        val scroll = ScrollView(this)
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, dp(18))
@@ -315,7 +318,7 @@ class MainActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
-        val screen = FrameLayout(this)
+        val screen = SwipeFrameLayout(this) { direction -> switchPageBySwipe(direction) }
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
         screenOverlay = screen
@@ -449,8 +452,11 @@ class MainActivity : Activity() {
                 contentDescription = title
             }, LinearLayout.LayoutParams(-1, dp(66)))
         } else {
-            tile.addView(label("🛠️", 36f, true).apply { gravity = Gravity.CENTER },
-                LinearLayout.LayoutParams(-1, dp(66)))
+            tile.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_item_placeholder)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = title
+            }, LinearLayout.LayoutParams(-1, dp(66)))
         }
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
@@ -460,14 +466,19 @@ class MainActivity : Activity() {
     }
 
     // Компактная сетка для рюкзака: три почти квадратные плитки в ряд.
-    private fun addMenuTile(target: LinearLayout, title: String, emoji: String, detail: String, action: () -> Unit) {
+    private fun addMenuTile(target: LinearLayout, title: String, iconName: String, detail: String, action: () -> Unit) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
             isClickable = true; isFocusable = true; setOnClickListener { action() }
         }
-        tile.addView(label(emoji, 34f, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, dp(62)))
+        val menuIcon = itemIconDrawable(iconName)
+        tile.addView(ImageView(this).apply {
+            setImageResource(if (menuIcon != 0) menuIcon else R.drawable.ic_item_placeholder)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = title
+        }, LinearLayout.LayoutParams(-1, dp(62)))
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(6)) })
@@ -503,14 +514,12 @@ class MainActivity : Activity() {
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
         val iconId = itemIconDrawable(iconName.removePrefix("icon_"))
-        if (iconId != 0) {
-            tile.addView(ImageView(this).apply {
-                setImageResource(iconId)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                background = ColorDrawable(Color.TRANSPARENT)
-                contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(42)))
-        }
+        tile.addView(ImageView(this).apply {
+            setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = ColorDrawable(Color.TRANSPARENT)
+            contentDescription = title
+        }, LinearLayout.LayoutParams(-1, dp(42)))
         tile.addView(label(title, 11f, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
@@ -539,8 +548,15 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun addCompactButton(target: LinearLayout, text: String, action: () -> Unit) {
+    private fun addCompactButton(target: LinearLayout, text: String, iconName: String? = null, action: () -> Unit) {
         target.addView(button(text) { action() }.apply {
+            val iconId = iconName?.let { itemIconDrawable(it) } ?: 0
+            if (iconId != 0) {
+                val icon = resources.getDrawable(iconId, theme).mutate()
+                icon.setBounds(0, 0, dp(18), dp(18))
+                setCompoundDrawablesRelative(icon, null, null, null)
+                compoundDrawablePadding = dp(6)
+            }
             textSize = 11f
             minWidth = 0
             minimumWidth = 0
@@ -557,15 +573,13 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
-        val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
-        if (iconId != 0) {
-            tile.addView(ImageView(this).apply {
-                setImageResource(iconId)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                background = ColorDrawable(Color.TRANSPARENT)
-                contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(42)))
-        }
+        val iconId = itemIconDrawable(iconName)
+        tile.addView(ImageView(this).apply {
+            setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = ColorDrawable(Color.TRANSPARENT)
+            contentDescription = title
+        }, LinearLayout.LayoutParams(-1, dp(42)))
         tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(label(detail, 9f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
@@ -589,18 +603,13 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(3), dp(4), dp(4))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
-        val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
-        if (iconId != 0) {
-            tile.addView(ImageView(this).apply {
-                setImageResource(iconId)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                background = ColorDrawable(Color.TRANSPARENT)
-                contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(38)))
-        } else {
-            tile.addView(label(if (title.contains("Лук")) "🏹" else if (title.contains("Стрел")) "➶" else "◆", 18f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER },
-                LinearLayout.LayoutParams(-1, dp(38)))
-        }
+        val iconId = itemIconDrawable(iconName)
+        tile.addView(ImageView(this).apply {
+            setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = ColorDrawable(Color.TRANSPARENT)
+            contentDescription = title
+        }, LinearLayout.LayoutParams(-1, dp(38)))
         tile.addView(label(title, 10f, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
@@ -612,6 +621,12 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 0)
         })
         tile.addView(button(actionText) { action() }.apply {
+            if (iconId != 0) {
+                val actionIcon = resources.getDrawable(iconId, theme).mutate()
+                actionIcon.setBounds(0, 0, dp(14), dp(14))
+                setCompoundDrawablesRelative(actionIcon, null, null, null)
+                compoundDrawablePadding = dp(4)
+            }
             textSize = 9f
             minWidth = 0
             minimumWidth = 0
@@ -687,7 +702,7 @@ class MainActivity : Activity() {
                 if (store.roadStartedAt() > 0L || store.radtownStartedAt() > 0L || store.radDeadline() > 0L) {
                     addView(label("Сначала вернись с текущей вылазки", 12f, true, 0xFFD8B58A.toInt()))
                 } else {
-                    addCompactButton(this, "⛏️ Начать сбор") {
+                    addCompactButton(this, "Начать сбор", "pickaxe") {
                         if (!store.startFarm()) toast("Сначала заверши текущую вылазку")
                         render()
                     }
@@ -720,7 +735,7 @@ class MainActivity : Activity() {
                 }
                 addCompactButton(this, "🔒 Поиск недоступен во время фарма") { }
                 this.getChildAt(childCount - 1).isEnabled = false
-                addCompactButton(this, "📦 Забрать") {
+                addCompactButton(this, "Забрать", "largebackpack") {
                     val loot = store.claimFarm()
                     render()
                     if (store.farmStartedAt() == 0L) {
@@ -794,7 +809,7 @@ class MainActivity : Activity() {
                     val leftNow = (180L - (System.currentTimeMillis() / 1000L - started)).coerceAtLeast(0L)
                     if (leftNow > 0L) "До возвращения: $leftNow сек." else "Вылазка завершена"
                 }
-                if (remaining == 0L) addCompactButton(this, "📦 Забрать добычу") {
+                if (remaining == 0L) addCompactButton(this, "Забрать добычу", "largebackpack") {
                     val loot = store.claimRadtown()
                     render()
                     if (loot.isEmpty()) toast("Не удалось получить добычу")
@@ -814,7 +829,7 @@ class MainActivity : Activity() {
                 cards.forEach { (key, title) ->
                     if (store.amount(key) > 0) {
                         hasCard = true
-                        addCompactButton(this, title) { enterRadtown(key) }
+                        addCompactButton(this, title, key) { enterRadtown(key) }
                     }
                 }
                 if (!hasCard) addView(label("Нужна зелёная, синяя или красная карта.", 11f, false, 0xFF9FB2B8.toInt()))
@@ -886,7 +901,7 @@ class MainActivity : Activity() {
         if (storageCategory != null) { showStorageCategory(); return }
         addStoragePanel("inventory", "🎒 Рюкзак", "Предметов: ${store.inventory().values.sum()}") 
         card("📦 Склад базы", "Открой вкладку «База», чтобы увидеть склад.") {
-            addCompactButton(this, "🏠 Открыть склад базы") { page = "base"; render() }
+            addCompactButton(this, "Открыть склад базы", "largebackpack") { page = "base"; render() }
         }
     }
 
@@ -903,7 +918,7 @@ class MainActivity : Activity() {
                     val title = if (tier == 0) "Базовый крафт" else "Верстак Т$tier"
                     val detail = if (tier == 0) "Без верстака" else if (bench >= tier) "Уровень открыт" else "Требуется Т$tier"
                     if (tier == 0) {
-                        addMenuTile(row, title, "🧰", detail) { craftSection = tier; render() }
+                        addMenuTile(row, title, "workbench1", detail) { craftSection = tier; render() }
                     } else {
                         addWorkbenchMenuTile(row, tier, title, detail) { craftSection = tier; render() }
                     }
@@ -970,10 +985,10 @@ class MainActivity : Activity() {
             if(bench<2) addView(label("🔒 Нужен верстак Т2.",12f,true,0xFFFFB45C.toInt()))
             else if(!store.isBlueprintUnlocked("hazmat")) {
                 addView(label("Чертёж: 75 скрапа. Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.",12f))
-                addCompactButton(this,"🔬 Изучить чертёж хазмата · 75 скрапа") { if(store.learnBlueprint("hazmat",2,75)) toast("Чертёж хазмата изучен") else toast("Не хватает 75 скрапа на складе базы"); render() }
+                addCompactButton(this,"Изучить чертёж хазмата · 75 скрапа","basic_blueprint_fragment") { if(store.learnBlueprint("hazmat",2,75)) toast("Чертёж хазмата изучен") else toast("Не хватает 75 скрапа на складе базы"); render() }
             } else {
                 addView(label("Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.",12f))
-                addCompactButton(this,"☣️ Скрафтить хазмат") { if(store.craftHazmat()) toast("Хазмат создан и помещён в рюкзак") else toast("Не хватает ресурсов на складе базы"); render() }
+                addCompactButton(this,"Скрафтить хазмат","hazmat") { if(store.craftHazmat()) toast("Хазмат создан и помещён в рюкзак") else toast("Не хватает ресурсов на складе базы"); render() }
             }
         }
         card("📋 Рецепты Т$selected","Изучи чертёж, затем создавай предметы") {
@@ -1006,7 +1021,7 @@ class MainActivity : Activity() {
         val selected=baseSection
         if(selected==null) {
             val row=tileRow()
-            addMenuTile(row,"Склад","📦","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            addMenuTile(row,"Склад","largebackpack","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
             addImageMenuTile(row,"Инвентарь",R.drawable.icon_largebackpack,"Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
             content.addView(row,LinearLayout.LayoutParams(-1,-2))
             return
@@ -1018,7 +1033,7 @@ class MainActivity : Activity() {
             addCompactButton(this,"← Назад к разделам базы") { baseSection=null; storageCategory=null; expandedEquipmentSide=null; render() }
             if(!storage) {
                 if(store.isOnOuting()) addView(label("🔒 Во время вылазки инвентарь доступен только для просмотра.",12f,true,0xFFFFC46B.toInt()))
-                else addCompactButton(this,"⚡ Скинуть всё на склад") { val moved=store.depositAll(); toast(if(moved==0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved"); render() }
+                else addCompactButton(this,"Скинуть всё на склад","largebackpack") { val moved=store.depositAll(); toast(if(moved==0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved"); render() }
             }
         }
     }
@@ -1092,7 +1107,7 @@ class MainActivity : Activity() {
         "ore_metal" to "metal_ore", "ore_sulfur" to "sulfur_ore", "sulfur" to "sulfur", "charcoal" to "charcoal", "metal_ore" to "metal_ore",
         "ore_hqm" to "hq_metal_ore",
         "bandage" to "bandage", "pickaxe_stone" to "stone_pickaxe", "pickaxe" to "pickaxe",
-        "bow" to "bow", "arrow" to "arrow", "keycard_green" to "keycard_green", "keycard_blue" to "keycard_blue", "keycard_red" to "keycard_red", "hazmat" to "hazmat",
+        "bow" to "bow_hunting", "arrow" to "arrow", "keycard_green" to "keycard_green", "keycard_blue" to "keycard_blue", "keycard_red" to "keycard_red", "hazmat" to "hazmat",
         "pipe" to "metalpipe", "roadsign" to "roadsigns", "gears" to "gears",
         "metal_blade" to "metalblade", "metal_spring" to "metalspring",
         "propanetank" to "propanetank", "rifle_body" to "riflebody",
@@ -1100,7 +1115,12 @@ class MainActivity : Activity() {
         "sewing_kit" to "sewingkit", "sheet_metal" to "sheetmetal",
         "rope" to "rope", "tarp" to "tarp", "tech_parts" to "techparts",
         "basic_blueprint_fragment" to "basicblueprintfragment",
-        "advanced_blueprint_fragment" to "advancedblueprintfragment"
+        "advanced_blueprint_fragment" to "advancedblueprintfragment",
+        "large_furnace" to "furnace_large", "rocket" to "rocket_launcher",
+        "c4" to "explosive_timed", "satchel" to "explosive_satchel",
+        "molotov" to "grenade_molotov", "ak47" to "rifle_ak",
+        "smg" to "smg_mp5", "medkit" to "largemedkit",
+        "syringe" to "syringe_medical", "knife" to "knife_combat"
     )
     private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)
     private fun addStorageGroupButtons(target: LinearLayout, side: String) {
@@ -1162,7 +1182,7 @@ class MainActivity : Activity() {
             }
             if (category == "all" && storageSide == "inventory") {
                 if (store.isOnOuting()) addView(label("🔒 Во время вылазки перемещение предметов недоступно.", 11f, true, 0xFFFFC46B.toInt()))
-                else addCompactButton(this, "⚡ Скинуть всё на склад") {
+                else addCompactButton(this, "Скинуть всё на склад", "largebackpack") {
                     val moved = store.depositAll()
                     toast(if (moved == 0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved")
                     render()
@@ -1405,9 +1425,11 @@ class MainActivity : Activity() {
                     contentDescription = itemNames[id] ?: id
                 }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
             } else {
-                row.addView(label(itemEmoji(id), 18f, true), LinearLayout.LayoutParams(dp(28), dp(28)).apply {
-                    rightMargin = dp(8)
-                })
+                row.addView(ImageView(this).apply {
+                    setImageResource(R.drawable.ic_item_placeholder)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = itemNames[id] ?: id
+                }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
             }
             row.addView(label("${itemNames[id] ?: id}  +$count", 13f, true, Color.WHITE).apply {
                 maxLines = 1
@@ -1492,27 +1514,28 @@ class MainActivity : Activity() {
 }
 
 
-private class SwipeScrollView(
+private class SwipeFrameLayout(
     context: android.content.Context,
     private val onSwipe: (Int) -> Unit
-) : ScrollView(context) {
+) : FrameLayout(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
     private var downY = 0f
-    private var swipeHandled = false
+    private var horizontalSwipe = false
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
-                swipeHandled = false
+                horizontalSwipe = false
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.x - downX
                 val dy = event.y - downY
-                if (kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
-                    swipeHandled = true
+                if (kotlin.math.abs(dx) > touchSlop &&
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                    horizontalSwipe = true
                     return true
                 }
             }
@@ -1521,21 +1544,25 @@ private class SwipeScrollView(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_UP -> {
-                if (swipeHandled) {
+        if (horizontalSwipe) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_UP -> {
                     val dx = event.x - downX
-                    if (kotlin.math.abs(dx) > dpThreshold()) onSwipe(if (dx < 0f) 1 else -1)
-                    swipeHandled = false
+                    if (kotlin.math.abs(dx) > 72f * resources.displayMetrics.density) {
+                        onSwipe(if (dx < 0f) 1 else -1)
+                    }
+                    horizontalSwipe = false
+                    return true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    horizontalSwipe = false
                     return true
                 }
             }
-            MotionEvent.ACTION_CANCEL -> swipeHandled = false
+            return true
         }
         return super.onTouchEvent(event)
     }
-
-    private fun dpThreshold(): Float = 72f * resources.displayMetrics.density
 }
 
 private class SnowOverlay(context: android.content.Context) : View(context) {
