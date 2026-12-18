@@ -142,7 +142,7 @@ class MainActivity : Activity() {
                 addView(button("Забрать добычу") {
                     val loot = store.claimFarm()
                     if (loot.isEmpty()) toast("Нужно подождать хотя бы 10 секунд")
-                    else toast("Ресурсы добавлены в рюкзак")
+                    else toast(loot.entries.joinToString(" · ") { (id, count) -> "${resourceName(id)} +$count" })
                     render()
                 })
             }
@@ -244,7 +244,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun baseName(level: String) = when (level) {
+    private fun resourceName(id: String) = when (id) {\n        "wood" -> "Дерево"\n        "stone" -> "Камень"\n        "cloth" -> "Ткань"\n        "ore_metal" -> "Металлическая руда"\n        "ore_hqm" -> "МВК-руда"\n        else -> id\n    }\n\n    private fun baseName(level: String) = when (level) {
         "wood" -> "Деревянное"
         "stone" -> "Каменное"
         "metal" -> "Металлическое"
