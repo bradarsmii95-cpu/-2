@@ -8,12 +8,12 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 2) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT)")
         db.insert("profile", null, ContentValues().apply {
-            put("id", 1); put("hp", 100); put("base_level", "wood")
+            put("id", 1); put("hp", 100); put("base_level", "twig")
             put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
         })
         val starter = mapOf("wood" to 250, "stone" to 100, "cloth" to 50, "scrap" to 25, "food" to 5)
@@ -24,6 +24,10 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE profile ADD COLUMN farm_started_at INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE profile ADD COLUMN pickaxe_key TEXT")
+        }
+        if (oldVersion < 3) {
+            // До появления соломенного уровня стартовая "wood" была фактически начальной хатой.
+            db.execSQL("UPDATE profile SET base_level='twig' WHERE base_level='wood'")
         }
     }
 
