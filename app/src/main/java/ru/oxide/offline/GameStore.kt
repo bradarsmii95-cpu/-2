@@ -8,10 +8,10 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 3) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT)")
+        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0)")
         db.insert("profile", null, ContentValues().apply {
             put("id", 1); put("hp", 100); put("base_level", "twig")
             put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
@@ -28,6 +28,10 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         if (oldVersion < 3) {
             // До появления соломенного уровня стартовая "wood" была фактически начальной хатой.
             db.execSQL("UPDATE profile SET base_level='twig' WHERE base_level='wood'")
+        }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN road_started_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN road_ready_at INTEGER NOT NULL DEFAULT 0")
         }
     }
 
@@ -156,6 +160,63 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         } finally {
             db.endTransaction()
         }
+    }
+
+    fun roadStartedAt(): Long {
+        readableDatabase.rawQuery("SELECT road_started_at FROM profile WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) c.getLong(0) else 0L
+        }
+    }
+
+    fun roadReadyAt(): Long {
+        readableDatabase.rawQuery("SELECT road_ready_at FROM profile WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) c.getLong(0) else 0L
+        }
+    }
+
+    fun startRoad(): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val state = db.rawQuery(
+                "SELECT road_started_at, road_ready_at FROM profile WHERE id=1", null
+            ).use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L }
+            val now = System.currentTimeMillis() / 1000L
+            if (state.first > 0L || state.second > now) return false
+            db.execSQL("UPDATE profile SET road_started_at=? WHERE id=1", arrayOf(now))
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
+    fun claimRoad(): Map<String, Int> {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val started = db.rawQuery("SELECT road_started_at FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) else 0L
+            }
+            if (started <= 0L) return emptyMap()
+            val now = System.currentTimeMillis() / 1000L
+            if (now - started < 60L) return emptyMap()
+
+            val loot = linkedMapOf(
+                "scrap" to Random.nextInt(15, 31),
+                "cloth" to Random.nextInt(10, 26),
+                "fuel" to Random.nextInt(5, 16)
+            )
+            if (Random.nextDouble() < 0.35) loot["pipe"] = 1
+            if (Random.nextDouble() < 0.20) loot["keycard_green"] = 1
+            if (Random.nextDouble() < 0.15) loot["roadsign"] = 1
+
+            loot.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) + count) }
+            db.execSQL(
+                "UPDATE profile SET road_started_at=0, road_ready_at=? WHERE id=1",
+                arrayOf(now + 300L)
+            )
+            db.setTransactionSuccessful()
+            return loot
+        } finally { db.endTransaction() }
     }
 
     fun smelt(ore: String, product: String, orePerUnit: Int = 1): Int {
