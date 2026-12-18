@@ -131,14 +131,27 @@ class MainActivity : Activity() {
 
     private fun showBase() {
         heading("Убежище")
-        note("Текущий уровень: ${baseName(store.baseLevel())}")
-        action("Улучшить до каменной базы — 2500 камня и 500 дерева") {
-            if (store.baseLevel() != "wood") toast("Улучшение пока доступно только из деревянной базы")
-            else if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone")
-            else toast("Не хватает ресурсов")
-            render()
+        val level = store.baseLevel()
+        note("Текущий уровень: ${baseName(level)}")
+        when (level) {
+            "wood" -> action("Улучшить до каменной базы — 2500 камня и 500 дерева") {
+                if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone")
+                else toast("Не хватает ресурсов: нужно 2500 камня и 500 дерева")
+                render()
+            }
+            "stone" -> action("Улучшить до металлической базы — 2000 металла и 500 камня") {
+                if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("metal")
+                else toast("Не хватает ресурсов: нужно 2000 металла и 500 камня")
+                render()
+            }
+            "metal" -> action("Улучшить до МВК-бункера — 150 МВК и 1000 металла") {
+                if (store.spend(mapOf("hqm" to 150, "metal" to 1000))) store.upgradeBase("hqm")
+                else toast("Не хватает ресурсов: нужно 150 МВК и 1000 металла")
+                render()
+            }
+            "hqm" -> note("Это максимальный уровень базы.")
         }
-        note("Улучшения и обслуживание базы будут расширены после переноса полной игровой логики.")
+        note("Уровни и стоимость улучшений перенесены из конфигурации оригинальной игры.")
     }
 
     private fun baseName(level: String) = when(level) {
