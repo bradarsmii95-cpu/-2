@@ -1,6 +1,14 @@
 package ru.oxide.offline
 
 import android.app.Activity
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import android.os.Bundle
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private var page = "island"
     private var cardTone = 0
+    private var updateStatus: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,6 +77,8 @@ class MainActivity : Activity() {
         header.addView(label("ОСТРОВ", 24f, true))
         header.addView(label("ВЫЖИВАНИЕ  ·  ОФЛАЙН 0.1.0", 11f, true, 0xFF8FA7AD.toInt()))
         header.addView(label("❤  ${store.hp()} / 100       ⌂  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
+        header.addView(button("Проверить обновления") { checkForUpdates() })
+        updateStatus = label("", 11f, false, 0xFFB8D5D0.toInt()).also { header.addView(it) }
         root.addView(header)
 
         val nav = LinearLayout(this).apply {
@@ -243,6 +254,111 @@ class MainActivity : Activity() {
         }
         card("Прогресс") {
             addView(label("Уровни убежища и стоимость улучшений перенесены из конфигурации оригинальной игры.", 14f))
+        }
+    }
+
+
+    private fun setUpdateStatus(message: String) {
+        runOnUiThread { updateStatus?.text = message }
+    }
+
+    private fun checkForUpdates() {
+        setUpdateStatus("Проверяю GitHub Releases…")
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("https://api.github.com/repos/bradarsmii95-cpu/-2/releases/latest").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 12000
+                    readTimeout = 12000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "Oxide-Offline-Android")
+                }
+                if (connection.responseCode == 404) {
+                    setUpdateStatus("Пока нет опубликованных обновлений. Текущая версия установлена.")
+                    return@Thread
+                }
+                if (connection.responseCode !in 200..299) {
+                    setUpdateStatus("Не удалось проверить обновления (\${connection.responseCode}).")
+                    return@Thread
+                }
+                val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val latest = release.optString("tag_name").removePrefix("v")
+                val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
+                if (latest.isBlank() || latest == current) {
+                    setUpdateStatus("У тебя последняя версия: \$current")
+                    return@Thread
+                }
+                val assetList = release.optJSONArray("assets")
+                var apkUrl: String? = null
+                if (assetList != null) {
+                    for (i in 0 until assetList.length()) {
+                        val asset = assetList.getJSONObject(i)
+                        if (asset.optString("name") == "oxide-offline.apk") {
+                            apkUrl = asset.optString("browser_download_url")
+                            break
+                        }
+                    }
+                }
+                if (apkUrl.isNullOrBlank() || !apkUrl.startsWith("https://")) {
+                    setUpdateStatus("Найдена версия \$latest, но APK ещё не прикреплён к релизу.")
+                    return@Thread
+                }
+                setUpdateStatus("Найдена версия \$latest. Загружаю APK…")
+                val apkConnection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    instanceFollowRedirects = true
+                }
+                val apkFile = java.io.File(cacheDir, "oxide-update.apk")
+                apkConnection.inputStream.use { input ->
+                    apkFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                apkConnection.disconnect()
+                if (apkFile.length() < 100_000L) {
+                    apkFile.delete()
+                    setUpdateStatus("Файл обновления повреждён или слишком мал.")
+                    return@Thread
+                }
+                runOnUiThread { installDownloadedUpdate(apkFile) }
+            } catch (e: Exception) {
+                setUpdateStatus("Ошибка проверки: проверь интернет и попробуй ещё раз.")
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+
+    private fun installDownloadedUpdate(apkFile: java.io.File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            setUpdateStatus("Разреши установку приложений для этого приложения, затем нажми обновление ещё раз.")
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:\$packageName")))
+            return
+        }
+        try {
+            val installer = packageManager.packageInstaller
+            val params = android.content.pm.PackageInstaller.SessionParams(
+                android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
+            )
+            val sessionId = installer.createSession(params)
+            installer.openSession(sessionId).use { session ->
+                apkFile.inputStream().use { input ->
+                    session.openWrite("oxide-update.apk", 0, apkFile.length()).use { output ->
+                        input.copyTo(output)
+                        session.fsync(output)
+                    }
+                }
+                val callback = Intent(this, UpdateInstallReceiver::class.java)
+                val pending = PendingIntent.getBroadcast(
+                    this, sessionId, callback,
+                    PendingIntent.FLAG_UPDATE_CURRENT or
+                        (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                )
+                session.commit(pending.intentSender)
+            }
+            setUpdateStatus("APK загружен. Откроется системное подтверждение установки.")
+        } catch (e: Exception) {
+            setUpdateStatus("Не удалось запустить установщик. Проверь разрешение на установку.")
         }
     }
 
