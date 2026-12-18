@@ -170,11 +170,24 @@ class MainActivity : Activity() {
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, dp(8))
+            setPadding(dp(4), dp(7), dp(4), dp(7))
+            background = resources.getDrawable(R.drawable.nav_bar, theme)
         }
         listOf("🏝️ Остров" to "island", "🎒 Рюкзак" to "bag", "🛠️ Крафт" to "craft", "🏠 База" to "base").forEach { (title, key) ->
-            nav.addView(button(title, page == key) { page = key; render() },
-                LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+            val navButton = Button(this).apply {
+                text = title
+                isAllCaps = false
+                textSize = 12f
+                setTextColor(0xFFFFFFFF.toInt())
+                background = GradientDrawable().apply {
+                    setColor(if (page == key) 0xD8667C78.toInt() else 0x99505B60.toInt())
+                    cornerRadius = dp(11).toFloat()
+                    setStroke(dp(1), 0x668FA7AD)
+                }
+                setOnClickListener { page = key; render() }
+            }
+            nav.addView(navButton,
+                LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         val scroll = ScrollView(this)
         content = LinearLayout(this).apply {
