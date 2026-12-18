@@ -121,6 +121,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release-keystore.jks
           echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/release-keystore.jks" >> "$GITHUB_ENV"
       - name: Set release version
+        id: release_version
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
@@ -131,6 +132,8 @@ jobs:
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=v$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build signed release APK
         if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && env.ANDROID_KEYSTORE_BASE64 != ''
         run: gradle --no-daemon assembleRelease
@@ -149,7 +152,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: actions/github-script@v7
         env:
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.release_version) || github.ref_name }}
+          RELEASE_TAG: ${{ steps.release_version.outputs.tag }}
         with:
           script: |
             const release = await github.rest.repos.getReleaseByTag({
@@ -167,7 +170,7 @@ jobs:
         uses: actions/github-script@v7
         env:
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.release_version) || github.ref_name }}
-          APP_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || github.ref_name }}
+          APP_VERSION: ${{ steps.release_version.outputs.version }}
         with:
           script: |
             const branch = "android-offline-mvp";
