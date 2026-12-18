@@ -295,7 +295,7 @@ class MainActivity : Activity() {
             tile.addView(ImageView(this).apply {
                 setImageResource(iconId)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                background = Color.TRANSPARENT.toDrawable()
+                background = ColorDrawable(Color.TRANSPARENT)
                 contentDescription = title
             }, LinearLayout.LayoutParams(-1, dp(82)).apply {
                 setMargins(0, 0, 0, dp(4))

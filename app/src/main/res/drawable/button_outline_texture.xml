@@ -7,7 +7,5 @@
             <stroke android:width="1dp" android:color="#667D8C91" />
         </shape>
     </item>
-    <item>
-        <item android:drawable="@drawable/metal_texture_overlay" />
-    </item>
+    <item android:drawable="@drawable/metal_texture_overlay" />
 </layer-list>
