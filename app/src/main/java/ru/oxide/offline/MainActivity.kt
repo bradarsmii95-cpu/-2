@@ -327,6 +327,16 @@ class MainActivity : Activity() {
             .firstOrNull { it != 0 } ?: 0
     }
 
+    private fun baseDoorIconDrawable(): Int {
+        val doorName = when (store.baseLevel()) {
+            "twig", "wood" -> "door_double_hinged_wood"
+            "stone", "metal" -> "door_double_hinged_metal"
+            "hqm" -> "door_double_hinged_toptier"
+            else -> "door_double_hinged_wood"
+        }
+        return resources.getIdentifier("icon_" + doorName, "drawable", packageName)
+    }
+
     private fun addWorkbenchMenuTile(target: LinearLayout, tier: Int, title: String, detail: String, action: () -> Unit) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -863,7 +873,24 @@ class MainActivity : Activity() {
 
     private fun showBase() {
         if(storageCategory!=null) { showStorageCategory(); return }
-        card("🏠 База","Текущее убежище: ${baseName(store.baseLevel())}") { addView(label("❤️ Здоровье: ${store.hp()} / 100",13f,true,0xFFB8D5D0.toInt())) }
+        card("🏠 База") {
+            val levelRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(2), 0, dp(2))
+            }
+            val doorIcon = baseDoorIconDrawable()
+            if (doorIcon != 0) {
+                levelRow.addView(ImageView(this).apply {
+                    setImageResource(doorIcon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = "Дверь базы"
+                }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(0, 0, dp(8), 0) })
+            }
+            levelRow.addView(label("Уровень постройки: ${baseName(store.baseLevel())}", 13f, true, 0xFFB8D5D0.toInt()))
+            addView(levelRow, LinearLayout.LayoutParams(-1, dp(46)))
+            addView(label("❤️ Здоровье: ${store.hp()} / 100", 13f, true, 0xFFB8D5D0.toInt()))
+        }
         when(store.baseLevel()) {
             "twig" -> card("🛠️ Улучшение базы") { addActionTile(this,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() } }
             "wood" -> card("🛠️ Улучшение базы") { addActionTile(this,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов"); render() } }
@@ -936,14 +963,14 @@ class MainActivity : Activity() {
     )
     private val categoryItems = mapOf(
         "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","sulfur","charcoal","ore_metal","ore_sulfur","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign","large_furnace","gunpowder","molotov","satchel","rocket","c4","windmill","battery"),
-        "tools" to listOf("pickaxe_stone","pickaxe","knife_bone","knife","harpoon"), "weapons" to listOf("bow","revolver","semi_rifle","smg","ak47"), "ammo" to listOf("arrow","ammo_pistol","ammo_harpoon","ammo_556"),
+        "tools" to listOf("pickaxe_stone","pickaxe","hatchet","knife_bone","knife","harpoon"), "weapons" to listOf("bow","revolver","semi_rifle","smg","ak47"), "ammo" to listOf("arrow","ammo_pistol","ammo_harpoon","ammo_556"),
         "armor" to listOf("hazmat","diving_suit","armor_cloth","armor_wood","armor_roadsign","armor_metal","wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
         "equipment" to listOf("keycard_green","keycard_blue","keycard_red","bed","sleepingbag","stash_small","dropbox")
     )
     private val itemNames = mapOf(
         "wood" to "Дерево","stone" to "Камень","cloth" to "Ткань","scrap" to "Скрап","metal" to "Металл","hqm" to "МВК","fuel" to "Топливо","food" to "Еда",
         "ore_metal" to "Металлическая руда","ore_sulfur" to "Серная руда","ore_hqm" to "МВК-руда","metal_fragments" to "Фрагменты металла","metal_ore" to "Металлическая руда","hq_metal_ore" to "МВК-руда","lowgradefuel" to "Топливо",
-        "bandage" to "Бинт","medkit" to "Аптечка","syringe" to "Шприц","pickaxe_stone" to "Каменная кирка","knife" to "Нож","harpoon" to "Гарпун",
+        "bandage" to "Бинт","medkit" to "Аптечка","syringe" to "Шприц","pickaxe_stone" to "Каменная кирка","pickaxe" to "Металлическая кирка","hatchet" to "Металлический топор","knife" to "Нож","harpoon" to "Гарпун",
         "bow" to "Лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
         "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Хазмат","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
         "diving_suit" to "Подводный костюм","large_furnace" to "Большая печь","armor_cloth" to "Тканевая одежда","armor_wood" to "Деревянная броня","armor_roadsign" to "Сет дорожных знаков","armor_metal" to "МВК-броня",
@@ -959,8 +986,8 @@ class MainActivity : Activity() {
         "food" to "fat_animal", "fat_animal" to "fat_animal",
         "ore_metal" to "metal_ore", "ore_sulfur" to "sulfur_ore", "sulfur" to "sulfur", "charcoal" to "charcoal", "metal_ore" to "metal_ore",
         "ore_hqm" to "hq_metal_ore",
-        "bandage" to "bandage", "pickaxe_stone" to "pickaxe_stone",
-        "bow" to "bow", "arrow" to "arrow", "keycard_green" to "green_keycard", "keycard_blue" to "blue_keycard", "keycard_red" to "red_keycard", "hazmat" to "hazmat",
+        "bandage" to "bandage", "pickaxe_stone" to "stone_pickaxe", "pickaxe" to "pickaxe", "hatchet" to "hatchet",
+        "bow" to "bow", "arrow" to "arrow", "keycard_green" to "keycard_green", "keycard_blue" to "keycard_blue", "keycard_red" to "keycard_red", "hazmat" to "hazmat",
         "pipe" to "metalpipe", "roadsign" to "roadsigns", "gears" to "gears",
         "metal_blade" to "metalblade", "metal_spring" to "metalspring",
         "propanetank" to "propanetank", "rifle_body" to "riflebody",
