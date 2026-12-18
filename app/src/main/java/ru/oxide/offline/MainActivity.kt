@@ -11,6 +11,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import android.os.Bundle
 import android.graphics.Typeface
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.Button
@@ -69,7 +71,10 @@ class MainActivity : Activity() {
         cardTone = 0
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF191E22.toInt())
+            background = BitmapDrawable(resources, BitmapFactory.decodeResource(resources, R.drawable.main_screen)).apply {
+                gravity = Gravity.FILL
+                alpha = 118
+            }
             setPadding(dp(14), dp(12), dp(14), dp(8))
         }
 
