@@ -54,6 +54,18 @@ class MainActivity : Activity() {
     private val timerTick = object : Runnable {
         override fun run() {
             liveTimers.removeAll { !it.first.isAttachedToWindow }
+            if (::store.isInitialized && page == "island") {
+                val now = System.currentTimeMillis() / 1000L
+                val roadDone = store.roadStartedAt() > 0L && now - store.roadStartedAt() >= 60L
+                val radtownDone = store.radtownStartedAt() > 0L && now - store.radtownStartedAt() >= 180L
+                val farmSearchReady = store.farmSearchReadyAt() in 1L..now
+                val roadRestReady = store.roadReadyAt() in 1L..now
+                val radtownRestReady = store.radtownReadyAt() in 1L..now
+                if (roadDone || radtownDone || farmSearchReady || roadRestReady || radtownRestReady) {
+                    render()
+                    return
+                }
+            }
             liveTimers.toList().forEach { (view, textProvider) ->
                 if (view.isAttachedToWindow) view.text = textProvider()
             }
