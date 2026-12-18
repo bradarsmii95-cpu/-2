@@ -473,11 +473,33 @@ class MainActivity : Activity() {
                         if (!store.startFarm()) toast("Сначала заверши текущую вылазку")
                         render()
                     }
+                    addCompactButton(this, "🔎 Искать фармилу") {
+                        toast("Сначала начни сбор ресурсов")
+                    }
+                    this.getChildAt(childCount - 1).isEnabled = false
                     addView(label("10 сек. — 60 мин.", 11f, false, 0xFF9FB2B8.toInt()))
                 }
             } else {
                 val elapsed = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
+                val nowSeconds = System.currentTimeMillis() / 1000L
+                val searchReady = store.farmSearchReadyAt()
                 addView(label("Сбор: ${elapsed / 60} мин. ${elapsed % 60} сек.", 12f, true))
+                if (searchReady > nowSeconds) {
+                    addCompactButton(this, "⏳ Поиск через ${searchReady - nowSeconds} сек.") { }
+                    this.getChildAt(childCount - 1).isEnabled = false
+                } else {
+                    addCompactButton(this, "🔎 Искать фармилу") {
+                        val result = store.searchFarmer()
+                        render()
+                        if (result.battleStarted) {
+                            android.app.AlertDialog.Builder(this@MainActivity)
+                                .setTitle(result.message)
+                                .setMessage(result.log.joinToString("\n"))
+                                .setPositiveButton("Понятно", null)
+                                .show()
+                        } else toast(result.message)
+                    }
+                }
                 addCompactButton(this, "📦 Забрать") {
                     val loot = store.claimFarm()
                     render()
