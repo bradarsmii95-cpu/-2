@@ -8,10 +8,11 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 7) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 8) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE blueprints (item TEXT PRIMARY KEY, unlocked_at INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT)");
         db.insert("profile", null, ContentValues().apply {
             put("id", 1); put("hp", 100); put("base_level", "twig")
@@ -48,6 +49,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             db.execSQL("ALTER TABLE profile ADD COLUMN radtown_started_at INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE profile ADD COLUMN radtown_ready_at INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE profile ADD COLUMN radtown_card TEXT")
+        }
+        if (oldVersion < 8) {
+            db.execSQL("CREATE TABLE blueprints (item TEXT PRIMARY KEY, unlocked_at INTEGER NOT NULL)")
         }
     }
 
@@ -502,11 +506,52 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         } finally { db.endTransaction() }
     }
 
+    fun isBlueprintUnlocked(item: String): Boolean {
+        readableDatabase.rawQuery("SELECT 1 FROM blueprints WHERE item=?", arrayOf(item)).use { c ->
+            return c.moveToFirst()
+        }
+    }
+
+    fun learnBlueprint(item: String, tier: Int, researchCost: Int): Boolean {
+        if (tier <= 0) return true
+        if (workbenchLevel() < tier) return false
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val alreadyLearned = db.rawQuery("SELECT 1 FROM blueprints WHERE item=?", arrayOf(item)).use { c -> c.moveToFirst() }
+            if (alreadyLearned) {
+                db.setTransactionSuccessful()
+                return true
+            }
+            if (readAmountFrom(db, "base_storage", "scrap") < researchCost) return false
+            if (researchCost > 0) setAmountIn(db, "base_storage", "scrap",
+                readAmountFrom(db, "base_storage", "scrap") - researchCost)
+            db.execSQL("INSERT OR REPLACE INTO blueprints(item, unlocked_at) VALUES(?, ?)",
+                arrayOf(item, System.currentTimeMillis() / 1000L))
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
+    fun craftItem(item: String, tier: Int, cost: Map<String, Int>, count: Int = 1): Boolean {
+        if (count <= 0 || workbenchLevel() < tier) return false
+        if (tier > 0 && !isBlueprintUnlocked(item)) return false
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (cost.any { (resource, amount) -> readAmountFrom(db, "base_storage", resource) < amount * count }) return false
+            cost.forEach { (resource, amount) ->
+                setAmountIn(db, "base_storage", resource,
+                    readAmountFrom(db, "base_storage", resource) - amount * count)
+            }
+            setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
     fun craftHazmat(): Boolean {
-        if (workbenchLevel() < 2) return false
-        if (!spendStorage(mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10))) return false
-        add("hazmat", 1)
-        return true
+        return craftItem("hazmat", 2, mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10))
     }
 
     fun radDeadline(): Long {
