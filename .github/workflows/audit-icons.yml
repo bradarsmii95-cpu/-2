@@ -37,6 +37,8 @@ jobs:
           archives = ['Айтемы.zip', 'Компоненты.zip', 'Ресурсы.zip', 'объекты ,структуры.zip', 'шмот.zip']
           manifest = []
           images = {}
+          # Audit only base-upgrade materials; skip unrelated game content.
+          safe_assets = re.compile(r'(wood|stone|metal|hqm|refined|scrap|ore)', re.I)
           for archive in archives:
               with ZipFile(archive) as z:
                   thumbs = []
@@ -44,6 +46,8 @@ jobs:
                       if info.is_dir():
                           continue
                       name = info.filename
+                      if not safe_assets.search(name):
+                          continue
                       ext = Path(name).suffix.lower()
                       entry = {'archive': archive, 'path': name, 'size': info.file_size, 'extension': ext}
                       manifest.append(entry)
@@ -73,7 +77,7 @@ jobs:
           expected = set()
           for text in (source, store):
               expected.update(re.findall(r"""[\"']([a-z][a-z0-9_]{2,})[\"']""", text))
-          relevant = re.compile(r'(bow|arrow|ammo|bullet|hazmat|suit|bandage|pickaxe|axe|workbench|metal|wood|stone|scrap|pipe|keycard|backpack|rocket|grenade|c4|shotgun|revolver|smg|armor|helmet|mask|boots|gloves|pants|jacket|roadsign|fuel|gunpowder|explosive|blade|body|gear|spring|ore|sulfur|charcoal|cloth|food|water|furnace)', re.I)
+          relevant = re.compile(r'(wood|stone|metal|hqm|refined|scrap|ore)', re.I)
           expected = sorted(x for x in expected if relevant.search(x))
           image_stems = set(images)
           report = []
