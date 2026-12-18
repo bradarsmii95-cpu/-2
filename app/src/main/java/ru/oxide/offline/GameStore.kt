@@ -237,32 +237,25 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val state = db.rawQuery("SELECT farm_started_at, farm_search_ready_at FROM profile WHERE id=1", null).use { c ->
-                if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else 0L to 0L
+            val state = db.rawQuery(
+                "SELECT farm_started_at, road_started_at, farm_search_ready_at FROM profile WHERE id=1", null
+            ).use { c ->
+                if (c.moveToFirst()) Triple(c.getLong(0), c.getLong(1), c.getLong(2))
+                else Triple(0L, 0L, 0L)
             }
-            val started = state.first
             val now = System.currentTimeMillis() / 1000L
-            if (started <= 0L) return FarmerSearchResult(false, "Сначала отправься фармить ресурсы.", emptyList(), emptyMap(), false)
-            if (state.second > now) return FarmerSearchResult(false, "Поиск доступен через ${state.second - now} сек.", emptyList(), emptyMap(), false)
-            if (Random.nextDouble() >= 0.50) {
-                db.execSQL("UPDATE profile SET farm_search_ready_at=? WHERE id=1", arrayOf(now + 120L))
-                db.setTransactionSuccessful()
-                return FarmerSearchResult(true, "Никого не удалось найти. Повтори поиск через 2 минуты.", emptyList(), emptyMap(), false)
-            }
 
-            val seconds = (now - started).coerceIn(0L, 3600L).toInt()
-            val pickaxe = db.rawQuery("SELECT pickaxe_key FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-            val multiplier = when (pickaxe) { "pickaxe" -> 2.0; "pickaxe_stone" -> 1.5; else -> 1.0 }
-            val minutes = seconds / 60.0
-            val farmLoot = linkedMapOf(
-                "wood" to (minutes * Random.nextInt(110, 141) * multiplier).roundToInt(),
-                "stone" to (minutes * Random.nextInt(80, 111) * multiplier).roundToInt(),
-                "ore_metal" to (minutes * Random.nextInt(35, 56) * multiplier).roundToInt(),
-                "cloth" to (minutes * Random.nextInt(12, 21) * multiplier).roundToInt()
-            ).filterValues { it > 0 }.toMutableMap()
-            val interval = if (multiplier >= 2.0) 2.0 else if (multiplier > 1.0) 2.5 else 3.5
-            val hqm = floor(minutes / interval).toInt()
-            if (hqm > 0) farmLoot["ore_hqm"] = hqm
+            // Поиск фармилы — отдельный выбор вылазки, а не действие во время обычного фарма.
+            if (state.first > 0L) return FarmerSearchResult(false, "Ты уже отправился собирать ресурсы. Сначала забери добычу.", emptyList(), emptyMap(), false)
+            if (state.second > 0L) return FarmerSearchResult(false, "Сначала заверши вылазку на дорогу.", emptyList(), emptyMap(), false)
+            if (state.third > now) return FarmerSearchResult(false, "Поиск доступен через ${state.third - now} сек.", emptyList(), emptyMap(), false)
+
+            // Любая попытка поиска запускает общий двухминутный кулдаун.
+            db.execSQL("UPDATE profile SET farm_search_ready_at=? WHERE id=1", arrayOf(now + 120L))
+            if (Random.nextDouble() >= 0.50) {
+                db.setTransactionSuccessful()
+                return FarmerSearchResult(true, "Фармила не встретилась. Повтори поиск через 2 минуты.", emptyList(), emptyMap(), false)
+            }
 
             val carried = linkedMapOf<String, Int>()
             db.rawQuery("SELECT item, amount FROM inventory WHERE amount>0", null).use { c ->
@@ -286,7 +279,6 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 if (hasBow) setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
                 setAmountIn(db, "inventory", "bandage", fight.playerFinal.bandages)
                 setAmountIn(db, "inventory", "syringe", fight.playerFinal.syringes)
-                farmLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
                 val npcLoot = linkedMapOf("wood" to Random.nextInt(20, 101), "stone" to Random.nextInt(10, 81), "cloth" to Random.nextInt(1, 16))
                 if (Random.nextDouble() < 0.35) npcLoot["scrap"] = Random.nextInt(5, 21)
                 if (npcBow) {
@@ -294,18 +286,16 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     if (fight.opponentFinal.arrows > 0) npcLoot["arrow"] = fight.opponentFinal.arrows
                 }
                 if (fight.opponentFinal.bandages > 0) npcLoot["bandage"] = fight.opponentFinal.bandages
-                npcLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
-                loot.forEach { (k,v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
+                npcLoot.forEach { (k, v) -> loot[k] = (loot[k] ?: 0) + v }
+                loot.forEach { (k, v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
             } else {
                 db.execSQL("DELETE FROM inventory")
                 loot.putAll(carried)
-                farmLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
             }
-            db.execSQL("UPDATE profile SET hp=?, farm_started_at=0, farm_search_ready_at=0 WHERE id=1",
-                arrayOf(fight.playerFinal.hp))
+            db.execSQL("UPDATE profile SET hp=? WHERE id=1", arrayOf(fight.playerFinal.hp))
             db.setTransactionSuccessful()
             val resultLines = fight.log + if (won)
-                listOf("🏆 Победа! Добыча перенесена в рюкзак: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
+                listOf("🏆 Победа! Добыча фармилы перенесена в рюкзак: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
             else listOf("☠️ Поражение. Потеряно: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
             return FarmerSearchResult(true, if (won) "Победа!" else "Поражение.", resultLines, loot, true)
         } finally { db.endTransaction() }
