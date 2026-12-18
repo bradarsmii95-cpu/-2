@@ -51,20 +51,31 @@ class MainActivity : Activity() {
     private val liveTimers = mutableListOf<Pair<TextView, () -> String>>()
     private var updatePromptVersion: String? = null
     private var timerScheduled = false
+    private var lastTimerRefreshKey: String? = null
     private val timerTick = object : Runnable {
         override fun run() {
             liveTimers.removeAll { !it.first.isAttachedToWindow }
             if (::store.isInitialized && page == "island") {
                 val now = System.currentTimeMillis() / 1000L
-                val roadDone = store.roadStartedAt() > 0L && now - store.roadStartedAt() >= 60L
-                val radtownDone = store.radtownStartedAt() > 0L && now - store.radtownStartedAt() >= 180L
-                val farmSearchReady = store.farmSearchReadyAt() in 1L..now
-                val roadRestReady = store.roadReadyAt() in 1L..now
-                val radtownRestReady = store.radtownReadyAt() in 1L..now
-                if (roadDone || radtownDone || farmSearchReady || roadRestReady || radtownRestReady) {
+                val roadStarted = store.roadStartedAt()
+                val radtownStarted = store.radtownStartedAt()
+                val farmSearchAt = store.farmSearchReadyAt()
+                val roadReadyAt = store.roadReadyAt()
+                val radtownReadyAt = store.radtownReadyAt()
+                val refreshKey = when {
+                    roadStarted > 0L && now - roadStarted >= 60L -> "road:$roadStarted"
+                    radtownStarted > 0L && now - radtownStarted >= 180L -> "radtown:$radtownStarted"
+                    farmSearchAt > 0L && farmSearchAt <= now -> "farm-search:$farmSearchAt"
+                    roadReadyAt > 0L && roadReadyAt <= now -> "road-rest:$roadReadyAt"
+                    radtownReadyAt > 0L && radtownReadyAt <= now -> "radtown-rest:$radtownReadyAt"
+                    else -> null
+                }
+                if (refreshKey != null && refreshKey != lastTimerRefreshKey) {
+                    lastTimerRefreshKey = refreshKey
                     render()
                     return
                 }
+                if (refreshKey == null) lastTimerRefreshKey = null
             }
             liveTimers.toList().forEach { (view, textProvider) ->
                 if (view.isAttachedToWindow) view.text = textProvider()
