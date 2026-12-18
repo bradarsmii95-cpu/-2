@@ -68,11 +68,24 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
     }
     fun storageAmount(item: String): Int = storageInventory()[item] ?: 0
 
+    fun isOnOuting(): Boolean {
+        readableDatabase.rawQuery(
+            "SELECT farm_started_at, road_started_at FROM profile WHERE id=1", null
+        ).use { c ->
+            return c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L)
+        }
+    }
+
     fun moveItem(item: String, amount: Int, toStorage: Boolean): Boolean {
         if (amount <= 0) return false
         val db = writableDatabase
         db.beginTransaction()
         try {
+            // Во время любой активной вылазки склад недоступен в обе стороны.
+            val outing = db.rawQuery(
+                "SELECT farm_started_at, road_started_at FROM profile WHERE id=1", null
+            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L) }
+            if (outing) return false
             val source = if (toStorage) "inventory" else "base_storage"
             val destination = if (toStorage) "base_storage" else "inventory"
             val available = readAmountFrom(db, source, item)
@@ -88,6 +101,11 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val db = writableDatabase
         db.beginTransaction()
         try {
+            // Нельзя выгружать рюкзак на склад, пока персонаж находится в вылазке.
+            val outing = db.rawQuery(
+                "SELECT farm_started_at, road_started_at FROM profile WHERE id=1", null
+            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L) }
+            if (outing) return 0
             val items = mutableListOf<Pair<String, Int>>()
             db.rawQuery("SELECT item, amount FROM inventory WHERE amount > 0", null).use { c ->
                 while (c.moveToNext()) items.add(c.getString(0) to c.getInt(1))
