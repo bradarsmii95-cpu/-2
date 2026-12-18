@@ -106,6 +106,56 @@ jobs:
                   count += 1
           print(f"Installed {count} game icons")
           PY
+      - name: Audit icon archive coverage
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import re
+          archives = ["Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip"]
+          names = {}
+          for archive in archives:
+              with ZipFile(archive) as z:
+                  for entry in z.namelist():
+                      if entry.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                          stem = re.sub(r"[^a-z0-9]+", "_", Path(entry).stem.lower()).strip("_")
+                          names.setdefault(stem, []).append(archive + "::" + entry)
+          source = Path("app/src/main/java/ru/oxide/offline/MainActivity.kt").read_text()
+          block = source.split("private val itemIcons = mapOf(", 1)[1].split("\n    )", 1)[0]
+          mapped = re.findall(r'"([^"]+)"\\s+to\\s+"([^"]+)"', block)
+          aliases = {
+              "bow":"bow_hunting", "large_furnace":"furnace_large", "rocket":"rocket_launcher",
+              "c4":"explosive_timed", "satchel":"explosive_satchel", "molotov":"grenade_molotov",
+              "ak47":"rifle_ak", "smg":"smg_mp5", "medkit":"largemedkit",
+              "syringe":"syringe_medical", "knife":"knife_combat", "pickaxe_stone":"stone_pickaxe"
+          }
+          lines = ["ICON AUDIT — ZIP IMAGE INVENTORY", ""]
+          for archive in archives:
+              with ZipFile(archive) as z:
+                  entries = [e for e in z.namelist() if e.lower().endswith((".png", ".jpg", ".jpeg", ".webp"))]
+              lines += [f"{archive}: {len(entries)} images"]
+              lines += ["  " + Path(e).stem for e in entries]
+          lines += ["", "ITEM ICON MAPPING CHECK:"]
+          for item, icon in mapped:
+              candidates = [icon, item]
+              if item in aliases: candidates.insert(0, aliases[item])
+              found = next((x for x in candidates if x in names), None)
+              lines.append(f"{item} -> {icon}: " + (f"FOUND [{found}]" if found else "NOT FOUND"))
+          lines += ["", "DUPLICATE NORMALIZED FILENAMES:"]
+          for stem, sources in sorted(names.items()):
+              if len(sources) > 1: lines.append(f"{stem}: " + " | ".join(sources))
+          Path("icon-audit.txt").write_text("\n".join(lines), encoding="utf-8")
+          print("\n".join(lines[:100]))
+          print(f"\nTotal normalized image names: {len(names)}")
+          PY
+      - name: Upload icon audit report
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: oxide-icon-audit
+          path: icon-audit.txt
+          if-no-files-found: error
       - name: Build debug APK
         if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
         run: gradle --no-daemon assembleDebug
