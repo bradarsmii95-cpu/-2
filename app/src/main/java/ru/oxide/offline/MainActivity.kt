@@ -121,10 +121,7 @@ class MainActivity : Activity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = GradientDrawable().apply {
-                setColor(color)
-                cornerRadius = dp(16).toFloat()
-            }
+            background = resources.getDrawable(R.drawable.panel_texture, theme)
         }
 
     private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
@@ -142,11 +139,10 @@ class MainActivity : Activity() {
             isAllCaps = false
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
-            background = GradientDrawable().apply {
-                setColor(if (transparent) 0x00000000 else if (selected) 0xFF667C78.toInt() else 0xFF454D52.toInt())
-                cornerRadius = dp(12).toFloat()
-                if (transparent) setStroke(dp(1), 0x668FA7AD.toInt())
-            }
+            background = resources.getDrawable(
+                if (transparent) R.drawable.button_outline_texture else R.drawable.button_texture,
+                theme
+            )
             setOnClickListener { action() }
         }
 
@@ -170,8 +166,8 @@ class MainActivity : Activity() {
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(4), dp(7), dp(4), dp(7))
-            background = loadBackground(R.drawable.nav_bar_texture, 235) ?: resources.getDrawable(R.drawable.nav_bar, theme)
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setBackgroundColor(Color.TRANSPARENT)
         }
         listOf("🏝️ Остров" to "island", "🎒 Рюкзак" to "bag", "🛠️ Крафт" to "craft", "🏠 База" to "base").forEach { (title, key) ->
             val navButton = Button(this).apply {
@@ -179,11 +175,10 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 12f
                 setTextColor(0xFFFFFFFF.toInt())
-                background = GradientDrawable().apply {
-                    setColor(if (page == key) 0xD8667C78.toInt() else 0x99505B60.toInt())
-                    cornerRadius = dp(11).toFloat()
-                    setStroke(dp(1), 0x668FA7AD)
-                }
+                background = resources.getDrawable(
+                    if (page == key) R.drawable.nav_button_selected else R.drawable.nav_button,
+                    theme
+                )
                 setOnClickListener { page = key; render() }
             }
             nav.addView(navButton,
@@ -227,11 +222,7 @@ class MainActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = GradientDrawable().apply {
-                setColor(0xFF353D43.toInt())
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), 0x665F7077)
-            }
+            background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
         tile.addView(label(title, 15f, true))
         val image = ImageView(this).apply {
@@ -547,6 +538,37 @@ class MainActivity : Activity() {
                     setUpdateStatus("Файл обновления повреждён или слишком мал.")
                     return@Thread
                 }
+                val archiveFlags = if (Build.VERSION.SDK_INT >= 28)
+                    android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                else @Suppress("DEPRECATION") android.content.pm.PackageManager.GET_SIGNATURES
+                val archiveInfo = packageManager.getPackageArchiveInfo(apkFile.absolutePath, archiveFlags)
+                if (archiveInfo == null || archiveInfo.packageName != packageName) {
+                    apkFile.delete()
+                    setUpdateStatus("APK не распознан или предназначен для другого приложения.")
+                    return@Thread
+                }
+                val installedInfo = packageManager.getPackageInfo(packageName, archiveFlags)
+                val archiveVersion = if (Build.VERSION.SDK_INT >= 28) archiveInfo.longVersionCode else @Suppress("DEPRECATION") archiveInfo.versionCode.toLong()
+                val installedVersion = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else @Suppress("DEPRECATION") installedInfo.versionCode.toLong()
+                if (archiveVersion <= installedVersion) {
+                    apkFile.delete()
+                    setUpdateStatus("Скачан APK не новее установленного (код $archiveVersion / $installedVersion).")
+                    return@Thread
+                }
+                val signaturesMatch = if (Build.VERSION.SDK_INT >= 28) {
+                    val installedSigners = installedInfo.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+                    val archiveSigners = archiveInfo.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+                    installedSigners != null && installedSigners == archiveSigners
+                } else {
+                    @Suppress("DEPRECATION")
+                    installedInfo.signatures?.map { it.toCharsString() }?.toSet() ==
+                        archiveInfo.signatures?.map { it.toCharsString() }?.toSet()
+                }
+                if (!signaturesMatch) {
+                    apkFile.delete()
+                    setUpdateStatus("Подпись APK отличается. Поверх установленной версии обновить нельзя.")
+                    return@Thread
+                }
                 runOnUiThread { installDownloadedUpdate(apkFile) }
             } catch (e: Exception) {
                 setUpdateStatus("Ошибка проверки: проверь интернет и попробуй ещё раз.")
@@ -566,7 +588,10 @@ class MainActivity : Activity() {
             val installer = packageManager.packageInstaller
             val params = android.content.pm.PackageInstaller.SessionParams(
                 android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
-            )
+            ).apply {
+                setAppPackageName(packageName)
+                setSize(apkFile.length())
+            }
             val sessionId = installer.createSession(params)
             installer.openSession(sessionId).use { session ->
                 apkFile.inputStream().use { input ->
@@ -585,7 +610,7 @@ class MainActivity : Activity() {
             }
             setUpdateStatus("APK загружен. Откроется системное подтверждение установки.")
         } catch (e: Exception) {
-            setUpdateStatus("Не удалось запустить установщик. Проверь разрешение на установку.")
+            setUpdateStatus("Ошибка запуска установки: ${e.javaClass.simpleName}: ${e.message ?: "нет подробностей"}")
         }
     }
 
