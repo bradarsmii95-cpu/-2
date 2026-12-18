@@ -105,6 +105,15 @@ jobs:
               if source_file.exists() and not target_file.exists():
                   target_file.write_bytes(source_file.read_bytes())
                   count += 1
+          # The small base furnace may have different names across supplied icon packs.
+          furnace_target = out / "icon_furnace.webp"
+          if not furnace_target.exists():
+              for candidate in ("furnace_small", "furnace_icon", "furnace_wood", "furnace"):
+                  source_file = out / f"icon_{candidate}.webp"
+                  if source_file.exists():
+                      furnace_target.write_bytes(source_file.read_bytes())
+                      count += 1
+                      break
           print(f"Installed {count} game icons")
           PY
       - name: Build debug APK
