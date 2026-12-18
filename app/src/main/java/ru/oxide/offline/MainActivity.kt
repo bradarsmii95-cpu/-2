@@ -14,6 +14,7 @@ class MainActivity : Activity() {
     private lateinit var store: GameStore
     private lateinit var content: LinearLayout
     private var page = "island"
+    private var cardTone = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,13 +24,13 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun panel(color: Int = 0xFF243139.toInt()): LinearLayout =
+    private fun panel(color: Int = 0xFF343B40.toInt()): LinearLayout =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = GradientDrawable().apply {
                 setColor(color)
-                cornerRadius = dp(14).toFloat()
+                cornerRadius = dp(16).toFloat()
             }
         }
 
@@ -49,20 +50,21 @@ class MainActivity : Activity() {
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
             background = GradientDrawable().apply {
-                setColor(if (selected) 0xFF287A72.toInt() else 0xFF35464F.toInt())
+                setColor(if (selected) 0xFF667C78.toInt() else 0xFF454D52.toInt())
                 cornerRadius = dp(12).toFloat()
             }
             setOnClickListener { action() }
         }
 
     private fun render() {
+        cardTone = 0
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF11191E.toInt())
+            setBackgroundColor(0xFF191E22.toInt())
             setPadding(dp(14), dp(12), dp(14), dp(8))
         }
 
-        val header = panel(0xFF1D2A31.toInt())
+        val header = panel(0xFF303A40.toInt())
         header.addView(label("ОСТРОВ", 24f, true))
         header.addView(label("ВЫЖИВАНИЕ  ·  ОФЛАЙН 0.1.0", 11f, true, 0xFF8FA7AD.toInt()))
         header.addView(label("❤  ${store.hp()} / 100       ⌂  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
@@ -76,8 +78,6 @@ class MainActivity : Activity() {
             nav.addView(button(title, page == key) { page = key; render() },
                 LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
-        root.addView(nav)
-
         val scroll = ScrollView(this)
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -85,6 +85,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
         setContentView(root)
 
         when (page) {
@@ -96,7 +97,8 @@ class MainActivity : Activity() {
     }
 
     private fun card(title: String, subtitle: String? = null, body: LinearLayout.() -> Unit) {
-        val box = panel()
+        val tones = intArrayOf(0xFF353D43.toInt(), 0xFF39413F.toInt(), 0xFF414044.toInt(), 0xFF45413D.toInt(), 0xFF3B4148.toInt())
+        val box = panel(tones[cardTone++ % tones.size])
         box.addView(label(title, 18f, true))
         if (subtitle != null) box.addView(label(subtitle, 13f, false, 0xFF9FB2B8.toInt()))
         box.body()
@@ -244,7 +246,16 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun resourceName(id: String) = when (id) {\n        "wood" -> "Дерево"\n        "stone" -> "Камень"\n        "cloth" -> "Ткань"\n        "ore_metal" -> "Металлическая руда"\n        "ore_hqm" -> "МВК-руда"\n        else -> id\n    }\n\n    private fun baseName(level: String) = when (level) {
+    private fun resourceName(id: String) = when (id) {
+        "wood" -> "Дерево"
+        "stone" -> "Камень"
+        "cloth" -> "Ткань"
+        "ore_metal" -> "Металлическая руда"
+        "ore_hqm" -> "МВК-руда"
+        else -> id
+    }
+
+    private fun baseName(level: String) = when (level) {
         "wood" -> "Деревянное"
         "stone" -> "Каменное"
         "metal" -> "Металлическое"
