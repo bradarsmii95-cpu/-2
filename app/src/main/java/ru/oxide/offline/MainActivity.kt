@@ -161,8 +161,25 @@ class MainActivity : Activity() {
         tierHudBackground()?.let { header.background = it }
         header.addView(label("🏝️ ОСТРОВ", 24f, true))
         header.addView(label("❤️  ${store.hp()} / 100       🏠  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
-        updateStatus = label("", 11f, false, 0xFFB8D5D0.toInt()).also { header.addView(it) }
-        header.addView(button("🔄 Проверить обновления", transparent = true) { checkForUpdates() })
+        val updateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
+            visibility = View.GONE
+            setPadding(0, dp(2), dp(6), dp(2))
+        }
+        updateRow.addView(updateStatus, LinearLayout.LayoutParams(0, -2, 1f))
+        val updateButton = button("↻ Обновить", transparent = true) { checkForUpdates() }.apply {
+            textSize = 11f
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = dp(30)
+            minimumHeight = dp(30)
+            setPadding(dp(8), 0, dp(8), 0)
+        }
+        updateRow.addView(updateButton, LinearLayout.LayoutParams(-2, dp(32)))
+        header.addView(updateRow)
         root.addView(header)
 
         val nav = LinearLayout(this).apply {
@@ -248,7 +265,52 @@ class MainActivity : Activity() {
 
     private fun tileRow(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        setPadding(0, dp(2), 0, dp(2))
+        setPadding(0, dp(1), 0, dp(1))
+    }
+
+    // Компактная сетка для рюкзака: три почти квадратные плитки в ряд.
+    private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = resources.getDrawable(R.drawable.tile_texture, theme)
+        }
+        val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
+        if (iconId != 0) {
+            tile.addView(ImageView(this).apply {
+                setImageResource(iconId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                background = ColorDrawable(Color.TRANSPARENT)
+                contentDescription = title
+            }, LinearLayout.LayoutParams(-1, dp(42)))
+        }
+        tile.addView(label(title, 11f, true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setPadding(0, dp(1), 0, 0)
+        })
+        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setPadding(0, 0, 0, 0)
+        })
+        target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(3))
+        })
+    }
+
+    private fun addBagGrid(target: LinearLayout, entries: List<Triple<String, String, String>>) {
+        entries.chunked(3).forEach { group ->
+            val row = tileRow()
+            group.forEach { (title, icon, detail) -> addCompactBagTile(row, title, icon, detail) }
+            repeat(3 - group.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                    setMargins(dp(2), dp(2), dp(2), dp(3))
+                })
+            }
+            target.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
     }
 
     private fun addInfoTile(target: LinearLayout, title: String, iconName: String, detail: String) {
@@ -436,12 +498,9 @@ class MainActivity : Activity() {
                 Triple("lowgradefuel", "Топливо", store.amount("fuel")),
                 Triple("fat_animal", "Еда", store.amount("food"))
             )
-            resources.chunked(2).forEach { pair ->
-                val row = tileRow()
-                pair.forEach { (icon, name, amount) -> addInfoTile(row, name, icon, "В запасе: $amount") }
-                if (pair.size == 1) row.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
-                addView(row, LinearLayout.LayoutParams(-1, -2))
-            }
+            addBagGrid(this, resources.map { (icon, name, amount) ->
+                Triple(name, icon, "$amount шт.")
+            })
         }
         card("🎒 Рюкзак", "Предметы и материалы") {
             val names = mapOf(
@@ -459,14 +518,9 @@ class MainActivity : Activity() {
             if (items.isEmpty()) {
                 addView(label("Особых предметов пока нет. Отправляйся исследовать остров."))
             } else {
-                items.entries.toList().chunked(2).forEach { pair ->
-                    val row = tileRow()
-                    pair.forEach { (id, count) ->
-                        addInfoTile(row, names[id] ?: id, itemIcons[id] ?: id, "Количество: $count")
-                    }
-                    if (pair.size == 1) row.addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
-                    addView(row, LinearLayout.LayoutParams(-1, -2))
-                }
+                addBagGrid(this, items.entries.toList().map { (id, count) ->
+                    Triple(names[id] ?: id, itemIcons[id] ?: id, "×$count")
+                })
             }
         }
     }
@@ -580,7 +634,10 @@ class MainActivity : Activity() {
     }
 
     private fun setUpdateStatus(message: String) {
-        runOnUiThread { updateStatus?.text = message }
+        runOnUiThread {
+            updateStatus?.text = message
+            updateStatus?.visibility = if (message.isBlank()) View.GONE else View.VISIBLE
+        }
     }
 
     private fun checkForUpdates() {
