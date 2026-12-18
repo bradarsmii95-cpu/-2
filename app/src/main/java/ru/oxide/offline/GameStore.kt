@@ -592,6 +592,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             when (card) {
                 "keycard_green" -> {
                     loot["scrap"] = loot.getValue("scrap") + Random.nextInt(30, 51)
+                    loot["pipe"] = loot.getValue("pipe") + 1
                     loot["roadsign"] = Random.nextInt(1, 3)
                     loot["keycard_blue"] = 1
                 }
@@ -601,6 +602,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     if (Random.nextDouble() < 0.50) loot["semi_body"] = 1
                     if (Random.nextDouble() < 0.50) loot["smg_body"] = 1
                     if ("semi_body" !in loot && "smg_body" !in loot) loot["semi_body"] = 1
+                    if (Random.nextDouble() < 0.25) loot["diving_suit"] = 1
                 }
                 "keycard_red" -> {
                     loot["scrap"] = loot.getValue("scrap") + Random.nextInt(100, 181)
@@ -608,6 +610,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     if (Random.nextDouble() < 0.40) loot["rifle_body"] = 1
                     if (Random.nextDouble() < 0.10) loot["c4"] = 1
                     else if (Random.nextDouble() < 0.15) loot["rocket"] = 1
+                    if (Random.nextDouble() < 0.25) loot["large_furnace"] = 1
                 }
             }
             loot.forEach { (item, count) ->
