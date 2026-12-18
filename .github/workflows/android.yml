@@ -218,3 +218,5 @@ jobs:
               content: Buffer.from(JSON.stringify(manifest, null, 2) + "\n").toString("base64")
             });
             core.info(`Published update.json for ${process.env.RELEASE_TAG}`);
+
+# Release trigger commit for v0.1.25: build and publish the signed release APK.
