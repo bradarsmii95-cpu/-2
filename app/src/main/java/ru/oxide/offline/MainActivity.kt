@@ -361,7 +361,8 @@ class MainActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            // Высота увеличена отдельно от инвентаря: кнопке действия нужно место под текстом.
+            setPadding(dp(4), dp(3), dp(4), dp(4))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
         val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
@@ -371,22 +372,30 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 background = ColorDrawable(Color.TRANSPARENT)
                 contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(42)))
+            }, LinearLayout.LayoutParams(-1, dp(38)))
         } else {
-            tile.addView(label("◆", 20f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER },
-                LinearLayout.LayoutParams(-1, dp(42)))
+            tile.addView(label("◆", 18f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(-1, dp(38)))
         }
-        tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(label(detail, 9f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(title, 10f, true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setPadding(0, 0, 0, 0)
+        })
+        tile.addView(label(detail, 8f, false, 0xFF9FB2B8.toInt()).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setPadding(0, 0, 0, 0)
+        })
         tile.addView(button(actionText) { action() }.apply {
             textSize = 9f
             minWidth = 0
             minimumWidth = 0
-            minHeight = dp(26)
-            minimumHeight = dp(26)
+            minHeight = dp(28)
+            minimumHeight = dp(28)
             setPadding(dp(2), 0, dp(2), 0)
-        }, LinearLayout.LayoutParams(-1, dp(28)).apply { setMargins(0, dp(2), 0, 0) })
-        target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+        }, LinearLayout.LayoutParams(-1, dp(30)).apply { setMargins(0, dp(3), 0, 0) })
+        target.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
     }
