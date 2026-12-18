@@ -283,12 +283,17 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val won = fight.winner == "player"
             val loot = linkedMapOf<String, Int>()
             if (won) {
-                setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
+                if (hasBow) setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
                 setAmountIn(db, "inventory", "bandage", fight.playerFinal.bandages)
                 setAmountIn(db, "inventory", "syringe", fight.playerFinal.syringes)
                 farmLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
                 val npcLoot = linkedMapOf("wood" to Random.nextInt(20, 101), "stone" to Random.nextInt(10, 81), "cloth" to Random.nextInt(1, 16))
                 if (Random.nextDouble() < 0.35) npcLoot["scrap"] = Random.nextInt(5, 21)
+                if (npcBow) {
+                    npcLoot["bow"] = 1
+                    if (fight.opponentFinal.arrows > 0) npcLoot["arrow"] = fight.opponentFinal.arrows
+                }
+                if (fight.opponentFinal.bandages > 0) npcLoot["bandage"] = fight.opponentFinal.bandages
                 npcLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
                 loot.forEach { (k,v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
             } else {
@@ -396,11 +401,16 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 battleStarted = true
                 val won = fight.winner == "player"
                 if (won) {
-                    setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
+                    if (hasBow) setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
                     setAmountIn(db, "inventory", "bandage", fight.playerFinal.bandages)
                     setAmountIn(db, "inventory", "syringe", fight.playerFinal.syringes)
                     roadLoot.forEach { (k,v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
                     val npcLoot = linkedMapOf("scrap" to Random.nextInt(5, 21), "cloth" to Random.nextInt(1, 11))
+                    if (npcBow) {
+                        npcLoot["bow"] = 1
+                        if (fight.opponentFinal.arrows > 0) npcLoot["arrow"] = fight.opponentFinal.arrows
+                    }
+                    if (fight.opponentFinal.bandages > 0) npcLoot["bandage"] = fight.opponentFinal.bandages
                     npcLoot.forEach { (k,v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
                     resultLoot.clear()
                     roadLoot.forEach { (k,v) -> resultLoot[k] = v }
