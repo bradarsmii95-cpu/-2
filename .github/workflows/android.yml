@@ -20,6 +20,10 @@ on:
       - "*.zip"
       - ".github/workflows/android.yml"
 
+concurrency:
+  group: android-offline-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
