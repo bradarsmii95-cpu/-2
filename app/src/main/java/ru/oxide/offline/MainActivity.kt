@@ -253,7 +253,11 @@ class MainActivity : Activity() {
                     contentDescription = "Верстак Т$benchLevel"
                 }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { setMargins(0, 0, dp(6), 0) })
             } else {
-                benchRow.addView(label("🛠️", 17f, true), LinearLayout.LayoutParams(dp(24), dp(24)))
+                benchRow.addView(ImageView(this).apply {
+                    setImageResource(R.drawable.ic_item_placeholder)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = "Верстак не установлен"
+                }, LinearLayout.LayoutParams(dp(24), dp(24)))
             }
             benchRow.addView(label("Верстак: ${if (benchLevel == 0) "не установлен" else "Т$benchLevel"}", 13f, true, 0xFFB8D5D0.toInt()))
             header.addView(benchRow, LinearLayout.LayoutParams(-1, dp(28)))
