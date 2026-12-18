@@ -30,6 +30,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Install house-tier HUD backgrounds
+        run: |
+          mkdir -p app/src/main/res/drawable-nodpi
+          cp interface.home_wood.jpg app/src/main/res/drawable-nodpi/home_wood.jpg
+          cp interface.home_stone.jpg app/src/main/res/drawable-nodpi/home_stone.jpg
+          cp interface.home_iron.jpg app/src/main/res/drawable-nodpi/home_iron.jpg
+          cp interface.home_mwk.jpg app/src/main/res/drawable-nodpi/home_mwk.jpg
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
