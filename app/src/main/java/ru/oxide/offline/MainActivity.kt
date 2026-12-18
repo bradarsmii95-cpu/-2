@@ -522,10 +522,16 @@ class MainActivity : Activity() {
                 } else {
                     addView(label("Вылазка завершена", 12f, true))
                     addCompactButton(this, "📦 Забрать") {
-                        val loot = store.claimRoad()
+                        val result = store.claimRoad()
                         render()
-                        if (loot.isEmpty()) toast("Не удалось забрать добычу. Попробуй обновить экран.")
-                        else showLootFeed(loot)
+                        if (!result.attempted) toast(result.message)
+                        else if (result.battleStarted) {
+                            android.app.AlertDialog.Builder(this@MainActivity)
+                                .setTitle(result.message)
+                                .setMessage(result.log.joinToString("\n"))
+                                .setPositiveButton("Понятно", null)
+                                .show()
+                        } else showLootFeed(result.loot)
                     }
                 }
             } else if (store.farmStartedAt() > 0L) {
