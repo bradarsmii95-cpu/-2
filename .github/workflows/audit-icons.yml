@@ -71,7 +71,7 @@ jobs:
           # Capture item identifiers used as icon arguments and inventory/database item keys.
           expected = set()
           for text in (source, store):
-              expected.update(re.findall(r"\"([a-z][a-z0-9_]{2,})\"|'([a-z][a-z0-9_]{2,})'", text))
+              expected.update(re.findall(r"""[\"']([a-z][a-z0-9_]{2,})[\"']""", text))
           relevant = re.compile(r'(bow|arrow|ammo|bullet|hazmat|suit|bandage|pickaxe|axe|workbench|metal|wood|stone|scrap|pipe|keycard|backpack|rocket|grenade|c4|shotgun|revolver|smg|armor|helmet|mask|boots|gloves|pants|jacket|roadsign|fuel|gunpowder|explosive|blade|body|gear|spring|ore|sulfur|charcoal|cloth|food|water|furnace)', re.I)
           expected = sorted(x for x in expected if relevant.search(x))
           image_stems = set(images)
