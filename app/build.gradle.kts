@@ -13,8 +13,8 @@ android {
         applicationId = "ru.oxide.offline"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("APP_VERSION") ?: "0.1.0"
     }
 
     signingConfigs {
