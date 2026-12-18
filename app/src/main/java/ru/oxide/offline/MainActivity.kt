@@ -50,13 +50,18 @@ class MainActivity : Activity() {
     private val timerHandler = Handler(Looper.getMainLooper())
     private val liveTimers = mutableListOf<Pair<TextView, () -> String>>()
     private var updatePromptVersion: String? = null
+    private var timerScheduled = false
     private val timerTick = object : Runnable {
         override fun run() {
             liveTimers.removeAll { !it.first.isAttachedToWindow }
             liveTimers.toList().forEach { (view, textProvider) ->
                 if (view.isAttachedToWindow) view.text = textProvider()
             }
-            if (liveTimers.isNotEmpty()) timerHandler.postDelayed(this, 250L)
+            if (liveTimers.isNotEmpty()) {
+                timerHandler.postDelayed(this, 250L)
+            } else {
+                timerScheduled = false
+            }
         }
     }
 
@@ -103,6 +108,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         timerHandler.removeCallbacks(timerTick)
+        timerScheduled = false
         super.onPause()
     }
 
@@ -189,6 +195,7 @@ class MainActivity : Activity() {
 
     private fun render() {
         timerHandler.removeCallbacks(timerTick)
+        timerScheduled = false
         liveTimers.clear()
         cardTone = 0
         val root = LinearLayout(this).apply {
@@ -307,11 +314,12 @@ class MainActivity : Activity() {
         val view = label(textProvider(), size, bold, color)
         target.addView(view)
         liveTimers.add(view to textProvider)
-        if (!timerHandler.hasCallbacks(timerTick)) timerHandler.postDelayed(timerTick, 250L)
+        if (!timerScheduled) { timerScheduled = true; timerHandler.postDelayed(timerTick, 250L) }
     }
 
     private fun startLiveTimers() {
-        if (liveTimers.isNotEmpty() && !timerHandler.hasCallbacks(timerTick)) {
+        if (liveTimers.isNotEmpty() && !timerScheduled) {
+            timerScheduled = true
             timerHandler.post(timerTick)
         }
     }
