@@ -301,8 +301,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 loot.putAll(carried)
                 farmLoot.forEach { (k,v) -> loot[k] = (loot[k] ?: 0) + v }
             }
-            db.execSQL("UPDATE profile SET hp=?, farm_started_at=0, farm_search_ready_at=? WHERE id=1",
-                arrayOf(fight.playerFinal.hp, now + 120L))
+            db.execSQL("UPDATE profile SET hp=?, farm_started_at=0, farm_search_ready_at=0 WHERE id=1",
+                arrayOf(fight.playerFinal.hp))
             db.setTransactionSuccessful()
             val resultLines = fight.log + if (won)
                 listOf("🏆 Победа! Добыча перенесена в рюкзак: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
