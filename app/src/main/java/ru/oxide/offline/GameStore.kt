@@ -489,9 +489,22 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         } finally { db.endTransaction() }
     }
 
+    private fun spendStorage(cost: Map<String, Int>): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (cost.any { (item, count) -> readAmountFrom(db, "base_storage", item) < count }) return false
+            cost.forEach { (item, count) ->
+                setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) - count)
+            }
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
+
     fun craftHazmat(): Boolean {
         if (workbenchLevel() < 2) return false
-        if (!spend(mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10))) return false
+        if (!spendStorage(mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10))) return false
         add("hazmat", 1)
         return true
     }
