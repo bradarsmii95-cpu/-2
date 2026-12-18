@@ -753,6 +753,13 @@ class MainActivity : Activity() {
                         }
                     }
                 }
+                if (tier == 2 && store.amount("pickaxe") > 0) {
+                    addCompactButton(this, "🪓 Экипировать железную кирку") {
+                        if (store.equipIronPickaxe()) toast("Железная кирка экипирована")
+                        else toast("Сначала создай железную кирку")
+                        render()
+                    }
+                }
             }
         }
         card("🛠️ Базовый крафт", "Предметы начального уровня") {
