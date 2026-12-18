@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private var screenOverlay: FrameLayout? = null
     private var introVideo: VideoView? = null
     private var introFinished = false
+    private var backgroundMusic: MediaPlayer? = null
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
     private var baseSection: String? = null
@@ -163,12 +164,13 @@ class MainActivity : Activity() {
         introVideo?.stopPlayback()
         introVideo = null
         render()
+        startBackgroundMusic()
     }
 
     override fun onResume() {
         super.onResume()
         hideSystemBars()
-        if (!introFinished) introVideo?.start()
+        if (!introFinished) introVideo?.start() else startBackgroundMusic()
         if (::store.isInitialized) startLiveTimers()
         if (::store.isInitialized && store.radDeadline() > 0L) {
             if (store.radDeadline() <= System.currentTimeMillis() / 1000L) {
@@ -184,8 +186,48 @@ class MainActivity : Activity() {
     override fun onPause() {
         timerHandler.removeCallbacks(timerTick)
         timerScheduled = false
-        if (!introFinished) introVideo?.pause()
+        if (!introFinished) introVideo?.pause() else backgroundMusic?.pause()
         super.onPause()
+    }
+
+    private fun startBackgroundMusic() {
+        if (isFinishing || isDestroyed || !introFinished) return
+        val player = backgroundMusic ?: try {
+            MediaPlayer.create(this, R.raw.music)?.apply {
+                isLooping = true
+                val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
+                    .getInt("background_music_volume", 70).coerceIn(0, 100) / 100f
+                setVolume(volume, volume)
+                setOnErrorListener { mp, _, _ ->
+                    if (backgroundMusic === mp) backgroundMusic = null
+                    mp.release()
+                    true
+                }
+                backgroundMusic = this
+            }
+        } catch (error: Exception) {
+            android.util.Log.e("OxideOffline", "Background music init failed", error)
+            null
+        } ?: return
+        try {
+            if (!player.isPlaying) player.start()
+        } catch (error: Exception) {
+            android.util.Log.e("OxideOffline", "Background music start failed", error)
+        }
+    }
+
+    private fun updateBackgroundMusicVolume(progress: Int) {
+        val volume = progress.coerceIn(0, 100) / 100f
+        backgroundMusic?.setVolume(volume, volume)
+    }
+
+    override fun onDestroy() {
+        backgroundMusic?.let { player ->
+            try { if (player.isPlaying) player.stop() } catch (_: Exception) {}
+            player.release()
+        }
+        backgroundMusic = null
+        super.onDestroy()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1691,7 +1733,10 @@ class MainActivity : Activity() {
             seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     valueLabel.text = "$title: $progress%"
-                    if (fromUser) prefs.edit().putInt(key, progress).apply()
+                    if (fromUser) {
+                        prefs.edit().putInt(key, progress).apply()
+                        if (key == "background_music_volume") updateBackgroundMusicVolume(progress)
+                    }
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
