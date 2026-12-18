@@ -79,24 +79,30 @@ jobs:
                       stem = re.sub(r"[^a-z0-9]+", "_", stem).strip("_")
                       if not stem:
                           continue
-                      restricted_icons = {
-                          "riflebody", "smgbody", "semibody", "metalblade",
-                          "explosives", "gunpowder"
-                      }
-                      if stem in restricted_icons:
-                          continue
-                      allowed_structure_icons = {
-                          "workbench1", "workbench2", "workbench3",
-                          "keycard_green", "keycard_blue", "keycard_red",
-                          "door_double_hinged_wood", "door_double_hinged_metal",
-                          "door_double_hinged_toptier",
-                          "pickaxe", "stone_pickaxe", "largebackpack"
-                      }
-                      if archive == "объекты ,структуры.zip" and stem not in allowed_structure_icons:
-                          continue
+                      # Install every image from the supplied archives; do not silently discard useful icons.
                       image = Image.open(io.BytesIO(z.read(name))).convert("RGBA")
                       image.save(out / f"icon_{stem}.webp", "WEBP", quality=88, method=6)
                       count += 1
+          aliases = {
+              "bow": "bow_hunting",
+              "large_furnace": "furnace_large",
+              "rocket": "rocket_launcher",
+              "c4": "explosive_timed",
+              "satchel": "explosive_satchel",
+              "molotov": "grenade_molotov",
+              "ak47": "rifle_ak",
+              "smg": "smg_mp5",
+              "medkit": "largemedkit",
+              "syringe": "syringe_medical",
+              "knife": "knife_combat",
+              "pickaxe_stone": "stone_pickaxe",
+          }
+          for alias, source in aliases.items():
+              source_file = out / f"icon_{source}.webp"
+              target_file = out / f"icon_{alias}.webp"
+              if source_file.exists() and not target_file.exists():
+                  target_file.write_bytes(source_file.read_bytes())
+                  count += 1
           print(f"Installed {count} game icons")
           PY
       - name: Build debug APK
