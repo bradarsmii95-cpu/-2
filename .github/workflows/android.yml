@@ -1,4 +1,5 @@
 name: Build Android APK
+# Release workflow dispatch fallback: release commits are triggered from this workflow file.
 # Pushes build a debug APK. Signed releases are published only on demand,
 # and update.json is changed only after the release asset is verified.
 
