@@ -219,7 +219,12 @@ class MainActivity : Activity() {
                     if (page == key) R.drawable.nav_button_selected else R.drawable.nav_button,
                     theme
                 )
-                setOnClickListener { page = key; render() }
+                setOnClickListener {
+                    page = key
+                    if (key == "base") { baseSection = null; storageCategory = null; expandedEquipmentSide = null }
+                    if (key == "craft") craftSection = null
+                    render()
+                }
             }
             nav.addView(navButton,
                 LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
