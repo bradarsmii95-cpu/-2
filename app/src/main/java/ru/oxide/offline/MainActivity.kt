@@ -246,6 +246,35 @@ class MainActivity : Activity() {
                 })
             }
         }
+        card("Дорога · бочки", "Вылазка на 1 минуту. После возвращения — отдых 5 минут.") {
+            val now = System.currentTimeMillis() / 1000L
+            val started = store.roadStartedAt()
+            val readyAt = store.roadReadyAt()
+            if (started > 0L) {
+                val elapsed = (now - started).coerceAtLeast(0L)
+                val remaining = (60L - elapsed).coerceAtLeast(0L)
+                if (remaining > 0L) {
+                    addView(label("Ты на дороге. До возвращения: $remaining сек.", 14f, true))
+                    addView(label("Бочки вдоль трассы ещё не все собраны.", 12f, false, 0xFF9FB2B8.toInt()))
+                } else {
+                    addView(label("Вылазка завершена. Можно забрать добычу.", 14f, true))
+                    addView(button("Забрать добычу с дороги") {
+                        val loot = store.claimRoad()
+                        if (loot.isEmpty()) toast("Не удалось забрать добычу. Попробуй обновить экран.")
+                        else toast(loot.entries.joinToString(" · ") { (id, count) -> "${resourceName(id)} +$count" })
+                        render()
+                    })
+                }
+            } else if (readyAt > now) {
+                addView(label("Бочки ещё не восстановились. Отдых: ${readyAt - now} сек.", 14f, true))
+            } else {
+                addView(button("🛣 Выйти на дорогу · 1 минута") {
+                    if (!store.startRoad()) toast("Дорога пока недоступна")
+                    render()
+                })
+                addView(label("Добыча: скрап, ткань, топливо; шанс найти трубу, дорожный знак или зелёную карту.", 12f, false, 0xFF9FB2B8.toInt()))
+            }
+        }
         action("Открыть рюкзак") { page = "bag"; render() }
     }
 
@@ -254,6 +283,7 @@ class MainActivity : Activity() {
             val names = mapOf(
                 "wood" to "Дерево", "stone" to "Камень", "cloth" to "Ткань",
                 "scrap" to "Скрап", "metal" to "Металл", "hqm" to "МВК",
+                "pipe" to "Труба", "keycard_green" to "Зелёная карта", "roadsign" to "Дорожный знак",
                 "fuel" to "Топливо", "food" to "Еда", "bandage" to "Бинты",
                 "pickaxe_stone" to "Каменная кирка", "ore_metal" to "Металлическая руда",
                 "ore_hqm" to "МВК-руда"
@@ -467,6 +497,11 @@ class MainActivity : Activity() {
         "wood" -> "Дерево"
         "stone" -> "Камень"
         "cloth" -> "Ткань"
+        "scrap" -> "Скрап"
+        "fuel" -> "Топливо"
+        "pipe" -> "Труба"
+        "keycard_green" -> "Зелёная карта"
+        "roadsign" -> "Дорожный знак"
         "ore_metal" -> "Металлическая руда"
         "ore_hqm" -> "МВК-руда"
         else -> id
