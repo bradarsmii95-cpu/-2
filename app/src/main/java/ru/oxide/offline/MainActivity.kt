@@ -138,7 +138,7 @@ class MainActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(if (transparent) 0x00000000 else if (selected) 0xFF667C78.toInt() else 0xFF454D52.toInt())
                 cornerRadius = dp(12).toFloat()
-                if (transparent) setStroke(dp(1), 0x668FA7AD)
+                if (transparent) setStroke(dp(1), 0x668FA7AD.toInt())
             }
             setOnClickListener { action() }
         }
