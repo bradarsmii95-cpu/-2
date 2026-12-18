@@ -263,11 +263,15 @@ class MainActivity : Activity() {
             addView(label("Добыча материалов", 12f, false, 0xFF9FB2B8.toInt()))
             val started = store.farmStartedAt()
             if (started == 0L) {
-                addView(button("⛏️ Начать сбор") {
-                    store.startFarm()
-                    render()
-                })
-                addView(label("10 сек. — 60 мин.", 11f, false, 0xFF9FB2B8.toInt()))
+                if (store.roadStartedAt() > 0L) {
+                    addView(label("Сначала вернись с вылазки за бочками", 12f, true, 0xFFD8B58A.toInt()))
+                } else {
+                    addView(button("⛏️ Начать сбор") {
+                        if (!store.startFarm()) toast("Сначала заверши текущую вылазку")
+                        render()
+                    })
+                    addView(label("10 сек. — 60 мин.", 11f, false, 0xFF9FB2B8.toInt()))
+                }
             } else {
                 val elapsed = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
                 addView(label("Сбор: ${elapsed / 60} мин. ${elapsed % 60} сек.", 12f, true))
@@ -299,11 +303,13 @@ class MainActivity : Activity() {
                         else showLootFeed(loot)
                     })
                 }
+            } else if (store.farmStartedAt() > 0L) {
+                addView(label("Сначала вернись с добычи ресурсов", 12f, true, 0xFFD8B58A.toInt()))
             } else if (readyAt > now) {
                 addView(label("Отдых: ${readyAt - now} сек.", 12f, true))
             } else {
                 addView(button("🚙 В путь · 1 мин.") {
-                    if (!store.startRoad()) toast("Дорога пока недоступна")
+                    if (!store.startRoad()) toast("Сначала заверши текущую вылазку или дождись окончания отдыха")
                     render()
                 })
                 addView(label("Скрап, ткань, топливо и редкие находки", 11f, false, 0xFF9FB2B8.toInt()))
