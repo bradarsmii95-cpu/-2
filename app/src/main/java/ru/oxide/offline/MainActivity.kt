@@ -160,8 +160,11 @@ class MainActivity : Activity() {
 
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
-        header.addView(label("🏝️ ОСТРОВ", 24f, true))
-        header.addView(label("❤️  ${store.hp()} / 100       🏠  ${baseName(store.baseLevel())}", 14f, true, 0xFFB8D5D0.toInt()))
+        header.addView(label(if (page == "base") "🏠 БАЗА" else "🏝️ ОСТРОВ", 24f, true))
+        val hudLevel = baseName(store.baseLevel())
+        val hudText = if (page == "base") "❤️  ${store.hp()} / 100       🏠  Уровень: $hudLevel"
+            else "❤️  ${store.hp()} / 100       🏠  $hudLevel"
+        header.addView(label(hudText, 14f, true, 0xFFB8D5D0.toInt()))
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
             visibility = View.GONE
             setPadding(0, dp(3), 0, dp(1))
@@ -356,6 +359,7 @@ class MainActivity : Activity() {
         iconName: String,
         detail: String,
         actionText: String,
+        fullWidth: Boolean = false,
         action: () -> Unit
     ) {
         val tile = LinearLayout(this).apply {
@@ -395,7 +399,12 @@ class MainActivity : Activity() {
             minimumHeight = dp(28)
             setPadding(dp(2), 0, dp(2), 0)
         }, LinearLayout.LayoutParams(-1, dp(30)).apply { setMargins(0, dp(3), 0, 0) })
-        target.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply {
+        val tileParams = if (fullWidth) {
+            LinearLayout.LayoutParams(-1, dp(132))
+        } else {
+            LinearLayout.LayoutParams(0, dp(132), 1f)
+        }
+        target.addView(tile, tileParams.apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
     }
@@ -530,16 +539,36 @@ class MainActivity : Activity() {
             })
         }
         card("🎒 Рюкзак", "Предметы и материалы") {
+            // Имена иконок совпадают с реальными файлами в «Компоненты.zip» и «Ресурсы.zip».
             val names = mapOf(
-                "pipe" to "Труба", "keycard_green" to "Зелёная карта", "roadsign" to "Дорожный знак",
+                "pipe" to "Труба", "metal_pipe" to "Труба",
+                "keycard_green" to "Зелёная карта",
+                "roadsign" to "Дорожный знак", "road_sign" to "Дорожный знак",
                 "bandage" to "Бинты", "pickaxe_stone" to "Каменная кирка",
-                "ore_metal" to "Металлическая руда", "ore_hqm" to "МВК-руда"
+                "ore_metal" to "Металлическая руда", "ore_hqm" to "МВК-руда",
+                "gears" to "Шестерни", "metal_blade" to "Металлическое лезвие",
+                "metal_spring" to "Пружина", "propanetank" to "Баллон пропана",
+                "rifle_body" to "Корпус винтовки", "smg_body" to "Корпус ПП",
+                "semi_body" to "Полуавтоматический корпус", "sewing_kit" to "Швейный набор",
+                "sheet_metal" to "Листовой металл", "rope" to "Верёвка",
+                "tarp" to "Брезент", "tech_parts" to "Технические детали",
+                "basic_blueprint_fragment" to "Фрагмент чертежа",
+                "advanced_blueprint_fragment" to "Продвинутый фрагмент чертежа"
             )
             val itemIcons = mapOf(
-                "pipe" to "metalpipe", "roadsign" to "roadsigns",
+                "pipe" to "metalpipe", "metal_pipe" to "metalpipe",
+                "roadsign" to "roadsigns", "road_sign" to "roadsigns",
                 "ore_metal" to "metal_ore", "ore_hqm" to "hq_metal_ore",
                 "bandage" to "bandage", "pickaxe_stone" to "pickaxe_stone",
-                "keycard_green" to "green_keycard"
+                "keycard_green" to "green_keycard",
+                "gears" to "gears", "metal_blade" to "metalblade",
+                "metal_spring" to "metalspring", "propanetank" to "propanetank",
+                "rifle_body" to "riflebody", "smg_body" to "smgbody",
+                "semi_body" to "semibody", "sewing_kit" to "sewingkit",
+                "sheet_metal" to "sheetmetal", "rope" to "rope",
+                "tarp" to "tarp", "tech_parts" to "techparts",
+                "basic_blueprint_fragment" to "basicblueprintfragment",
+                "advanced_blueprint_fragment" to "advancedblueprintfragment"
             )
             val items = store.inventory().filterKeys { it in names.keys }.filterValues { it > 0 }
             if (items.isEmpty()) {
@@ -607,45 +636,34 @@ class MainActivity : Activity() {
 
     private fun showBase() {
         val level = store.baseLevel()
-        card("🏠 Убежище", "Текущий уровень: ${baseName(level)}") {
+        card("🛠️ Улучшение базы") {
             when (level) {
-                "twig" -> addGridRow(this,
-                    { row -> addActionTile(row, "Деревянное убежище", "wood", "Стоимость: 1000 дерева", "🪵 Улучшить") {
-                        if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood")
-                        else toast("Нужно 1000 дерева")
-                        render()
-                    } },
-                    { row -> addInfoTile(row, "Текущий уровень", "wood", "Соломенное убежище") }
-                )
-                "wood" -> addGridRow(this,
-                    { row -> addActionTile(row, "Каменное убежище", "stones", "2500 камня · 500 дерева", "🪨 Улучшить") {
-                        if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone")
-                        else toast("Не хватает материалов")
-                        render()
-                    } },
-                    { row -> addInfoTile(row, "Текущий уровень", "wood", "Деревянное убежище") }
-                )
-                "stone" -> addGridRow(this,
-                    { row -> addActionTile(row, "Металлическое убежище", "metal_fragments", "2500 камня · 500 дерева", "⚙️ Улучшить") {
-                        if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("metal")
-                        else toast("Не хватает материалов")
-                        render()
-                    } },
-                    { row -> addInfoTile(row, "Текущий уровень", "stones", "Каменное убежище") }
-                )
-                "metal" -> addGridRow(this,
-                    { row -> addActionTile(row, "Укреплённое убежище", "hq_metal_ore", "2000 металла · 500 камня", "🛡️ Улучшить") {
-                        if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("hqm")
-                        else toast("Не хватает материалов")
-                        render()
-                    } },
-                    { row -> addInfoTile(row, "Текущий уровень", "metal_fragments", "Металлическое убежище") }
-                )
+                "twig" -> addActionTile(this, "Деревянное убежище", "wood",
+                    "Стоимость: 1000 дерева", "🪵 Улучшить", fullWidth = true) {
+                    if (store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood")
+                    else toast("Нужно 1000 дерева")
+                    render()
+                }
+                "wood" -> addActionTile(this, "Каменное убежище", "stones",
+                    "2500 камня · 500 дерева", "🪨 Улучшить", fullWidth = true) {
+                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("stone")
+                    else toast("Не хватает материалов")
+                    render()
+                }
+                "stone" -> addActionTile(this, "Металлическое убежище", "metal_fragments",
+                    "2500 камня · 500 дерева", "⚙️ Улучшить", fullWidth = true) {
+                    if (store.spend(mapOf("stone" to 2500, "wood" to 500))) store.upgradeBase("metal")
+                    else toast("Не хватает материалов")
+                    render()
+                }
+                "metal" -> addActionTile(this, "Укреплённое убежище", "hq_metal_ore",
+                    "2000 металла · 500 камня", "🛡️ Улучшить", fullWidth = true) {
+                    if (store.spend(mapOf("metal" to 2000, "stone" to 500))) store.upgradeBase("hqm")
+                    else toast("Не хватает материалов")
+                    render()
+                }
                 "hqm" -> addView(label("Максимальный уровень уже достигнут."))
             }
-        }
-        card("📈 Прогресс") {
-            addView(label("Уровни убежища и стоимость улучшений перенесены из конфигурации оригинальной игры.", 14f))
         }
     }
 
