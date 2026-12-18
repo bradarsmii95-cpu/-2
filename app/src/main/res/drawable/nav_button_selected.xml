@@ -8,6 +8,6 @@
         </shape>
     </item>
     <item>
-        <drawable android:drawable="@drawable/metal_texture_overlay" />
+        <item android:drawable="@drawable/metal_texture_overlay" />
     </item>
 </layer-list>
