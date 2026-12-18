@@ -228,8 +228,8 @@ class MainActivity : Activity() {
     private fun card(title: String, subtitle: String? = null, body: LinearLayout.() -> Unit) {
         val tones = intArrayOf(0xFF353D43.toInt(), 0xFF39413F.toInt(), 0xFF414044.toInt(), 0xFF45413D.toInt(), 0xFF3B4148.toInt())
         val box = panel(tones[cardTone++ % tones.size])
-        box.addView(label(title, 18f, true))
-        if (subtitle != null) box.addView(label(subtitle, 13f, false, 0xFF9FB2B8.toInt()))
+        box.addView(label(title, 16f, true))
+        if (subtitle != null) box.addView(label(subtitle, 11f, false, 0xFF9FB2B8.toInt()))
         box.body()
         content.addView(box, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(5), 0, dp(7))
@@ -253,7 +253,7 @@ class MainActivity : Activity() {
             clipToOutline = true
             contentDescription = title
         }
-        tile.addView(image, LinearLayout.LayoutParams(-1, dp(132)).apply {
+        tile.addView(image, LinearLayout.LayoutParams(-1, dp(104)).apply {
             setMargins(0, dp(3), 0, dp(7))
         })
         tile.body()
@@ -313,11 +313,22 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun addCompactButton(target: LinearLayout, text: String, action: () -> Unit) {
+        target.addView(button(text) { action() }.apply {
+            textSize = 11f
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = dp(30)
+            minimumHeight = dp(30)
+            setPadding(dp(5), 0, dp(5), 0)
+        }, LinearLayout.LayoutParams(-1, dp(32)).apply { setMargins(0, dp(3), 0, dp(2)) })
+    }
+
     private fun addInfoTile(target: LinearLayout, title: String, iconName: String, detail: String) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
         val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
@@ -327,12 +338,10 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 background = ColorDrawable(Color.TRANSPARENT)
                 contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(82)).apply {
-                setMargins(0, 0, 0, dp(4))
-            })
+            }, LinearLayout.LayoutParams(-1, dp(58)).apply { setMargins(0, 0, 0, dp(2)) })
         }
-        tile.addView(label(title, 14f, true).apply { gravity = Gravity.CENTER })
-        tile.addView(label(detail, 12f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER })
+        tile.addView(label(title, 12f, true).apply { gravity = Gravity.CENTER })
+        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
             setMargins(dp(3), dp(4), dp(3), dp(5))
         })
@@ -349,7 +358,7 @@ class MainActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
         val iconId = resources.getIdentifier("icon_" + iconName, "drawable", packageName)
@@ -359,19 +368,21 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 background = ColorDrawable(Color.TRANSPARENT)
                 contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(82)).apply {
-                setMargins(0, 0, 0, dp(4))
-            })
+            }, LinearLayout.LayoutParams(-1, dp(58)).apply { setMargins(0, 0, 0, dp(2)) })
         } else {
-            tile.addView(label("◆", 34f, true, 0xFF9FB2B8.toInt()).apply {
-                gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(-1, dp(82)))
+            tile.addView(label("◆", 26f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(-1, dp(58)))
         }
-        tile.addView(label(title, 14f, true).apply { gravity = Gravity.CENTER })
-        tile.addView(label(detail, 12f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER })
-        tile.addView(button(actionText) { action() }, LinearLayout.LayoutParams(-1, dp(44)).apply {
-            setMargins(0, dp(5), 0, 0)
-        })
+        tile.addView(label(title, 12f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(button(actionText) { action() }.apply {
+            textSize = 10f
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = dp(30)
+            minimumHeight = dp(30)
+            setPadding(dp(3), 0, dp(3), 0)
+        }, LinearLayout.LayoutParams(-1, dp(32)).apply { setMargins(0, dp(3), 0, 0) })
         target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
             setMargins(dp(3), dp(4), dp(3), dp(5))
         })
@@ -431,7 +442,7 @@ class MainActivity : Activity() {
                 if (store.roadStartedAt() > 0L) {
                     addView(label("Сначала вернись с вылазки за бочками", 12f, true, 0xFFD8B58A.toInt()))
                 } else {
-                    addView(button("⛏️ Начать сбор") {
+                    addCompactButton(this, "⛏️ Начать сбор") {
                         if (!store.startFarm()) toast("Сначала заверши текущую вылазку")
                         render()
                     })
@@ -440,7 +451,7 @@ class MainActivity : Activity() {
             } else {
                 val elapsed = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
                 addView(label("Сбор: ${elapsed / 60} мин. ${elapsed % 60} сек.", 12f, true))
-                addView(button("📦 Забрать") {
+                addCompactButton(this, "📦 Забрать") {
                     val loot = store.claimFarm()
                     render()
                     if (loot.isEmpty()) toast("Нужно подождать хотя бы 10 секунд")
@@ -461,7 +472,7 @@ class MainActivity : Activity() {
                     addView(label("Бочки ещё собираются", 11f, false, 0xFF9FB2B8.toInt()))
                 } else {
                     addView(label("Вылазка завершена", 12f, true))
-                    addView(button("📦 Забрать") {
+                    addCompactButton(this, "📦 Забрать") {
                         val loot = store.claimRoad()
                         render()
                         if (loot.isEmpty()) toast("Не удалось забрать добычу. Попробуй обновить экран.")
@@ -473,7 +484,7 @@ class MainActivity : Activity() {
             } else if (readyAt > now) {
                 addView(label("Отдых: ${readyAt - now} сек.", 12f, true))
             } else {
-                addView(button("🚙 В путь · 1 мин.") {
+                addCompactButton(this, "🚙 В путь · 1 мин.") {
                     if (!store.startRoad()) toast("Сначала заверши текущую вылазку или дождись окончания отдыха")
                     render()
                 })

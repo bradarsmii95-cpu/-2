@@ -7,7 +7,7 @@ on:
         description: "Версия релиза, например 0.1.1"
         required: true
         type: string
-        default: "0.1.6"
+        default: "0.1.7"
   push:
     branches: [ android-offline-mvp ]
     tags: [ "v*" ]
@@ -106,7 +106,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             VERSION="${{ inputs.release_version }}"
           else
-            VERSION="0.1.6"
+            VERSION="0.1.7"
           fi
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
@@ -120,7 +120,7 @@ jobs:
         if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/android-offline-mvp') && env.ANDROID_KEYSTORE_BASE64 != ''
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.event.inputs.release_version || '0.1.6' }}
-          name: Oxide Offline v${{ github.event.inputs.release_version || '0.1.6' }}
+          tag_name: v${{ github.event.inputs.release_version || '0.1.7' }}
+          name: Oxide Offline v${{ github.event.inputs.release_version || '0.1.7' }}
           generate_release_notes: true
           files: oxide-offline.apk
