@@ -1132,7 +1132,7 @@ class MainActivity : Activity() {
         "c4" to "explosive_timed", "satchel" to "explosive_satchel",
         "molotov" to "grenade_molotov", "ak47" to "rifle_ak",
         "smg" to "smg_mp5", "medkit" to "largemedkit",
-        "syringe" to "syringe_medical", "knife" to "knife_combat"
+        "syringe" to "syringe_medical", "knife" to "knife_combat", "windmill" to "generator_wind_scrap"
     )
     private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)
     private fun addStorageGroupButtons(target: LinearLayout, side: String) {
