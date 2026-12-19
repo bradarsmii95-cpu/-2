@@ -976,9 +976,18 @@ class MainActivity : Activity() {
     }
 
     private fun showIsland() {
-        card("🏝️ Берег", "Ты на острове. Здесь начинается твоя история.", textured = true) {
-            addView(label("Собирай материалы, развивай убежище и следи за запасами. Сохранение работает локально — интернет не нужен.", 14f))
-        }
+        content.addView(TextView(this).apply {
+            text = "Ты на острове. Здесь начинается твоя история.\\nСобирай материалы, развивай убежище и готовься к вылазкам."
+            textSize = 13f
+            setTextColor(0xFFD0D8DA.toInt())
+            typeface = Typeface.create("serif", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            letterSpacing = 0.035f
+            setLineSpacing(dp(2).toFloat(), 1.05f)
+            setPadding(dp(12), dp(3), dp(12), dp(9))
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(0, dp(1), 0, dp(3))
+        })
 
         val farmRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
