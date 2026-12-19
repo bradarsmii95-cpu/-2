@@ -1475,11 +1475,8 @@ class MainActivity : Activity() {
 
     private fun showFurnace() {
         val state = store.furnaceSnapshot()
-        card("ПЕЧЬ ДЛЯ ПЛАВКИ", "Переплавка руды и обжиг угля · одна загрузка за раз") {
-            addCompactButton(this, "← Назад к разделам базы") {
-                baseSection = null
-                render()
-            }
+        card("ПЕЧЬ ДЛЯ ПЛАВКИ") {
+            addCompactButton(this, "← Назад к разделам базы") { baseSection = null; render() }
             if (!state.built) {
                 val stone = store.storageAmount("stone")
                 val wood = store.storageAmount("wood")
@@ -1491,77 +1488,60 @@ class MainActivity : Activity() {
                         toast(if (store.buildFurnace()) "Печь построена" else "Не удалось построить печь")
                         render()
                     }
-                } else {
-                    addView(label("Не хватает ресурсов на складе базы.", 12f, false, 0xFFFFC46B.toInt()))
-                }
+                } else addView(label("Не хватает ресурсов на складе базы.", 12f, false, 0xFFFFC46B.toInt()))
                 return@card
             }
-
             if (state.burning) {
                 addView(label("Загружено: ${state.oreIn} ед. · ${state.woodIn} дерева", 13f, true))
                 if (state.ready) {
                     addView(label("Плавка завершена. Результат готов к выгрузке на склад.", 13f, true, 0xFFB8D5D0.toInt()))
-                    addCompactButton(this, "Забрать готовые ресурсы") {
+                    addCompactButton(this, "ЗАБРАТЬ") {
                         val result = store.collectFurnace()
                         toast(if (result.isEmpty()) "Плавка ещё не готова" else "Ресурсы выгружены на склад")
                         render()
                     }
                 } else {
                     addView(label("Сейчас плавится: ${state.oreType ?: "—"}", 13f, true))
-                    addLiveTimer(this, 14f, true, 0xFFFFD27A.toInt()) {
-                        "Осталось: ${formatFurnaceTime(state.secondsLeft)}"
-                    }
-                    addCompactButton(this, "Обновить статус") { render() }
+                    addLiveTimer(this, 14f, true, 0xFFFFD27A.toInt()) { "Осталось: ${formatFurnaceTime(state.secondsLeft)}" }
+                    addCompactButton(this, "ОБНОВИТЬ СТАТУС") { render() }
                 }
                 return@card
             }
-
-            val wood = store.storageAmount("wood")
-            val metalOre = store.storageAmount("ore_metal")
-            val sulfurOre = store.storageAmount("ore_sulfur")
-            val hqmOre = store.storageAmount("ore_hqm")
-            addView(label("Ресурсы на складе базы", 13f, true))
-            addView(label("Дерево: $wood\nЖелезная руда: $metalOre\nСерная руда: $sulfurOre\nМВК-руда: $hqmOre", 12f))
-            val metalLoad = minOf(200, metalOre, wood)
-            val sulfurLoad = minOf(200, sulfurOre, wood)
-            val hqmLoad = minOf(20, hqmOre, wood / 10)
-            val coalLoad = minOf(200, wood)
-
-            if (metalLoad > 0) addCompactButton(this, "Плавить металл: $metalLoad шт. · ${formatFurnaceTime((metalLoad * 1.2).roundToInt().toLong())}") {
-                val amount = store.startFurnaceSmelt("metal", metalLoad)
-                toast(if (amount > 0) "Печь загружена: $amount ед. металла" else "Не удалось загрузить печь")
-                render()
-            } else addCompactButton(this, "Металл: нет руды или дерева") { toast("Недостаточно железной руды или дерева") }
-
-            if (metalLoad > 50) addCompactButton(this, "Быстрая партия металла: 50 шт.") {
-                val amount = store.startFurnaceSmelt("metal", 50)
-                toast(if (amount > 0) "Печь загружена: $amount ед. металла" else "Не удалось загрузить печь")
-                render()
+            val metalLoad = minOf(200, store.storageAmount("ore_metal"), store.storageAmount("wood"))
+            val sulfurLoad = minOf(200, store.storageAmount("ore_sulfur"), store.storageAmount("wood"))
+            val hqmLoad = minOf(20, store.storageAmount("ore_hqm"), store.storageAmount("wood") / 10)
+            val coalLoad = minOf(200, store.storageAmount("wood"))
+            val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            fun furnaceTile(title: String, iconKey: String, topText: String, topMode: String, topAmount: Int, bottomText: String, bottomMode: String, bottomAmount: Int) {
+                val tile = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(3), dp(5), dp(3), dp(5))
+                    background = corrodeTileBackground()
+                }
+                val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
+                tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(58)))
+                tile.addView(label(title, 10f, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                fun actionButton(text: String, mode: String, amount: Int) {
+                    tile.addView(button(text) {
+                        if (amount <= 0) { toast("Недостаточно ресурсов на складе базы"); return@button }
+                        val started = store.startFurnaceSmelt(mode, amount)
+                        toast(if (started > 0) "Печь загружена: $started" else "Не удалось загрузить печь")
+                        render()
+                    }.apply {
+                        textSize = 8f; minWidth = 0; minimumWidth = 0
+                        minHeight = dp(36); minimumHeight = dp(36)
+                        setPadding(dp(2), 0, dp(2), 0)
+                    }, LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
+                }
+                actionButton(topText, topMode, topAmount)
+                actionButton(bottomText, bottomMode, bottomAmount)
+                tiles.addView(tile, LinearLayout.LayoutParams(0, dp(184), 1f).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
             }
-
-            if (sulfurLoad > 0) addCompactButton(this, "Плавить серу: $sulfurLoad шт. · ${formatFurnaceTime((sulfurLoad * 1.2).roundToInt().toLong())}") {
-                val amount = store.startFurnaceSmelt("sulfur", sulfurLoad)
-                toast(if (amount > 0) "Печь загружена: $amount ед. серы" else "Не удалось загрузить печь")
-                render()
-            } else addCompactButton(this, "Сера: нет руды или дерева") { toast("Недостаточно серной руды или дерева") }
-
-            if (sulfurLoad > 50) addCompactButton(this, "Быстрая партия серы: 50 шт.") {
-                val amount = store.startFurnaceSmelt("sulfur", 50)
-                toast(if (amount > 0) "Печь загружена: $amount ед. серы" else "Не удалось загрузить печь")
-                render()
-            }
-
-            if (hqmLoad > 0) addCompactButton(this, "Плавить МВК: $hqmLoad шт. · ${formatFurnaceTime((hqmLoad * 12.0).roundToInt().toLong())}") {
-                val amount = store.startFurnaceSmelt("hqm", hqmLoad)
-                toast(if (amount > 0) "Печь загружена: $amount ед. МВК" else "Не удалось загрузить печь")
-                render()
-            } else addCompactButton(this, "МВК: нужно 1 руда и 10 дерева") { toast("Для плавки МВК нужно 10 дерева на 1 руду") }
-
-            if (coalLoad > 0) addCompactButton(this, "Обжечь уголь: $coalLoad дерева") {
-                val amount = store.startFurnaceSmelt("coal", coalLoad)
-                toast(if (amount > 0) "Печь загружена для обжига угля" else "Не удалось загрузить печь")
-                render()
-            } else addCompactButton(this, "Уголь: нет дерева") { toast("На складе нет дерева") }
+            furnaceTile("МЕТАЛЛ", "metal_ore", "ОБЫЧНАЯ", "metal", metalLoad, "БЫСТРАЯ · 50", "metal", minOf(50, metalLoad))
+            furnaceTile("СЕРА", "sulfur_ore", "ОБЫЧНАЯ", "sulfur", sulfurLoad, "БЫСТРАЯ · 50", "sulfur", minOf(50, sulfurLoad))
+            furnaceTile("МВК / УГОЛЬ", "hq_metal_ore", "МВК · ОБЫЧНАЯ", "hqm", hqmLoad, "ОБЖИГ УГЛЯ", "coal", coalLoad)
+            addView(tiles, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
