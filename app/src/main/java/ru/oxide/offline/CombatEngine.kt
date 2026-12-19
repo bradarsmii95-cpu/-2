@@ -63,9 +63,11 @@ object CombatEngine {
             }
         }
 
+        fun targetAddress(target: Combatant): String = if (target.name == "Ты") "тебя" else target.name
+
         fun melee(attacker: Combatant, target: Combatant) {
             if (Random.nextDouble() > 0.75) {
-                log += "💨 ${attacker.name} промахнулся кулаком. У ${target.name} осталось ${target.hp} HP."
+                log += "💨 ${attacker.name} промахнулся кулаком. У ${targetAddress(target)} осталось ${target.hp} HP."
                 return
             }
             val base = Random.nextInt(12, 19)
@@ -73,8 +75,8 @@ object CombatEngine {
             val raw = if (critical) base * 1.5 else base.toDouble()
             val damage = (raw * (1.0 - protection(target.armorKey))).roundToInt().coerceAtLeast(1)
             target.hp = (target.hp - damage).coerceAtLeast(0)
-            log += if (critical) "💥 ${attacker.name} нанёс критический удар кулаком: -$damage HP. У ${target.name} осталось ${target.hp} HP."
-                else "👊 ${attacker.name} попал кулаком: -$damage HP. У ${target.name} осталось ${target.hp} HP."
+            log += if (critical) "💥 ${attacker.name} нанёс критический удар кулаком: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+                else "👊 ${attacker.name} попал кулаком: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
             if (target.hp > 0) heal(target)
         }
 
@@ -85,20 +87,21 @@ object CombatEngine {
             }
             if (attacker.arrows <= 0) {
                 attacker.weapon = null
-                log += "⚠️ У ${attacker.name} закончились стрелы. Дальше он сражается кулаками."
+                val owner = if (attacker.name == "Ты") "тебя" else attacker.name
+                log += "⚠️ У $owner закончились стрелы. Дальше он сражается кулаками."
                 melee(attacker, target)
                 return
             }
             attacker.arrows--
             if (Random.nextDouble() >= 0.65) {
-                log += "🏹 ${attacker.name} выпустил стрелу, но промахнулся. У ${target.name} осталось ${target.hp} HP."
+                log += "🏹 ${attacker.name} выпустил стрелу, но промахнулся. У ${targetAddress(target)} осталось ${target.hp} HP."
                 return
             }
             val headshot = Random.nextDouble() < 0.15
             val damage = (25.0 * (if (headshot) 1.5 else 1.0) * (1.0 - protection(target.armorKey))).roundToInt()
             target.hp = (target.hp - damage).coerceAtLeast(0)
-            log += if (headshot) "🏹 ${attacker.name} попал из лука в голову: -$damage HP. У ${target.name} осталось ${target.hp} HP."
-                else "🏹 ${attacker.name} попал из лука: -$damage HP. У ${target.name} осталось ${target.hp} HP."
+            log += if (headshot) "🏹 ${attacker.name} попал из лука в голову: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+                else "🏹 ${attacker.name} попал из лука: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
             if (target.hp > 0) heal(target)
         }
 
