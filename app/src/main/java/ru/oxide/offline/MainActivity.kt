@@ -612,28 +612,56 @@ class MainActivity : Activity() {
     }
 
     private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, onInfo: (() -> Unit)? = null, body: LinearLayout.() -> Unit) {
+        // Карточка состоит из неизменно квадратной визуальной плитки и отдельного текста/действий снизу.
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = corrodeTileBackground()
+            setPadding(0, 0, 0, 0)
         }
-        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        heading.addView(label(title, 14f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val square = object : FrameLayout(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val width = MeasureSpec.getSize(widthMeasureSpec)
+                super.onMeasure(
+                    widthMeasureSpec,
+                    MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
+                )
+            }
+        }.apply {
+            background = corrodeTileBackground()
+            clipToOutline = true
+        }
+        val image = ImageView(this).apply {
+            setImageResource(resourceId)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = title
+        }
+        square.addView(image, FrameLayout.LayoutParams(-1, -1))
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(7), dp(5), dp(5), dp(5))
+            background = GradientDrawable().apply {
+                setColor(0x990D1418.toInt())
+                cornerRadius = dp(8).toFloat()
+            }
+        }
+        heading.addView(label(title, 12f, true), LinearLayout.LayoutParams(0, -2, 1f))
         if (onInfo != null) heading.addView(TextView(this).apply {
             text = "⋮"; textSize = 23f; gravity = Gravity.CENTER
-            setTextColor(0xFFE5EDF0.toInt()); setPadding(dp(8), 0, dp(4), 0)
-            background = GradientDrawable().apply { setColor(0x55313D43); cornerRadius = dp(8).toFloat() }
+            setTextColor(0xFFE5EDF0.toInt()); setPadding(dp(5), 0, dp(3), 0)
+            background = GradientDrawable().apply { setColor(0x66313D43); cornerRadius = dp(8).toFloat() }
             setOnClickListener { onInfo() }; contentDescription = "Информация о фарме"
-        }, LinearLayout.LayoutParams(dp(32), dp(30)))
-        tile.addView(heading)
-        val image = ImageView(this).apply {
-            setImageResource(resourceId); scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { setColor(0xFF20272B.toInt()); cornerRadius = dp(12).toFloat() }
-            clipToOutline = true; contentDescription = title
+        }, LinearLayout.LayoutParams(dp(28), dp(28)))
+        square.addView(heading, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        tile.addView(square, LinearLayout.LayoutParams(-1, -1))
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(3), dp(3), dp(3), 0)
         }
-        tile.addView(image, LinearLayout.LayoutParams(-1, dp(104)).apply { setMargins(0, dp(3), 0, dp(7)) })
-        tile.body()
-        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(4), dp(3), dp(7)) })
+        details.body()
+        tile.addView(details, LinearLayout.LayoutParams(-1, -2))
+        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            setMargins(dp(3), dp(4), dp(3), dp(7))
+        })
     }
 
     private fun showFarmInfo(title: String, lines: List<String>) {
