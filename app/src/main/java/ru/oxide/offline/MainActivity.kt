@@ -375,8 +375,65 @@ class MainActivity : Activity() {
             override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
         }
 
-    // Текстура закрывает всю плитку, включая верхнюю кромку; иконки предметов не меняются.
+    private var corrodeSquareDarkBitmap: Bitmap? = null
+    private var corrodeSquareOrangeBitmap: Bitmap? = null
+
+    private fun corrodeSquareTexture(selected: Boolean): Bitmap? {
+        if (selected) {
+            corrodeSquareOrangeBitmap?.let { return it }
+            return BitmapFactory.decodeResource(resources, R.drawable.corrode_square_orange)?.also {
+                corrodeSquareOrangeBitmap = it
+            }
+        }
+        corrodeSquareDarkBitmap?.let { return it }
+        return BitmapFactory.decodeResource(resources, R.drawable.corrode_square_dark)?.also {
+            corrodeSquareDarkBitmap = it
+        }
+    }
+
+    // Прямоугольные карточки сохраняют старую текстуру; квадратные окна используют новые квадратные файлы.
     private fun corrodeTileBackground(): android.graphics.drawable.Drawable {
+        val adaptiveTexture = object : android.graphics.drawable.Drawable() {
+            private var selected = false
+
+            override fun draw(canvas: Canvas) {
+                val bounds = bounds
+                if (bounds.width() <= 0 || bounds.height() <= 0) return
+                val ratio = bounds.width().toFloat() / bounds.height().toFloat()
+                val isSquareWindow = ratio in 0.78f..1.28f
+                val bitmap = if (isSquareWindow) corrodeSquareTexture(selected)
+                    else corrodeTileTexture(selected)
+                if (bitmap != null) {
+                    val opacity = if (!selected) 175 else if (isSquareWindow) 190 else 168
+                    val layer = tileTextureDrawable(bitmap, opacity)
+                    layer.bounds = bounds
+                    layer.draw(canvas)
+                }
+            }
+
+            override fun onStateChange(state: IntArray): Boolean {
+                val next = state.contains(android.R.attr.state_pressed) ||
+                    state.contains(android.R.attr.state_focused) ||
+                    state.contains(android.R.attr.state_selected)
+                if (next == selected) return false
+                selected = next
+                invalidateSelf()
+                return true
+            }
+
+            override fun isStateful(): Boolean = true
+            override fun setAlpha(alpha: Int) {}
+            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+        }
+        return android.graphics.drawable.LayerDrawable(
+            arrayOf(resources.getDrawable(R.drawable.tile_texture, theme), adaptiveTexture)
+        )
+    }
+
+    // Исключения: фармовые карточки и прочие прямоугольные блоки остаются на прежней текстуре.
+    private fun corrodeRectTileBackground(): android.graphics.drawable.Drawable {
         val textureStates = android.graphics.drawable.StateListDrawable().apply {
             corrodeTileTexture(true)?.let { bitmap ->
                 addState(intArrayOf(android.R.attr.state_pressed), tileTextureDrawable(bitmap, 190))
@@ -639,7 +696,7 @@ class MainActivity : Activity() {
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY))
             }
         }.apply {
-            background = corrodeTileBackground()
+            background = corrodeRectTileBackground()
             clipToOutline = true
             isClickable = true
             isFocusable = true

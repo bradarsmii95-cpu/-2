@@ -64,6 +64,14 @@ jobs:
           test -s app/src/main/res/drawable-nodpi/corrode_underwater_tile.webp
           test -s app/src/main/res/drawable-nodpi/corrode_heli_event.jpg
           test -s app/src/main/res/drawable-nodpi/corrode_airdrop_event.jpeg
+      - name: Install square CORRODE window textures
+        run: |
+          git fetch --no-tags origin "refs/heads/загруженные-файлы:refs/remotes/origin/загруженные-файлы"
+          mkdir -p app/src/main/res/drawable-nodpi
+          git show "refs/remotes/origin/загруженные-файлы:квадратная_темная.png" > app/src/main/res/drawable-nodpi/corrode_square_dark.png
+          git show "refs/remotes/origin/загруженные-файлы:квадратная_оранж.png" > app/src/main/res/drawable-nodpi/corrode_square_orange.png
+          test -s app/src/main/res/drawable-nodpi/corrode_square_dark.png
+          test -s app/src/main/res/drawable-nodpi/corrode_square_orange.png
       - name: Verify Android SDK
         run: |
           test -d "$ANDROID_HOME/platforms"
