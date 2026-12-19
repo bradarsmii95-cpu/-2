@@ -1778,6 +1778,7 @@ class MainActivity : Activity() {
         columns.addView(leftColumn, LinearLayout.LayoutParams(0, -2, 1f))
         columns.addView(rightColumn, LinearLayout.LayoutParams(0, -2, 1f))
         layout.addView(columns, LinearLayout.LayoutParams(-1, -2))
+        val tickerHandlers = mutableListOf<Handler>()
 
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle(title)
