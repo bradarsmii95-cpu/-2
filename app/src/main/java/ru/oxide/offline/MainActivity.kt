@@ -84,6 +84,7 @@ class MainActivity : Activity() {
                     farmStarted > 0L && now - farmStarted >= 10L -> "farm:$farmStarted"
                     roadStarted > 0L && now - roadStarted >= 60L -> "road:$roadStarted"
                     radtownStarted > 0L && now - radtownStarted >= 180L -> "radtown:$radtownStarted"
+                    underwaterStarted > 0L && now - underwaterStarted >= 60L -> "underwater:$underwaterStarted"
                     farmSearchAt > 0L && farmSearchAt <= now -> "farm-search:$farmSearchAt"
                     roadReadyAt > 0L && roadReadyAt <= now -> "road-rest:$roadReadyAt"
                     radtownReadyAt > 0L && radtownReadyAt <= now -> "radtown-rest:$radtownReadyAt"
@@ -620,7 +621,8 @@ class MainActivity : Activity() {
                     setStroke(dp(1), 0xCCFF8738.toInt())
                 }
             }
-            screen.addView(dropNotice, FrameLayout.LayoutParams(-2, dp(34), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
+            val notice = dropNotice!!
+            screen.addView(notice, FrameLayout.LayoutParams(-2, dp(34), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
         }
         screenOverlay = screen
         if (dropNotice != null && !timerScheduled) {
@@ -1666,6 +1668,14 @@ class MainActivity : Activity() {
                     contentDescription = title
                 }, LinearLayout.LayoutParams(-1, dp(48)))
                 tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+                if (title == "Обычная печь" && store.furnaceSnapshot().ready) {
+                    tile.addView(button("ЗАБРАТЬ") {
+                        val result = store.collectFurnace()
+                        toast(if (result.isEmpty()) "Плавка ещё не готова" else "Ресурсы выгружены на склад")
+                        render()
+                    }.apply { textSize = 9f; minHeight = dp(30); minimumHeight = dp(30); setPadding(dp(2), 0, dp(2), 0) },
+                        LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(4) })
+                }
                 furnacePair.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
                     setMargins(dp(2), dp(4), dp(2), dp(6))
                 })
