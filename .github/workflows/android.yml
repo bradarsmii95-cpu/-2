@@ -212,7 +212,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_version.outputs.tag }}
-          name: Oxide Offline ${{ steps.release_version.outputs.tag }}
+          name: CORRODE ${{ steps.release_version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: oxide-offline.apk
@@ -269,3 +269,5 @@ jobs:
 # CORRODE UI layout refresh trigger: item art sizing and backpack shortcut.
 
 # CORRODE 0.1.47: complete furnace, crafting, farm collection and event UI updates.
+
+# CORRODE 0.1.48: release current verified android-offline-mvp state.
