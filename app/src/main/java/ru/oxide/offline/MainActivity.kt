@@ -309,7 +309,11 @@ class MainActivity : Activity() {
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
             background = resources.getDrawable(
-                if (transparent) R.drawable.button_outline_texture else R.drawable.button_texture,
+                when {
+                    selected -> R.drawable.nav_button_selected
+                    transparent -> R.drawable.button_outline_texture
+                    else -> R.drawable.button_texture
+                },
                 theme
             )
             setOnClickListener { action() }
