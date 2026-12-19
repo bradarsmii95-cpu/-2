@@ -1,5 +1,5 @@
 name: Build Android APK
-# CORRODE 0.1.31: sequence PvP combat messages by turn and keep healing events with the healed fighter.
+# CORRODE 0.1.33: publish signed release from the current CORRODE source, including the warehouse scroll-position fix.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
