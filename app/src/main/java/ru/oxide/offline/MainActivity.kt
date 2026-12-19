@@ -705,6 +705,7 @@ class MainActivity : Activity() {
         }
         tile.addView(ImageView(this).apply {
             setImageResource(imageRes)
+            applyCorrodeTexture(this, imageRes)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(68)))
@@ -817,6 +818,7 @@ class MainActivity : Activity() {
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+            applyCorrodeTexture(this, if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
