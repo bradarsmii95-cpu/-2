@@ -1246,8 +1246,42 @@ class MainActivity : Activity() {
             val row=tileRow()
             addMenuTile(row,"Склад","box_wooden_large","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
             addImageMenuTile(row,"Инвентарь",R.drawable.icon_largebackpack,"Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            // Две компактные прямоугольные плитки печей занимают общую ширину одной обычной плитки.
+            val furnacePair = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            fun addFurnaceMiniTile(title: String, icon: Int, detail: String, enabled: Boolean, action: () -> Unit) {
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(3), dp(6), dp(3), dp(6))
+                    background = resources.getDrawable(R.drawable.tile_texture, theme)
+                    alpha = if (enabled) 1f else 0.42f
+                    isEnabled = enabled
+                    isClickable = enabled
+                    isFocusable = enabled
+                    if (enabled) setOnClickListener { action() }
+                }
+                tile.addView(ImageView(this).apply {
+                    setImageResource(icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = title
+                }, LinearLayout.LayoutParams(-1, dp(48)))
+                tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+                tile.addView(label(detail, 8f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+                furnacePair.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
+                    setMargins(dp(2), dp(4), dp(2), dp(6))
+                })
+            }
             val furnaceIcon = itemIconDrawable("furnace").takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
-            addImageMenuTile(row,"Печь",furnaceIcon,"Плавка руды") { baseSection="furnace"; render() }
+            val largeFurnaceIcon = itemIconDrawable("large_furnace").takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
+            addFurnaceMiniTile("Обычная печь", furnaceIcon, "Плавка руды", true) {
+                baseSection = "furnace"
+                render()
+            }
+            addFurnaceMiniTile("Большая печь", largeFurnaceIcon, "Пока недоступна", false) {}
+            row.addView(furnacePair, LinearLayout.LayoutParams(0, -2, 1f))
             content.addView(row,LinearLayout.LayoutParams(-1,-2))
             return
         }
