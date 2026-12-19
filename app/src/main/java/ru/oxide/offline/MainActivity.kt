@@ -2534,8 +2534,16 @@ class MainActivity : Activity() {
             "СЛУЧАЙНЫЙ ДРОП:\n• СМГ — 50% / ПЭшка — 50%\n• Броня дорожных знаков — 70% / МВК-броня — 30%\n• Взрывчатка — 20%; внутри этого шанса С4 и ракета — по 50% (по 10% от общего броска)."
         val dialog = AlertDialog.Builder(this).setTitle("✈️ АИРДРОП").setMessage(message).setNegativeButton("Назад", null).setPositiveButton(if (state.airdropJoined) "Уже зарегистрирован" else "Бежать к контейнеру", null).create()
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            if (!active) toast("Аирдроп сейчас не активен") else when (store.joinAirdrop()) { "joined" -> { toast("🏃 Ты зарегистрировался на аирдроп. Награда поступит после завершения события."); dialog.dismiss(); render(); return@setOnShowListener }; "busy" -> toast("Сначала вернись с текущей вылазки"); else -> toast("Не удалось присоединиться к событию") }
-            dialog.dismiss()
+            if (!active) {
+                toast("Аирдроп сейчас не активен")
+            } else {
+                when (store.joinAirdrop()) {
+                    "joined" -> { toast("🏃 Ты зарегистрировался на аирдроп. Награда поступит после завершения события."); dialog.dismiss(); render() }
+                    "busy" -> toast("Сначала вернись с текущей вылазки")
+                    else -> toast("Не удалось присоединиться к событию")
+                }
+            }
+            if (dialog.isShowing) dialog.dismiss()
         } }
         dialog.show()
     }
