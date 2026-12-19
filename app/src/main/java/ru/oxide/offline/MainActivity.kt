@@ -1788,15 +1788,33 @@ class MainActivity : Activity() {
     }
 
     private fun showBattleReport(title: String, battleLog: List<String>) {
-        val leftActions = mutableListOf<String>()
-        val rightActions = mutableListOf<String>()
+        // Собираем единый сценарий боя: сообщения показываются по очереди,
+        // строго в порядке ходов, только под стороной действующего бойца.
+        val sequence = mutableListOf<Pair<Boolean, String>>()
+        var firstSideIsPlayer = true
+        var currentSideIsPlayer = true
+        var turnIndex = 0
+
         battleLog.forEach { line ->
-            if (line.startsWith("— Ход")) return@forEach
             when {
-                line.contains("Победил игрок") || line.contains("Ты первым") || line.contains("Ты ") ->
-                    leftActions += line
-                line.contains("Победил противник") || line.contains("Противник заметил") || line.contains("Путник") ->
-                    rightActions += line
+                line.contains("Ты первым заметил") -> {
+                    firstSideIsPlayer = true
+                    currentSideIsPlayer = true
+                    sequence += true to line
+                }
+                line.contains("Противник заметил тебя первым") -> {
+                    firstSideIsPlayer = false
+                    currentSideIsPlayer = false
+                    sequence += false to line
+                }
+                line.startsWith("— Ход") -> {
+                    currentSideIsPlayer = if (turnIndex % 2 == 0) firstSideIsPlayer else !firstSideIsPlayer
+                    turnIndex++
+                }
+                line.contains("Победил игрок") -> sequence += true to line
+                line.contains("Победил противник") -> sequence += false to line
+                line.startsWith("⏱") -> Unit
+                else -> sequence += currentSideIsPlayer to line
             }
         }
 
@@ -1867,27 +1885,34 @@ class MainActivity : Activity() {
                 (resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(280)),
                 -2
             )
-            fun startTicker(view: TextView, actions: List<String>) {
-                if (actions.isEmpty()) return
-                var index = 0
+            if (sequence.isNotEmpty()) {
                 val handler = Handler(Looper.getMainLooper())
                 tickerHandlers += handler
+                var index = 0
                 val tick = object : Runnable {
                     override fun run() {
-                        if (!dialog.isShowing) return
-                        view.animate().alpha(0f).setDuration(180).withEndAction {
+                        if (!dialog.isShowing || index >= sequence.size) return
+                        val (playerSide, message) = sequence[index]
+                        leftText.animate().cancel()
+                        rightText.animate().cancel()
+                        leftText.animate().alpha(0f).setDuration(130).withEndAction {
                             if (!dialog.isShowing) return@withEndAction
-                            view.text = actions[index % actions.size]
-                            index++
-                            view.animate().alpha(1f).setDuration(260).start()
-                            handler.postDelayed(this, 2100L)
+                            rightText.animate().alpha(0f).setDuration(130).withEndAction {
+                                if (!dialog.isShowing) return@withEndAction
+                                leftText.text = ""
+                                rightText.text = ""
+                                val activeText = if (playerSide) leftText else rightText
+                                activeText.text = message
+                                activeText.alpha = 0f
+                                activeText.animate().alpha(1f).setDuration(240).start()
+                                index++
+                                handler.postDelayed(this, 1850L)
+                            }.start()
                         }.start()
                     }
                 }
                 handler.postDelayed(tick, 350L)
             }
-            startTicker(leftText, leftActions)
-            startTicker(rightText, rightActions)
         }
         dialog.show()
     }
