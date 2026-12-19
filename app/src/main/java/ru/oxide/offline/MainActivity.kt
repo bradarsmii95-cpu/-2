@@ -1932,10 +1932,20 @@ class MainActivity : Activity() {
         body.addView(label("Нажми на событие, чтобы посмотреть добычу и условия участия.", 11f, false, 0xFF9FB2B8.toInt()).apply { setPadding(0, dp(10), 0, 0) })
         val dialog = AlertDialog.Builder(this).setTitle("СОБЫТИЯ ОСТРОВА").setView(body).setPositiveButton("Закрыть", null).create()
         val handler = Handler(Looper.getMainLooper())
+        var previousAirdropJoined = false
+        var previousHeliShooting = false
         val tick = object : Runnable {
             override fun run() {
                 if (!dialog.isShowing) return
                 val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L
+                if (previousAirdropJoined && !state.airdropJoined && state.airdropActiveUntil == 0L) {
+                    toast("✈️ Аирдроп захвачен. Военный груз отправлен на склад базы.")
+                }
+                if (previousHeliShooting && !state.heliShooting && state.heliHp == 0) {
+                    toast("🚁 Вертолёт сбит! Трофеи отправлены на склад базы.")
+                }
+                previousAirdropJoined = state.airdropJoined
+                previousHeliShooting = state.heliShooting
                 airdropTimer.text = when { state.airdropActiveUntil > now && state.airdropJoined -> "Ты зарегистрирован · до завершения: ${formatEventTime(state.airdropActiveUntil - now)}"; state.airdropActiveUntil > now -> "Контейнер в пути · ${formatEventTime(state.airdropActiveUntil - now)}"; else -> "До следующего сброса: ${formatEventTime(state.airdropNextAt - now)}" }
                 heliTimer.text = when { state.heliActiveUntil > now && state.heliShooting -> "Идёт атака · ${state.heliHp}/300 HP"; state.heliActiveUntil > now -> "В небе · ${formatEventTime(state.heliActiveUntil - now)}"; else -> "До патруля: ${formatEventTime(state.heliNextAt - now)}" }
                 handler.postDelayed(this, 1000L)
