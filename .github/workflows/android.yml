@@ -4,6 +4,7 @@ name: Build Android APK
 # Release 0.1.37: square dark/orange textures for square UI windows, excluding farm tiles and top hub.
 # Release 0.1.38: adaptive dark/orange textures on all standard tiles, preserving farm cards and top hub.
 # Release 0.1.40: fix full-image texture fitting and remove legacy gray tile underlay.
+# Release 0.1.41: replace complete legacy XML backgrounds with the supplied gray CORRODE PNG texture.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
