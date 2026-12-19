@@ -600,9 +600,17 @@ class MainActivity : Activity() {
         render()
     }
 
-    private fun card(title: String, subtitle: String? = null, body: LinearLayout.() -> Unit) {
+    private fun card(title: String, subtitle: String? = null, textured: Boolean = false, body: LinearLayout.() -> Unit) {
         val tones = intArrayOf(0xFF353D43.toInt(), 0xFF39413F.toInt(), 0xFF414044.toInt(), 0xFF45413D.toInt(), 0xFF3B4148.toInt())
         val box = panel(tones[cardTone++ % tones.size])
+        if (textured) {
+            corrodeTileTexture(false)?.let { bitmap ->
+                box.background = android.graphics.drawable.LayerDrawable(arrayOf(
+                    resources.getDrawable(R.drawable.panel_texture, theme),
+                    tileTextureDrawable(bitmap, 175)
+                ))
+            }
+        }
         box.addView(label(title, 16f, true))
         if (subtitle != null) box.addView(label(subtitle, 11f, false, 0xFF9FB2B8.toInt()))
         box.body()
@@ -968,7 +976,7 @@ class MainActivity : Activity() {
     }
 
     private fun showIsland() {
-        card("🏝️ Берег", "Ты на острове. Здесь начинается твоя история.") {
+        card("🏝️ Берег", "Ты на острове. Здесь начинается твоя история.", textured = true) {
             addView(label("Собирай материалы, развивай убежище и следи за запасами. Сохранение работает локально — интернет не нужен.", 14f))
         }
 
@@ -1218,7 +1226,7 @@ class MainActivity : Activity() {
         val bench = store.workbenchLevel()
         val selected = craftSection
         if (selected == null) {
-            card("🛠️ Мастерская", "Выбери раздел крафта") {
+            card("🛠️ Мастерская", "Выбери раздел крафта", textured = true) {
                 addView(label("Уровень верстака: ${if (bench == 0) "не установлен" else "Т$bench"}", 13f, true, 0xFFB8D5D0.toInt()))
             }
             listOf(0, 1, 2, 3).chunked(2).forEach { group ->
@@ -1420,11 +1428,11 @@ class MainActivity : Activity() {
         if(storageCategory!=null) { showStorageCategory(); return }
         // Основные показатели базы вынесены в верхний HUD, здесь оставляем только управление.
         when(store.baseLevel()) {
-            "twig" -> card("🛠️ Улучшение базы") { addActionTile(this,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() } }
-            "wood" -> card("🛠️ Улучшение базы") { addActionTile(this,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов"); render() } }
-            "stone" -> card("🛠️ Улучшение базы") { addActionTile(this,"Металлическое убежище","metal_fragments","2500 металла · 500 камня","⚙️ Улучшить",fullWidth=true) { if(store.spend(mapOf("metal" to 2500,"stone" to 500))) store.upgradeBase("metal") else toast("Не хватает материалов"); render() } }
-            "metal" -> card("🛠️ Улучшение базы") { addActionTile(this,"МВК-убежище","hq_metal_ore","1000 МВК · 500 металла","🛡️ Улучшить",fullWidth=true) { if(store.spend(mapOf("hqm" to 1000,"metal" to 500))) store.upgradeBase("hqm") else toast("Не хватает материалов"); render() } }
-            "hqm" -> card("🛠️ Улучшение базы") { addView(label("Максимальный уровень уже достигнут.")) }
+            "twig" -> card("🛠️ Улучшение базы", textured = true) { addActionTile(this,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() } }
+            "wood" -> card("🛠️ Улучшение базы", textured = true) { addActionTile(this,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов"); render() } }
+            "stone" -> card("🛠️ Улучшение базы", textured = true) { addActionTile(this,"Металлическое убежище","metal_fragments","2500 металла · 500 камня","⚙️ Улучшить",fullWidth=true) { if(store.spend(mapOf("metal" to 2500,"stone" to 500))) store.upgradeBase("metal") else toast("Не хватает материалов"); render() } }
+            "metal" -> card("🛠️ Улучшение базы", textured = true) { addActionTile(this,"МВК-убежище","hq_metal_ore","1000 МВК · 500 металла","🛡️ Улучшить",fullWidth=true) { if(store.spend(mapOf("hqm" to 1000,"metal" to 500))) store.upgradeBase("hqm") else toast("Не хватает материалов"); render() } }
+            "hqm" -> card("🛠️ Улучшение базы", textured = true) { addView(label("Максимальный уровень уже достигнут.")) }
         }
         val selected=baseSection
         if(selected==null) {
