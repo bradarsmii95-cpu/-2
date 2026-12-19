@@ -150,6 +150,12 @@ jobs:
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build signed release APK
         run: gradle --no-daemon assembleRelease
+      - name: Verify APK signature
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
       - uses: actions/upload-artifact@v4
         with:
           name: corrode-release-apk
