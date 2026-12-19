@@ -57,6 +57,7 @@ class MainActivity : Activity() {
     private var storageSide: String = "inventory"
     private var expandedStorageTransferItem: String? = null
     private var mainScrollView: ScrollView? = null
+    private var farmActionDialog: AlertDialog? = null
     private var storageTransferAmount: Int = 1
     private var baseSection: String? = null
     private var craftSection: Int? = null
@@ -342,10 +343,12 @@ class MainActivity : Activity() {
             override fun draw(canvas: Canvas) {
                 val rect = getBounds()
                 if (rect.width() <= 0 || rect.height() <= 0 || bitmap.isRecycled) return
+                // Увеличиваем сам рисунок текстуры, а не растягиваем его по поверхности.
+                // Центрируем увеличенный фрагмент и обрезаем только выходящие за плитку края.
                 val scale = maxOf(
                     rect.width().toFloat() / bitmap.width,
                     rect.height().toFloat() / bitmap.height
-                )
+                ) * 2.35f
                 val drawWidth = bitmap.width * scale
                 val drawHeight = bitmap.height * scale
                 val left = rect.left + (rect.width() - drawWidth) / 2f
@@ -429,6 +432,8 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
+        farmActionDialog?.dismiss()
+        farmActionDialog = null
         timerHandler.removeCallbacks(timerTick)
         timerScheduled = false
         liveTimers.clear()
@@ -625,56 +630,59 @@ class MainActivity : Activity() {
     }
 
     private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, onInfo: (() -> Unit)? = null, body: LinearLayout.() -> Unit) {
-        // Карточка состоит из неизменно квадратной визуальной плитки и отдельного текста/действий снизу.
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, 0)
-        }
+        // На главном экране плитка остаётся чисто визуальной: изображение и меню из трёх точек.
         val square = object : FrameLayout(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val width = MeasureSpec.getSize(widthMeasureSpec)
-                super.onMeasure(
-                    widthMeasureSpec,
-                    MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
-                )
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY))
             }
         }.apply {
             background = corrodeTileBackground()
             clipToOutline = true
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showFarmActions(title, body) }
         }
-        val image = ImageView(this).apply {
+        square.addView(ImageView(this).apply {
             setImageResource(resourceId)
             scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = title
-        }
-        square.addView(image, FrameLayout.LayoutParams(-1, -1))
-        val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7), dp(5), dp(5), dp(5))
-            background = GradientDrawable().apply {
-                setColor(0x990D1418.toInt())
-                cornerRadius = dp(8).toFloat()
+        }, FrameLayout.LayoutParams(-1, -1))
+        if (onInfo != null) {
+            val more = TextView(this).apply {
+                text = "⋮"
+                textSize = 25f
+                gravity = Gravity.CENTER
+                setTextColor(0xFFF0F3F4.toInt())
+                background = GradientDrawable().apply {
+                    setColor(0xCC11191D.toInt())
+                    cornerRadius = dp(9).toFloat()
+                    setStroke(dp(1), 0x667F969C)
+                }
+                contentDescription = "Информация и требования"
+                setOnClickListener { onInfo() }
             }
+            square.addView(more, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.TOP or Gravity.END).apply {
+                setMargins(0, dp(6), dp(6), 0)
+            })
         }
-        heading.addView(label(title, 12f, true), LinearLayout.LayoutParams(0, -2, 1f))
-        if (onInfo != null) heading.addView(TextView(this).apply {
-            text = "⋮"; textSize = 23f; gravity = Gravity.CENTER
-            setTextColor(0xFFE5EDF0.toInt()); setPadding(dp(5), 0, dp(3), 0)
-            background = GradientDrawable().apply { setColor(0x66313D43); cornerRadius = dp(8).toFloat() }
-            setOnClickListener { onInfo() }; contentDescription = "Информация о фарме"
-        }, LinearLayout.LayoutParams(dp(28), dp(28)))
-        square.addView(heading, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
-        tile.addView(square, LinearLayout.LayoutParams(-1, -1))
+        target.addView(square, LinearLayout.LayoutParams(0, -1, 1f).apply {
+            setMargins(dp(3), dp(4), dp(3), dp(4))
+        })
+    }
+
+    private fun showFarmActions(title: String, body: LinearLayout.() -> Unit) {
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(3), dp(3), dp(3), 0)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            body()
         }
-        details.body()
-        tile.addView(details, LinearLayout.LayoutParams(-1, -2))
-        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            setMargins(dp(3), dp(4), dp(3), dp(7))
-        })
+        farmActionDialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(details)
+            .setNegativeButton("Закрыть", null)
+            .create()
+        farmActionDialog?.show()
     }
 
     private fun showFarmInfo(title: String, lines: List<String>) {
@@ -1167,7 +1175,7 @@ class MainActivity : Activity() {
         content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(3), 0, dp(5))
         })
-        content.addView(underwaterRow, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(1), 0, dp(5)) })
+        content.addView(underwaterRow, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(3), 0, dp(5)) })
         action("Открыть рюкзак", "largebackpack") { page = "base"; baseSection = "inventory"; storageSide = "inventory"; storageCategory = "all"; render() }
     }
 
