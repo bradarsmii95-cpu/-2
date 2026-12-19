@@ -17,13 +17,11 @@ on:
     inputs:
       release_version:
         description: "Версия релиза, например 0.1.23"
-        required: true
+        required: false
         type: string
-        default: "0.1.23"
   push:
     branches: [ android-offline-mvp ]
-    tags: [ "v*" ]
-    paths:
+     paths:
       - "app/**"
       - "*.gradle.kts"
       - "gradle.properties"
@@ -47,7 +45,7 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      RELEASE_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      DISPATCH_VERSION: ${{ inputs.release_version }}
       APP_VERSION: "0.1.0"
       APP_VERSION_CODE: ${{ github.run_number }}
     steps:
@@ -176,18 +174,20 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/release-keystore.jks" >> "$GITHUB_ENV"
       - name: Set release version
         id: release_version
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/android-offline-mvp' && startsWith(github.event.head_commit.message, '[release]'))
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            VERSION="${{ inputs.release_version }}"
-          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
+          git fetch --force --tags
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -n "$DISPATCH_VERSION" ]; then
+            VERSION="${DISPATCH_VERSION#v}"
           else
-            VERSION="${RELEASE_COMMIT_MESSAGE#"[release] "}"
-            VERSION="${VERSION#v}"
-            VERSION="${VERSION%% *}"
+            LATEST_TAG="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
+            if [ -z "$LATEST_TAG" ]; then
+              VERSION="0.1.0"
+            else
+              IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST_TAG#v}"
+              PATCH=$((PATCH + 1))
+              VERSION="$MAJOR.$MINOR.$PATCH"
+            fi
           fi
-          test -n "$VERSION" || (echo "Could not parse release version from trigger commit message" && exit 1)
           echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=v$VERSION" >> "$GITHUB_ENV"
@@ -207,8 +207,7 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
       - name: Rename APK for in-app updater
-        if: (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/android-offline-mvp' && startsWith(github.event.head_commit.message, '[release]'))) && env.ANDROID_KEYSTORE_BASE64 != ''
-        run: cp app/build/outputs/apk/release/app-release.apk oxide-offline.apk
+         run: cp app/build/outputs/apk/release/app-release.apk oxide-offline.apk
       - name: Publish GitHub release
         if: (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/android-offline-mvp' && startsWith(github.event.head_commit.message, '[release]'))) && env.ANDROID_KEYSTORE_BASE64 != ''
         uses: softprops/action-gh-release@v2
@@ -219,8 +218,7 @@ jobs:
           generate_release_notes: true
           files: oxide-offline.apk
       - name: Verify published APK asset
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/android-offline-mvp' && startsWith(github.event.head_commit.message, '[release]'))
-        uses: actions/github-script@v7
+         uses: actions/github-script@v7
         env:
           RELEASE_TAG: ${{ steps.release_version.outputs.tag }}
         with:
