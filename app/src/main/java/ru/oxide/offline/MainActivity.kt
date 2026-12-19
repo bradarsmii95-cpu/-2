@@ -389,10 +389,15 @@ class MainActivity : Activity() {
         return android.graphics.drawable.LayerDrawable(arrayOf(base, adaptiveTexture))
     }
 
-    // Фармовые карточки остаются на прежнем фоне и не переводятся на новую текстуру.
+    // Фармовые карточки сохраняют прежнюю текстуру, но получают стандартные скруглённые углы.
     private fun corrodeRectTileBackground(): android.graphics.drawable.Drawable {
-        // Отдельный фон фармовых карточек намеренно не меняем.
-        return resources.getDrawable(R.drawable.tile_texture, theme).mutate()
+        val roundedBase = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(13).toFloat()
+            setColor(0xFF30383D.toInt())
+        }
+        val texture = resources.getDrawable(R.drawable.tile_texture, theme).mutate()
+        return android.graphics.drawable.LayerDrawable(arrayOf(roundedBase, texture))
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
