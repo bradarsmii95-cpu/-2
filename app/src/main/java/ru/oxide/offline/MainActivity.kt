@@ -495,30 +495,43 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, body: LinearLayout.() -> Unit) {
+    private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, onInfo: (() -> Unit)? = null, body: LinearLayout.() -> Unit) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = resources.getDrawable(R.drawable.tile_texture, theme)
         }
-        tile.addView(label(title, 15f, true))
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        heading.addView(label(title, 14f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        if (onInfo != null) heading.addView(TextView(this).apply {
+            text = "⋮"; textSize = 23f; gravity = Gravity.CENTER
+            setTextColor(0xFFE5EDF0.toInt()); setPadding(dp(8), 0, dp(4), 0)
+            background = GradientDrawable().apply { setColor(0x55313D43); cornerRadius = dp(8).toFloat() }
+            setOnClickListener { onInfo() }; contentDescription = "Информация о фарме"
+        }, LinearLayout.LayoutParams(dp(32), dp(30)))
+        tile.addView(heading)
         val image = ImageView(this).apply {
-            setImageResource(resourceId)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply {
-                setColor(0xFF20272B.toInt())
-                cornerRadius = dp(12).toFloat()
-            }
-            clipToOutline = true
-            contentDescription = title
+            setImageResource(resourceId); scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { setColor(0xFF20272B.toInt()); cornerRadius = dp(12).toFloat() }
+            clipToOutline = true; contentDescription = title
         }
-        tile.addView(image, LinearLayout.LayoutParams(-1, dp(104)).apply {
-            setMargins(0, dp(3), 0, dp(7))
-        })
+        tile.addView(image, LinearLayout.LayoutParams(-1, dp(104)).apply { setMargins(0, dp(3), 0, dp(7)) })
         tile.body()
-        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            setMargins(dp(3), dp(4), dp(3), dp(7))
-        })
+        target.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(4), dp(3), dp(7)) })
+    }
+
+    private fun showFarmInfo(title: String, lines: List<String>) {
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
+        lines.forEach { body.addView(label(it, 13f, false, 0xFFE1E9EC.toInt())) }
+        android.app.AlertDialog.Builder(this).setTitle(title).setView(body).setPositiveButton("Закрыть", null).show()
+    }
+
+    private fun showSharkEncounter(defended: Boolean) {
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(6)) }
+        val arena = FrameLayout(this).apply { background = GradientDrawable().apply { setColor(0xFF101A20.toInt()); cornerRadius = dp(9).toFloat(); setStroke(dp(1), 0x665F747B) } }
+        body.addView(arena, LinearLayout.LayoutParams(-1, dp(174)).apply { bottomMargin = dp(10) })
+        body.addView(label(if (defended) "Гарпун сработал! Акулу удалось отогнать. Дополнительное топливо получено." else "Опасная встреча под водой. Гарпуна не оказалось — добыча потеряна.", 13f, true))
+        android.app.AlertDialog.Builder(this).setTitle("ВСТРЕЧА ПОД ВОДОЙ").setView(body).setPositiveButton("Продолжить", null).show()
     }
 
 
@@ -819,7 +832,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(2), 0, dp(2))
         }
-        addFarmTile(farmRow, "🌾 Ресурсы", R.drawable.farm_resources) {
+        addFarmTile(farmRow, "🌾 Фарм", R.drawable.farm_resources, onInfo = { showFarmInfo("ФАРМ · ДОБЫЧА В МИНУТУ", listOf("Дерево: 110–140", "Камень: 80–110", "Металлическая руда: 35–55", "Серная руда: 60–95", "Ткань: 12–20", "МВК-руда: примерно 0,29 за минуту (1 за 3,5 мин.)")) }) {
             addView(label("Добыча материалов", 12f, false, 0xFF9FB2B8.toInt()))
             val started = store.farmStartedAt()
             if (started == 0L) {
@@ -867,7 +880,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        addFarmTile(farmRow, "🛣️ Бочки", R.drawable.farm_barrels) {
+        addFarmTile(farmRow, "🛣️ Фарм дороги", R.drawable.farm_barrels, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс хазмата: 10%", "Шанс акваланга: 10%")) }) {
             addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val started = store.roadStartedAt()
@@ -904,7 +917,7 @@ class MainActivity : Activity() {
                 addView(label("Скрап, ткань, топливо и редкие находки", 11f, false, 0xFF9FB2B8.toInt()))
             }
         }
-        addFarmTile(farmRow, "☢️ Вылазка на РТ", R.drawable.farm_resources) {
+        addFarmTile(farmRow, "☢️ Вылазка на РТ", R.drawable.farm_resources, onInfo = { showFarmInfo("РТ · ШАНСЫ РЕДКОГО ЛУТА", listOf("ЗЕЛЁНАЯ: синяя карта — гарантированно; дорожные знаки — 1–2.", "СИНЯЯ: красная карта — гарантированно; корпус ПЭ/СМГ — по 50% (хотя бы один гарантирован); подводный костюм — 25%.", "КРАСНАЯ: корпус винтовки — 40%; С4 — 10%; ракета — 15% при невыпадении С4; большая печь — 25%.")) }) {
             addView(label("Цветные комнаты и военные ящики", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val dangerUntil = store.radDeadline()
@@ -951,6 +964,39 @@ class MainActivity : Activity() {
                 if (!hasCard) addView(label("Нужна зелёная, синяя или красная карта.", 11f, false, 0xFF9FB2B8.toInt()))
             }
         }
+        val underwaterRow = tileRow()
+        addFarmTile(underwaterRow, "🌊 Подводный фарм", R.drawable.farm_barrels, onInfo = {
+            showFarmInfo("ПОДВОДНЫЙ ФАРМ · ЗА ВЫЛАЗКУ", listOf("Скрап: 30–60", "Ткань: 20–50", "Топливо: 15–45", "Труба: 35%", "Зелёная карта: 15%", "Хазмат: 10%", "Дорожный знак: 15%"))
+        }) {
+            addView(label("Вылазка на 1 минуту · нужен акваланг", 12f, false, 0xFF9FB2B8.toInt()))
+            val now = System.currentTimeMillis() / 1000L
+            val started = store.underwaterStartedAt()
+            val ready = store.underwaterReadyAt()
+            if (started > 0L) {
+                addLiveTimer(this, 12f, true) { "До возвращения: " + (60L - (System.currentTimeMillis() / 1000L - started)).coerceAtLeast(0L) + " сек." }
+                if (now - started >= 60L) addCompactButton(this, "Забрать добычу", "largebackpack") {
+                    val result = store.claimUnderwater()
+                    render()
+                    if (result == null) toast("Вылазка ещё не завершена")
+                    else { showLootFeed(result.first); if (result.second) showSharkEncounter(true) }
+                }
+            } else if (ready > now) {
+                addLiveTimer(this, 12f, true) { "Отдых: " + (store.underwaterReadyAt() - System.currentTimeMillis() / 1000L).coerceAtLeast(0L) + " сек." }
+            } else if (store.amount("diving_tank") <= 0) {
+                addView(label("Для входа нужен акваланг.", 11f, true, 0xFFFFB45C.toInt()))
+            } else {
+                addCompactButton(this, "🤿 Начать подводный фарм") {
+                    when (store.startUnderwater()) {
+                        "started" -> toast("Подводная вылазка началась")
+                        "no_tank" -> toast("Нужен акваланг")
+                        "cooldown" -> toast("Подводный фарм ещё восстанавливается")
+                        else -> toast("Сначала заверши текущую вылазку")
+                    }
+                    render()
+                }
+            }
+        }
+        content.addView(underwaterRow, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(1), 0, dp(5)) })
         content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(3), 0, dp(5))
         })
