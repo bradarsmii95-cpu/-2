@@ -1993,11 +1993,9 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
                     isEnabled = !outing
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(if (text == "Всё") 0xFF9A5A2D.toInt() else 0xFF46565D.toInt())
-                        setStroke(dp(1), 0xAA9FB2B8.toInt())
-                    }
+                    // Кнопки выбора количества в складе используют ту же текстуру,
+                    // что и остальные действия раздела «База».
+                    background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
                     setOnClickListener {
                         if (!outing) {
                             if (store.moveItem(id, amount.coerceIn(1, available), false)) {
