@@ -297,9 +297,12 @@ class MainActivity : Activity() {
             setColor(if (selected) 0x663B2B20 else 0x66434B50)
             setStroke(dp(if (selected) 2 else 1), if (selected) 0x99FF8738.toInt() else 0x5577868B)
         }
-        val textureId = if (selected) R.drawable.corrode_square_orange else R.drawable.corrode_square_dark
-        val source = BitmapFactory.decodeResource(resources, textureId) ?: return shape
-        val overlay = tileTextureDrawable(source, if (selected) 168 else 148)
+        val source = corrodeTileTexture(selected) ?: return shape
+        // Как в прежней навигации: вся текстура занимает всю кнопку, без вырезания полосы.
+        val overlay = BitmapDrawable(resources, source).apply {
+            alpha = if (selected) 168 else 148
+            gravity = Gravity.FILL
+        }
         return android.graphics.drawable.LayerDrawable(arrayOf(shape, overlay))
     }
 
@@ -340,17 +343,9 @@ class MainActivity : Activity() {
             override fun draw(canvas: Canvas) {
                 val rect = getBounds()
                 if (rect.width() <= 0 || rect.height() <= 0 || bitmap.isRecycled) return
-                // Увеличиваем сам рисунок текстуры, а не растягиваем его по поверхности.
-                // Центрируем увеличенный фрагмент и обрезаем только выходящие за плитку края.
-                // Масштабируем ровно до заполнения фона плитки, без лишнего зума.
-                val scale = maxOf(
-                    rect.width().toFloat() / bitmap.width,
-                    rect.height().toFloat() / bitmap.height
-                )
-                val drawWidth = bitmap.width * scale
-                val drawHeight = bitmap.height * scale
-                val left = rect.left + (rect.width() - drawWidth) / 2f
-                val top = rect.top + (rect.height() - drawHeight) / 2f
+                // Вписываем всё исходное изображение ровно в bounds поверхности.
+                // Не вырезаем центральный фрагмент: рисунок целиком виден на каждой кнопке и плитке.
+                val destination = android.graphics.RectF(rect)
                 val clip = android.graphics.Path().apply {
                     addRoundRect(
                         android.graphics.RectF(rect),
@@ -361,7 +356,7 @@ class MainActivity : Activity() {
                 }
                 val save = canvas.save()
                 canvas.clipPath(clip)
-                canvas.drawBitmap(bitmap, null, android.graphics.RectF(left, top, left + drawWidth, top + drawHeight), paint)
+                canvas.drawBitmap(bitmap, null, destination, paint)
                 canvas.restoreToCount(save)
             }
 
@@ -406,25 +401,18 @@ class MainActivity : Activity() {
             @Deprecated("Deprecated in Java")
             override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
         }
-        return android.graphics.drawable.LayerDrawable(
-            arrayOf(resources.getDrawable(R.drawable.tile_texture, theme), adaptiveTexture)
-        )
+        val base = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(13).toFloat()
+            setColor(0xFF30383D.toInt())
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(base, adaptiveTexture))
     }
 
-    // Исключения: фармовые карточки и прочие прямоугольные блоки остаются на прежней текстуре.
+    // Фармовые карточки остаются на прежнем фоне и не переводятся на новую текстуру.
     private fun corrodeRectTileBackground(): android.graphics.drawable.Drawable {
-        val textureStates = android.graphics.drawable.StateListDrawable().apply {
-            corrodeTileTexture(true)?.let { bitmap ->
-                addState(intArrayOf(android.R.attr.state_pressed), tileTextureDrawable(bitmap, 190))
-                addState(intArrayOf(android.R.attr.state_focused), tileTextureDrawable(bitmap, 105))
-            }
-            corrodeTileTexture(false)?.let { bitmap ->
-                addState(intArrayOf(), tileTextureDrawable(bitmap, 175))
-            }
-        }
-        return android.graphics.drawable.LayerDrawable(
-            arrayOf(resources.getDrawable(R.drawable.tile_texture, theme), textureStates)
-        )
+        // Отдельный фон фармовых карточек намеренно не меняем.
+        return resources.getDrawable(R.drawable.tile_texture, theme).mutate()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -433,7 +421,15 @@ class MainActivity : Activity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = resources.getDrawable(R.drawable.panel_texture, theme)
+            val base = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(13).toFloat()
+                setColor(color)
+            }
+            val texture = corrodeTileTexture(false)
+            background = if (texture != null) {
+                android.graphics.drawable.LayerDrawable(arrayOf(base, tileTextureDrawable(texture, 175)))
+            } else base
         }
 
     private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
