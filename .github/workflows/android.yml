@@ -1,5 +1,5 @@
 name: Build Android APK
-# Release workflow dispatch fallback: release commits are triggered from this workflow file.
+# Release workflow dispatch fallback: release commits are triggered through the Contents API push event.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
