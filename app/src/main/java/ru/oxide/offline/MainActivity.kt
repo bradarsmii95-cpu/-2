@@ -323,7 +323,10 @@ class MainActivity : Activity() {
     private fun corrodeTileTexture(selected: Boolean): Bitmap? {
         if (selected) {
             corrodeOrangeTileBitmap?.let { return it }
-            return BitmapFactory.decodeResource(resources, R.drawable.corrode_square_orange)?.also {
+            val options = BitmapFactory.Options().apply {
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            return BitmapFactory.decodeResource(resources, R.drawable.corrode_oxidised_iron_2k_orange, options)?.also {
                 corrodeOrangeTileBitmap = it
             }
         }
