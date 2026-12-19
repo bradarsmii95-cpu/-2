@@ -1814,7 +1814,14 @@ class MainActivity : Activity() {
                 line.contains("Победил игрок") -> sequence += true to line
                 line.contains("Победил противник") -> sequence += false to line
                 line.startsWith("⏱") -> Unit
-                else -> sequence += currentSideIsPlayer to line
+                else -> {
+                    val messageSideIsPlayer = when {
+                        line.contains("Ты использовал") -> true
+                        line.contains("Путник") || line.contains("Противник") -> false
+                        else -> currentSideIsPlayer
+                    }
+                    sequence += messageSideIsPlayer to line
+                }
             }
         }
 
