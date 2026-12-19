@@ -530,7 +530,7 @@ class MainActivity : Activity() {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(6)) }
         val arena = FrameLayout(this).apply { background = GradientDrawable().apply { setColor(0xFF101A20.toInt()); cornerRadius = dp(9).toFloat(); setStroke(dp(1), 0x665F747B) } }
         body.addView(arena, LinearLayout.LayoutParams(-1, dp(174)).apply { bottomMargin = dp(10) })
-        body.addView(label(if (defended) "Гарпун сработал! Акулу удалось отогнать. Дополнительное топливо получено." else "Опасная встреча под водой. Гарпуна не оказалось — добыча потеряна.", 13f, true))
+        body.addView(label(if (defended) "Гарпун сработал! Акулу удалось отогнать. Дополнительное топливо получено." else "Опасная встреча под водой. Гарпуна не оказалось — дополнительная добыча не получена.", 13f, true))
         android.app.AlertDialog.Builder(this).setTitle("ВСТРЕЧА ПОД ВОДОЙ").setView(body).setPositiveButton("Продолжить", null).show()
     }
 
@@ -978,7 +978,7 @@ class MainActivity : Activity() {
                     val result = store.claimUnderwater()
                     render()
                     if (result == null) toast("Вылазка ещё не завершена")
-                    else { showLootFeed(result.first); if (result.second) showSharkEncounter(true) }
+                    else { showLootFeed(result.first); if (result.second) showSharkEncounter(result.third) }
                 }
             } else if (ready > now) {
                 addLiveTimer(this, 12f, true) { "Отдых: " + (store.underwaterReadyAt() - System.currentTimeMillis() / 1000L).coerceAtLeast(0L) + " сек." }
