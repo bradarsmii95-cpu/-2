@@ -1603,7 +1603,7 @@ class MainActivity : Activity() {
             val sulfurLoad = minOf(200, store.storageAmount("ore_sulfur"), store.storageAmount("wood"))
             val hqmLoad = minOf(20, store.storageAmount("ore_hqm"), store.storageAmount("wood") / 10)
             val coalLoad = minOf(200, store.storageAmount("wood"))
-            val tiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val tiles = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
             fun furnaceTile(title: String, iconKey: String, topText: String, topMode: String, topAmount: Int, bottomText: String, bottomMode: String, bottomAmount: Int) {
                 val tile = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
