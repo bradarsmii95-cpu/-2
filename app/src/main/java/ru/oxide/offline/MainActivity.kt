@@ -1612,7 +1612,7 @@ class MainActivity : Activity() {
                     background = corrodeTileBackground()
                 }
                 val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
-                tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(58)))
+                tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(40)))
                 tile.addView(label(title, 10f, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
                 fun actionButton(text: String, mode: String, amount: Int) {
                     tile.addView(button(text) {
@@ -1622,9 +1622,9 @@ class MainActivity : Activity() {
                         render()
                     }.apply {
                         textSize = 8f; minWidth = 0; minimumWidth = 0
-                        minHeight = dp(36); minimumHeight = dp(36)
+                        minHeight = dp(30); minimumHeight = dp(30)
                         setPadding(dp(2), 0, dp(2), 0)
-                    }, LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
+                    }, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
                 }
                 actionButton(topText, topMode, topAmount)
                 actionButton(bottomText, bottomMode, bottomAmount)
