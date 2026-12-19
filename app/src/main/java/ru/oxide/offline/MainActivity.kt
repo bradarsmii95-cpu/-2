@@ -273,11 +273,9 @@ class MainActivity : Activity() {
             setStroke(dp(if (selected) 2 else 1), if (selected) 0x99FF8738.toInt() else 0x5577868B)
         }
         val source = corrodeTileTexture(selected) ?: return shape
-        // Как в прежней навигации: вся текстура занимает всю кнопку, без вырезания полосы.
-        val overlay = BitmapDrawable(resources, source).apply {
-            alpha = if (selected) 220 else 205
-            gravity = Gravity.FILL
-        }
+        // Текстура нижней панели обрезается по скруглённой форме кнопки,
+        // чтобы оранжевое выбранное состояние не имело острых углов.
+        val overlay = tileTextureDrawable(source, if (selected) 220 else 205)
         val outline = GradientDrawable().apply {
             setShape(GradientDrawable.RECTANGLE)
             cornerRadius = dp(11).toFloat()
