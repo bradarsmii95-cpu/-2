@@ -965,8 +965,8 @@ class MainActivity : Activity() {
             }
         }
         val underwaterRow = tileRow()
-        addFarmTile(underwaterRow, "🌊 Подводный фарм", R.drawable.farm_barrels, onInfo = {
-            showFarmInfo("ПОДВОДНЫЙ ФАРМ · ЗА ВЫЛАЗКУ", listOf("Скрап: 30–60", "Ткань: 20–50", "Топливо: 15–45", "Труба: 35%", "Зелёная карта: 15%", "Хазмат: 10%", "Дорожный знак: 15%"))
+        addFarmTile(underwaterRow, "🌊 Подводный фарм", itemIconDrawable("diving_tank").takeIf { it != 0 } ?: R.drawable.farm_barrels, onInfo = {
+            showFarmInfo("ПОДВОДНЫЙ ФАРМ · ЗА ВЫЛАЗКУ", listOf("Скрап: 30–60", "Ткань: 20–50", "Топливо: 15–45"))
         }) {
             addView(label("Вылазка на 1 минуту · нужен акваланг", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
