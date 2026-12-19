@@ -334,8 +334,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        titleRow.addView(label(if (page == "base") "БАЗА" else "Mini Rust", 24f, true),
-            LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(label(if (page == "base") "БАЗА" else "CORRODE", 24f, true).apply {
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         val eventsButton = TextView(this).apply {
             text = "📡"
             textSize = 22f
