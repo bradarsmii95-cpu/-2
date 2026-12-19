@@ -1,0 +1,2 @@
+# Pinned image-processing tooling for CORRODE assets (not Android runtime dependencies)
+agentbrush==0.4.0
