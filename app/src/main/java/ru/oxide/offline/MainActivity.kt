@@ -336,6 +336,16 @@ class MainActivity : Activity() {
         }
         titleRow.addView(label(if (page == "base") "БАЗА" else "Mini Rust", 24f, true),
             LinearLayout.LayoutParams(0, -2, 1f))
+        val eventsButton = TextView(this).apply {
+            text = "📡"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            contentDescription = "События острова"
+            background = resources.getDrawable(R.drawable.button_outline_texture, theme)
+            setOnClickListener { showEventsDialog() }
+        }
+        titleRow.addView(eventsButton, LinearLayout.LayoutParams(dp(44), dp(40)).apply { rightMargin = dp(5) })
         val settingsButton = TextView(this).apply {
             text = "⚙"
             textSize = 25f
@@ -1891,6 +1901,76 @@ class MainActivity : Activity() {
         else -> itemNames[id] ?: id
     }
 
+    private fun formatEventTime(seconds: Long): String {
+        val safe = seconds.coerceAtLeast(0L)
+        val hours = safe / 3600L
+        val minutes = (safe % 3600L) / 60L
+        val secs = safe % 60L
+        return if (hours > 0) String.format("%02d:%02d:%02d", hours, minutes, secs) else String.format("%02d:%02d", minutes, secs)
+    }
+
+    private fun showEventsDialog() {
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
+        val airdropCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = resources.getDrawable(R.drawable.tile_texture, theme) }
+        val airdropIcon = label("✈️", 28f, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(0xFF27343A.toInt()); cornerRadius = dp(8).toFloat(); setStroke(dp(1), 0x667F969C) } }
+        airdropCard.addView(airdropIcon, LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(12) })
+        val airdropTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val airdropTimer = label("Загрузка таймера…", 13f, true, 0xFFE9C78E.toInt())
+        airdropTexts.addView(label("АИРДРОП", 15f, true, Color.WHITE)); airdropTexts.addView(airdropTimer)
+        airdropCard.addView(airdropTexts, LinearLayout.LayoutParams(0, -2, 1f))
+        airdropCard.setOnClickListener { showAirdropDetails() }
+        body.addView(airdropCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        val heliCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = resources.getDrawable(R.drawable.tile_texture, theme) }
+        val heliIcon = label("🚁", 28f, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(0xFF27343A.toInt()); cornerRadius = dp(8).toFloat(); setStroke(dp(1), 0x667F969C) } }
+        heliCard.addView(heliIcon, LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(12) })
+        val heliTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val heliTimer = label("Загрузка таймера…", 13f, true, 0xFFE9C78E.toInt())
+        heliTexts.addView(label("БОЕВОЙ ВЕРТОЛЁТ", 15f, true, Color.WHITE)); heliTexts.addView(heliTimer)
+        heliCard.addView(heliTexts, LinearLayout.LayoutParams(0, -2, 1f))
+        heliCard.setOnClickListener { showHeliDetails() }
+        body.addView(heliCard, LinearLayout.LayoutParams(-1, -2))
+        body.addView(label("Нажми на событие, чтобы посмотреть добычу и условия участия.", 11f, false, 0xFF9FB2B8.toInt()).apply { setPadding(0, dp(10), 0, 0) })
+        val dialog = AlertDialog.Builder(this).setTitle("СОБЫТИЯ ОСТРОВА").setView(body).setPositiveButton("Закрыть", null).create()
+        val handler = Handler(Looper.getMainLooper())
+        val tick = object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing) return
+                val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L
+                airdropTimer.text = when { state.airdropActiveUntil > now && state.airdropJoined -> "Ты зарегистрирован · до завершения: ${formatEventTime(state.airdropActiveUntil - now)}"; state.airdropActiveUntil > now -> "Контейнер в пути · ${formatEventTime(state.airdropActiveUntil - now)}"; else -> "До следующего сброса: ${formatEventTime(state.airdropNextAt - now)}" }
+                heliTimer.text = when { state.heliActiveUntil > now && state.heliShooting -> "Идёт атака · ${state.heliHp}/300 HP"; state.heliActiveUntil > now -> "В небе · ${formatEventTime(state.heliActiveUntil - now)}"; else -> "До патруля: ${formatEventTime(state.heliNextAt - now)}" }
+                handler.postDelayed(this, 1000L)
+            }
+        }
+        dialog.setOnDismissListener { handler.removeCallbacksAndMessages(null) }
+        dialog.show(); tick.run()
+    }
+
+    private fun showAirdropDetails() {
+        val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L; val active = state.airdropActiveUntil > now
+        val message = "Военный контейнер появляется каждые 5 часов. Активная фаза длится 3 минуты. Если зарегистрироваться до завершения события, награда автоматически поступит на склад базы.\n\n" +
+            "ГАРАНТИРОВАНО:\n• Скрап: 150–300\n• Пистолетные патроны: 20–40\n• Патроны 5.56: 20–40\n\n" +
+            "СЛУЧАЙНЫЙ ДРОП:\n• СМГ — 50% / ПЭшка — 50%\n• Броня дорожных знаков — 70% / МВК-броня — 30%\n• Взрывчатка — 20%; внутри этого шанса С4 и ракета — по 50% (по 10% от общего броска)."
+        val dialog = AlertDialog.Builder(this).setTitle("✈️ АИРДРОП").setMessage(message).setNegativeButton("Назад", null).setPositiveButton(if (state.airdropJoined) "Уже зарегистрирован" else "Бежать к контейнеру", null).create()
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (!active) toast("Аирдроп сейчас не активен") else when (store.joinAirdrop()) { "joined" -> toast("🏃 Ты зарегистрировался на аирдроп. Награда поступит после завершения события."); "busy" -> toast("Сначала вернись с текущей вылазки"); else -> toast("Не удалось присоединиться к событию") }
+            dialog.dismiss()
+        } }
+        dialog.show()
+    }
+
+    private fun showHeliDetails() {
+        val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L; val active = state.heliActiveUntil > now
+        val message = "Патрульный вертолёт появляется каждые 6 часов. Прочность — 300 HP.\n\n" +
+            "ДЛЯ АТАКИ:\n• Нужен экипированный АК-47\n• Нужны патроны 5.56\n• Автоматический огонь: 5 патронов каждые 3 секунды, каждый патрон снимает 1 HP\n• Во время атаки вертолёт не улетает. При прекращении огня таймер ухода запускается заново на 3 минуты.\n\n" +
+            "НАГРАДА ЗА СБИТИЕ:\n• Скрап: 300–600\n• МВК: 150–250\n• Патроны 5.56: 100–200\n• Ракета или С4: 50/50\n• Автоматическая турель: 50%\n\nНаграда поступает на склад базы."
+        val actionLabel = when { !active -> "Закрыть"; state.heliShooting -> "Прекратить огонь"; state.equippedWeapon != "ak47" && store.amount("ak47") > 0 -> "Экипировать АК-47"; state.equippedWeapon != "ak47" -> "Нужен АК-47"; state.heliAmmo <= 0 -> "Нет патронов"; else -> "Открыть огонь" }
+        val dialog = AlertDialog.Builder(this).setTitle("🚁 БОЕВОЙ ВЕРТОЛЁТ").setMessage(message).setNegativeButton("Назад", null).setPositiveButton(actionLabel, null).create()
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            when { !active -> toast("Вертолёт сейчас не активен"); state.heliShooting -> { store.stopHeliAttack(); toast("Огонь прекращён. Вертолёт останется ещё на 3 минуты.") }; state.equippedWeapon != "ak47" && store.amount("ak47") > 0 -> { store.setEquippedWeapon("ak47"); toast("АК-47 экипирован") }; state.equippedWeapon != "ak47" -> toast("Сначала получи АК-47"); state.heliAmmo <= 0 -> toast("Нужны патроны 5.56"); else -> when (store.startHeliAttack()) { "started" -> toast("🔥 Огонь открыт!"); "no_ak" -> toast("Экипируй АК-47"); "no_ammo" -> toast("Нет патронов 5.56"); else -> toast("Атака уже идёт или событие завершено") } }
+            dialog.dismiss(); render()
+        } }
+        dialog.show()
+    }
     private fun showSettingsDialog() {
         val prefs = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
         val musicValue = prefs.getInt("background_music_volume", 70).coerceIn(0, 100)
