@@ -855,7 +855,7 @@ class MainActivity : Activity() {
                 setImageResource(R.drawable.ic_item_placeholder)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(66)))
+            }, LinearLayout.LayoutParams(-1, dp(80)))
         }
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
@@ -983,7 +983,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(42)))
+        }, LinearLayout.LayoutParams(-1, dp(52)))
         tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(label(detail, 9f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
