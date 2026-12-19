@@ -321,29 +321,63 @@ class MainActivity : Activity() {
     private fun corrodeTileTexture(selected: Boolean): Bitmap? {
         if (selected) {
             corrodeOrangeTileBitmap?.let { return it }
-            val source = BitmapFactory.decodeResource(resources, R.drawable.corrode_orange_texture) ?: return null
-            return Bitmap.createBitmap(source, 160, 520, 900, 190).also {
+            return BitmapFactory.decodeResource(resources, R.drawable.corrode_orange_texture)?.also {
                 corrodeOrangeTileBitmap = it
-                source.recycle()
             }
         }
         corrodeGrayTileBitmap?.let { return it }
-        val source = BitmapFactory.decodeResource(resources, R.drawable.corrode_gray_texture) ?: return null
-        return Bitmap.createBitmap(source, 138, 480, 892, 185).also {
+        return BitmapFactory.decodeResource(resources, R.drawable.corrode_gray_texture)?.also {
             corrodeGrayTileBitmap = it
-            source.recycle()
         }
     }
 
-    // Текстура лежит на самой плашке; исходные предметные иконки остаются нетронутыми.
+    // Рисуем исходную текстуру целиком с сохранением пропорций: без узкой обрезки и растяжения.
+    private fun tileTextureDrawable(bitmap: Bitmap, opacity: Int): android.graphics.drawable.Drawable =
+        object : android.graphics.drawable.Drawable() {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                alpha = opacity
+            }
+
+            override fun draw(canvas: Canvas) {
+                val bounds = bounds
+                if (bounds.width() <= 0 || bounds.height() <= 0 || bitmap.isRecycled) return
+                val scale = maxOf(
+                    bounds.width().toFloat() / bitmap.width,
+                    bounds.height().toFloat() / bitmap.height
+                )
+                val drawWidth = bitmap.width * scale
+                val drawHeight = bitmap.height * scale
+                val left = bounds.left + (bounds.width() - drawWidth) / 2f
+                val top = bounds.top + (bounds.height() - drawHeight) / 2f
+                val clip = android.graphics.Path().apply {
+                    addRoundRect(
+                        android.graphics.RectF(bounds),
+                        dp(13).toFloat(),
+                        dp(13).toFloat(),
+                        android.graphics.Path.Direction.CW
+                    )
+                }
+                val save = canvas.save()
+                canvas.clipPath(clip)
+                canvas.drawBitmap(bitmap, null, android.graphics.RectF(left, top, left + drawWidth, top + drawHeight), paint)
+                canvas.restoreToCount(save)
+            }
+
+            override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+        }
+
+    // Текстура закрывает всю плитку, включая верхнюю кромку; иконки предметов не меняются.
     private fun corrodeTileBackground(): android.graphics.drawable.Drawable {
         val textureStates = android.graphics.drawable.StateListDrawable().apply {
             corrodeTileTexture(true)?.let { bitmap ->
-                addState(intArrayOf(android.R.attr.state_pressed), BitmapDrawable(resources, bitmap).apply { alpha = 168; gravity = Gravity.FILL })
-                addState(intArrayOf(android.R.attr.state_focused), BitmapDrawable(resources, bitmap).apply { alpha = 92; gravity = Gravity.FILL })
+                addState(intArrayOf(android.R.attr.state_pressed), tileTextureDrawable(bitmap, 190))
+                addState(intArrayOf(android.R.attr.state_focused), tileTextureDrawable(bitmap, 105))
             }
             corrodeTileTexture(false)?.let { bitmap ->
-                addState(intArrayOf(), BitmapDrawable(resources, bitmap).apply { alpha = 148; gravity = Gravity.FILL })
+                addState(intArrayOf(), tileTextureDrawable(bitmap, 175))
             }
         }
         return android.graphics.drawable.LayerDrawable(
