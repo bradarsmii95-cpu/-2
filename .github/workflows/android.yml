@@ -69,13 +69,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Install house-tier HUD backgrounds
+      - name: Install CORRODE house-tier backgrounds
         run: |
+          git fetch --no-tags origin "refs/heads/загруженные-файлы:refs/remotes/origin/загруженные-файлы"
           mkdir -p app/src/main/res/drawable-nodpi
-          cp interface.home_wood.jpg app/src/main/res/drawable-nodpi/home_wood.jpg
-          cp interface.home_stone.jpg app/src/main/res/drawable-nodpi/home_stone.jpg
-          cp interface.home_iron.jpg app/src/main/res/drawable-nodpi/home_iron.jpg
-          cp interface.home_mwk.jpg app/src/main/res/drawable-nodpi/home_mwk.jpg
+          git show "refs/remotes/origin/загруженные-файлы:соломенная.jpeg" > app/src/main/res/drawable-nodpi/home_straw.jpg
+          git show "refs/remotes/origin/загруженные-файлы:деревянная.jpeg" > app/src/main/res/drawable-nodpi/home_wood.jpg
+          git show "refs/remotes/origin/загруженные-файлы:каменная.jpg" > app/src/main/res/drawable-nodpi/home_stone.jpg
+          git show "refs/remotes/origin/загруженные-файлы:железная.jpg" > app/src/main/res/drawable-nodpi/home_iron.jpg
+          git show "refs/remotes/origin/загруженные-файлы:МВКашная.jpeg" > app/src/main/res/drawable-nodpi/home_mwk.jpg
+          test -s app/src/main/res/drawable-nodpi/home_straw.jpg
+          test -s app/src/main/res/drawable-nodpi/home_wood.jpg
+          test -s app/src/main/res/drawable-nodpi/home_stone.jpg
+          test -s app/src/main/res/drawable-nodpi/home_iron.jpg
+          test -s app/src/main/res/drawable-nodpi/home_mwk.jpg
       - name: Install item, component and resource icons
         run: |
           python -m pip install --quiet Pillow

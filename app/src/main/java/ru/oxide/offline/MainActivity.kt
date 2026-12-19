@@ -278,11 +278,12 @@ class MainActivity : Activity() {
 
     private fun tierHudBackground(): android.graphics.drawable.Drawable? {
         val resourceName = when (store.baseLevel()) {
+            "straw" -> "home_straw"
             "wood" -> "home_wood"
             "stone" -> "home_stone"
             "metal" -> "home_iron"
             "hqm" -> "home_mwk"
-            else -> "home_wood"
+            else -> "home_straw"
         }
         val resourceId = resources.getIdentifier(resourceName, "drawable", packageName)
         if (resourceId == 0) return null
