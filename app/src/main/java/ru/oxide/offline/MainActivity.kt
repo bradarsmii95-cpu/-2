@@ -313,37 +313,40 @@ class MainActivity : Activity() {
         return Bitmap.createBitmap(source, safeX, safeY, safeW, safeH)
     }
 
-    private fun applyCorrodeTexture(view: ImageView, resourceId: Int, selected: Boolean = false) {
-        try {
-            val drawable = resources.getDrawable(resourceId, theme).mutate()
-            val w = drawable.intrinsicWidth.coerceAtLeast(dp(24)).coerceAtMost(256)
-            val h = drawable.intrinsicHeight.coerceAtLeast(dp(24)).coerceAtMost(256)
-            val source = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            Canvas(source).also { canvas ->
-                drawable.setBounds(0, 0, w, h)
-                drawable.draw(canvas)
+    private var corrodeGrayTileBitmap: Bitmap? = null
+    private var corrodeOrangeTileBitmap: Bitmap? = null
+
+    private fun corrodeTileTexture(selected: Boolean): Bitmap? {
+        if (selected) {
+            corrodeOrangeTileBitmap?.let { return it }
+            val source = BitmapFactory.decodeResource(resources, R.drawable.corrode_orange_texture) ?: return null
+            return Bitmap.createBitmap(source, 160, 520, 900, 190).also {
+                corrodeOrangeTileBitmap = it
+                source.recycle()
             }
-            val textureId = if (selected) R.drawable.corrode_orange_texture else R.drawable.corrode_gray_texture
-            val textureSource = BitmapFactory.decodeResource(resources, textureId) ?: return
-            val texture = if (selected) {
-                Bitmap.createBitmap(textureSource, 160, 520, 900, 190)
-            } else {
-                Bitmap.createBitmap(textureSource, 138, 480, 892, 185)
-            }
-            val output = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(output)
-            canvas.drawBitmap(source, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-            }
-            canvas.drawBitmap(texture, null, Rect(0, 0, w, h), paint)
-            paint.xfermode = null
-            view.setImageBitmap(output)
-            view.imageAlpha = 168
-        } catch (_: Exception) {
-            view.setImageResource(resourceId)
-            view.imageAlpha = 255
         }
+        corrodeGrayTileBitmap?.let { return it }
+        val source = BitmapFactory.decodeResource(resources, R.drawable.corrode_gray_texture) ?: return null
+        return Bitmap.createBitmap(source, 138, 480, 892, 185).also {
+            corrodeGrayTileBitmap = it
+            source.recycle()
+        }
+    }
+
+    // Текстура лежит на самой плашке; исходные предметные иконки остаются нетронутыми.
+    private fun corrodeTileBackground(): android.graphics.drawable.Drawable {
+        val textureStates = android.graphics.drawable.StateListDrawable().apply {
+            corrodeTileTexture(true)?.let { bitmap ->
+                addState(intArrayOf(android.R.attr.state_pressed), BitmapDrawable(resources, bitmap).apply { alpha = 92; gravity = Gravity.FILL })
+                addState(intArrayOf(android.R.attr.state_focused), BitmapDrawable(resources, bitmap).apply { alpha = 92; gravity = Gravity.FILL })
+            }
+            corrodeTileTexture(false)?.let { bitmap ->
+                addState(intArrayOf(), BitmapDrawable(resources, bitmap).apply { alpha = 82; gravity = Gravity.FILL })
+            }
+        }
+        return android.graphics.drawable.LayerDrawable(
+            arrayOf(corrodeTileBackground(), textureStates)
+        )
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -385,9 +388,7 @@ class MainActivity : Activity() {
         }
 
     private fun texturedIconDrawable(resourceId: Int, selected: Boolean = false): android.graphics.drawable.Drawable {
-        val image = ImageView(this)
-        applyCorrodeTexture(image, resourceId, selected)
-        return image.drawable?.mutate() ?: resources.getDrawable(resourceId, theme).mutate()
+        return resources.getDrawable(resourceId, theme).mutate()
     }
 
     private fun render() {
@@ -461,14 +462,12 @@ class MainActivity : Activity() {
             if (benchLevel > 0 && benchIcon != 0) {
                 benchRow.addView(ImageView(this).apply {
                     setImageResource(benchIcon)
-                    applyCorrodeTexture(this, benchIcon)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = "Верстак Т$benchLevel"
                 }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { setMargins(0, 0, dp(6), 0) })
             } else {
                 benchRow.addView(ImageView(this).apply {
                     setImageResource(R.drawable.ic_item_placeholder)
-                    applyCorrodeTexture(this, R.drawable.ic_item_placeholder)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = "Верстак не установлен"
                 }, LinearLayout.LayoutParams(dp(24), dp(24)))
@@ -598,7 +597,7 @@ class MainActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            background = corrodeTileBackground()
         }
         val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         heading.addView(label(title, 14f, true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -667,7 +666,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(7), dp(8), dp(7))
-            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            background = corrodeTileBackground()
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
@@ -676,14 +675,12 @@ class MainActivity : Activity() {
         if (iconId != 0) {
             tile.addView(ImageView(this).apply {
                 setImageResource(iconId)
-                applyCorrodeTexture(this, iconId)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = title
             }, LinearLayout.LayoutParams(-1, dp(66)))
         } else {
             tile.addView(ImageView(this).apply {
                 setImageResource(R.drawable.ic_item_placeholder)
-                applyCorrodeTexture(this, R.drawable.ic_item_placeholder)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = title
             }, LinearLayout.LayoutParams(-1, dp(66)))
@@ -700,13 +697,12 @@ class MainActivity : Activity() {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            background = corrodeTileBackground()
             isClickable = true; isFocusable = true; setOnClickListener { action() }
         }
         val menuIcon = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (menuIcon != 0) menuIcon else R.drawable.ic_item_placeholder)
-            applyCorrodeTexture(this, if (menuIcon != 0) menuIcon else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(62)))
@@ -720,14 +716,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            background = corrodeTileBackground()
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
         }
         tile.addView(ImageView(this).apply {
             setImageResource(imageRes)
-            applyCorrodeTexture(this, imageRes)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(68)))
@@ -743,12 +738,11 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            background = corrodeTileBackground()
         }
         val iconId = itemIconDrawable(iconName.removePrefix("icon_"))
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-            applyCorrodeTexture(this, if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
@@ -804,12 +798,11 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            background = corrodeTileBackground()
         }
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-            applyCorrodeTexture(this, if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
@@ -835,12 +828,11 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             // Высота увеличена отдельно от инвентаря: кнопке действия нужно место под текстом.
             setPadding(dp(4), dp(3), dp(4), dp(4))
-            background = resources.getDrawable(R.drawable.tile_texture, theme)
+            background = corrodeTileBackground()
         }
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-            applyCorrodeTexture(this, if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
@@ -907,7 +899,6 @@ class MainActivity : Activity() {
         }
         val resourceId = itemIconDrawable(iconName)
         image.setImageResource(if (resourceId != 0) resourceId else R.drawable.ic_item_placeholder)
-        applyCorrodeTexture(image, if (resourceId != 0) resourceId else R.drawable.ic_item_placeholder)
         image.scaleType = ImageView.ScaleType.FIT_CENTER
         row.addView(image, LinearLayout.LayoutParams(dp(38), dp(38)).apply {
             setMargins(0, 0, dp(8), 0)
@@ -1402,7 +1393,7 @@ class MainActivity : Activity() {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     setPadding(dp(3), dp(6), dp(3), dp(6))
-                    background = resources.getDrawable(R.drawable.tile_texture, theme)
+                    background = corrodeTileBackground()
                     alpha = if (enabled) 1f else 0.42f
                     isEnabled = enabled
                     isClickable = enabled
@@ -1411,7 +1402,6 @@ class MainActivity : Activity() {
                 }
                 tile.addView(ImageView(this).apply {
                     setImageResource(icon)
-                    applyCorrodeTexture(this, icon)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = title
                 }, LinearLayout.LayoutParams(-1, dp(48)))
@@ -1942,14 +1932,12 @@ class MainActivity : Activity() {
             if (iconId != 0) {
                 row.addView(ImageView(this).apply {
                     setImageResource(iconId)
-                    applyCorrodeTexture(this, iconId)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = itemNames[id] ?: id
                 }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
             } else {
                 row.addView(ImageView(this).apply {
                     setImageResource(R.drawable.ic_item_placeholder)
-                    applyCorrodeTexture(this, R.drawable.ic_item_placeholder)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = itemNames[id] ?: id
                 }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
@@ -2012,7 +2000,7 @@ class MainActivity : Activity() {
 
     private fun showEventsDialog() {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
-        val airdropCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = resources.getDrawable(R.drawable.tile_texture, theme) }
+        val airdropCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = corrodeTileBackground() }
         val airdropIcon = label("✈️", 28f, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(0xFF27343A.toInt()); cornerRadius = dp(8).toFloat(); setStroke(dp(1), 0x667F969C) } }
         airdropCard.addView(airdropIcon, LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(12) })
         val airdropTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -2021,7 +2009,7 @@ class MainActivity : Activity() {
         airdropCard.addView(airdropTexts, LinearLayout.LayoutParams(0, -2, 1f))
         airdropCard.setOnClickListener { showAirdropDetails() }
         body.addView(airdropCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
-        val heliCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = resources.getDrawable(R.drawable.tile_texture, theme) }
+        val heliCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = corrodeTileBackground() }
         val heliIcon = label("🚁", 28f, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(0xFF27343A.toInt()); cornerRadius = dp(8).toFloat(); setStroke(dp(1), 0x667F969C) } }
         heliCard.addView(heliIcon, LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(12) })
         val heliTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
