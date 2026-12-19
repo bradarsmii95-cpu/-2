@@ -698,6 +698,17 @@ class MainActivity : Activity() {
             )
         }
         square.addView(caption, FrameLayout.LayoutParams(-1, dp(38), Gravity.BOTTOM))
+        if (farmTileClaimReady(title)) {
+            square.addView(button("ЗАБРАТЬ") { claimFarmTile(title) }.apply {
+                textSize = 10f
+                alpha = 0.96f
+                minHeight = dp(34)
+                minimumHeight = dp(34)
+                setPadding(dp(4), 0, dp(4), 0)
+            }, FrameLayout.LayoutParams(-1, dp(38), Gravity.BOTTOM).apply {
+                setMargins(dp(7), 0, dp(7), dp(42))
+            })
+        }
         if (onInfo != null) {
             val more = TextView(this).apply {
                 text = "⋮"
@@ -721,6 +732,49 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun farmTileClaimReady(title: String): Boolean {
+        val now = System.currentTimeMillis() / 1000L
+        return when (title) {
+            "Фарм" -> store.farmStartedAt() > 0L && now - store.farmStartedAt() >= 10L
+            "Фарм дороги" -> store.roadStartedAt() > 0L && now - store.roadStartedAt() >= 60L
+            "Поход на РТ" -> store.radtownStartedAt() > 0L && now - store.radtownStartedAt() >= 180L
+            "Подводный фарм" -> store.underwaterStartedAt() > 0L && now - store.underwaterStartedAt() >= 60L
+            else -> false
+        }
+    }
+
+    private fun claimFarmTile(title: String) {
+        when (title) {
+            "Фарм" -> {
+                val loot = store.claimFarm()
+                render()
+                if (store.farmStartedAt() == 0L) {
+                    toast("🏠 Комфорт базы: здоровье восстановлено до 100%")
+                    if (loot.isNotEmpty()) showLootFeed(loot)
+                } else toast("Вылазка ещё не завершена")
+            }
+            "Фарм дороги" -> {
+                val result = store.claimRoad()
+                render()
+                if (!result.attempted) toast(result.message)
+                else {
+                    toast("🏠 Возвращение на базу: комфорт восстановил здоровье до 100%")
+                    if (result.battleStarted) showBattleReport(result.message, result.log) else showLootFeed(result.loot)
+                }
+            }
+            "Поход на РТ" -> {
+                val loot = store.claimRadtown()
+                render()
+                if (loot.isEmpty()) toast("Не удалось получить добычу") else showLootFeed(loot)
+            }
+            "Подводный фарм" -> {
+                val result = store.claimUnderwater()
+                render()
+                if (result == null) toast("Вылазка ещё не завершена")
+                else { showLootFeed(result.first); if (result.second) showSharkEncounter(result.third) }
+            }
+        }
+    }
     private fun showFarmPopup(title: String, body: LinearLayout): AlertDialog {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1153,16 +1207,6 @@ class MainActivity : Activity() {
                 }
                 addCompactButton(this, "Поиск недоступен во время фарма") { }
                 this.getChildAt(childCount - 1).isEnabled = false
-                addCompactButton(this, "Забрать", "largebackpack") {
-                    val loot = store.claimFarm()
-                    render()
-                    if (store.farmStartedAt() == 0L) {
-                        toast("🏠 Комфорт базы: здоровье восстановлено до 100%")
-                        if (loot.isNotEmpty()) showLootFeed(loot)
-                    } else {
-                        toast("Нужно подождать хотя бы 10 секунд")
-                    }
-                }
             }
         }
         addFarmTile(farmRow, "Фарм дороги", R.drawable.corrode_road_tile, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс хазмата: 10%", "Шанс акваланга: 10%")) }) {
@@ -1178,17 +1222,6 @@ class MainActivity : Activity() {
                     addView(label("Бочки ещё собираются", 11f, false, 0xFF9FB2B8.toInt()))
                 } else {
                     addView(label("Вылазка завершена", 12f, true))
-                    addCompactButton(this, "Забрать", "largebackpack") {
-                        val result = store.claimRoad()
-                        render()
-                        if (!result.attempted) toast(result.message)
-                        else {
-                            toast("🏠 Возвращение на базу: комфорт восстановил здоровье до 100%")
-                            if (result.battleStarted) {
-                                showBattleReport(result.message, result.log)
-                            } else showLootFeed(result.loot)
-                        }
-                    }
                 }
             } else if (store.farmStartedAt() > 0L || store.radtownStartedAt() > 0L || store.radDeadline() > 0L) {
                 addView(label("Сначала вернись с текущей вылазки", 12f, true, 0xFFD8B58A.toInt()))
@@ -1223,12 +1256,6 @@ class MainActivity : Activity() {
                     val leftNow = (180L - (System.currentTimeMillis() / 1000L - started)).coerceAtLeast(0L)
                     if (leftNow > 0L) "До возвращения: $leftNow сек." else "Вылазка завершена"
                 }
-                if (remaining == 0L) addCompactButton(this, "Забрать добычу", "largebackpack") {
-                    val loot = store.claimRadtown()
-                    render()
-                    if (loot.isEmpty()) toast("Не удалось получить добычу")
-                    else showLootFeed(loot)
-                }
             } else if (readyAt > now) {
                 addLiveTimer(this, 12f, true) { "РТ восстанавливается: ${(readyAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
             } else {
@@ -1259,12 +1286,6 @@ class MainActivity : Activity() {
             val ready = store.underwaterReadyAt()
             if (started > 0L) {
                 addLiveTimer(this, 12f, true) { "До возвращения: " + (60L - (System.currentTimeMillis() / 1000L - started)).coerceAtLeast(0L) + " сек." }
-                if (now - started >= 60L) addCompactButton(this, "Забрать добычу", "largebackpack") {
-                    val result = store.claimUnderwater()
-                    render()
-                    if (result == null) toast("Вылазка ещё не завершена")
-                    else { showLootFeed(result.first); if (result.second) showSharkEncounter(result.third) }
-                }
             } else if (ready > now) {
                 addLiveTimer(this, 12f, true) { "Отдых: " + (store.underwaterReadyAt() - System.currentTimeMillis() / 1000L).coerceAtLeast(0L) + " сек." }
             } else if (store.amount("diving_tank") <= 0) {
