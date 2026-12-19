@@ -1,2 +1,0 @@
-# Pinned Python image-processing toolkit for CORRODE assets; not an Android runtime dependency
-agentbrush==0.3.1
