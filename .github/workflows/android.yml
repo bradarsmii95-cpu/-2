@@ -1,5 +1,5 @@
 name: Build Android APK
-# CORRODE 0.1.27: publish corrected tile textures, higher opacity, and a clean main-screen header.
+# CORRODE 0.1.28: keep underwater farm tile square-sized and place it beneath the existing farm tiles.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
