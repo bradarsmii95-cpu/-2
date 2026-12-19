@@ -650,6 +650,7 @@ class MainActivity : Activity() {
             "base" -> showBase()
             else -> showIsland()
         }
+        startLiveTimers()
     }
 
 
