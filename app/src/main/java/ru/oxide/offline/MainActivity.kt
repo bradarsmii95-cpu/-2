@@ -412,7 +412,12 @@ class MainActivity : Activity() {
             setColor(Color.TRANSPARENT)
             setStroke(dp(1).coerceAtLeast(1), 0xCC000000.toInt())
         }
-        return android.graphics.drawable.LayerDrawable(arrayOf(base, adaptiveTexture, outline))
+        // Небольшой внутренний отступ отделяет контур кнопки от рамки родительской карточки.
+        // Отступ применяется ко всем слоям, чтобы текстура тоже не упиралась в край карточки.
+        return android.graphics.drawable.LayerDrawable(arrayOf(base, adaptiveTexture, outline)).apply {
+            val inset = dp(2)
+            for (index in 0..2) setLayerInset(index, inset, inset, inset, inset)
+        }
     }
 
     // Фармовые карточки сохраняют прежнюю текстуру, но получают стандартные скруглённые углы.
