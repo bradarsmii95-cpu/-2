@@ -267,3 +267,5 @@ jobs:
 # CORRODE 0.1.32: add warehouse quantity controls with one/all shortcuts and a resource amount slider.
 
 # CORRODE UI layout refresh trigger: item art sizing and backpack shortcut.
+
+# CORRODE 0.1.47: complete furnace, crafting, farm collection and event UI updates.
