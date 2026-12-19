@@ -8,6 +8,8 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
+data class EventSnapshot(val airdropNextAt: Long, val airdropActiveUntil: Long, val airdropJoined: Boolean, val heliNextAt: Long, val heliActiveUntil: Long, val heliHp: Int, val heliShooting: Boolean, val heliAmmo: Int, val equippedWeapon: String?)
+
 data class FurnaceSnapshot(
     val built: Boolean, val burning: Boolean, val oreType: String?, val oreIn: Int,
     val woodIn: Int, val startedAt: Long, val durationSeconds: Int
@@ -17,13 +19,16 @@ data class FurnaceSnapshot(
     val secondsLeft: Long get() = (finishAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)
 }
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 10) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 11) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE blueprints (item TEXT PRIMARY KEY, unlocked_at INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("INSERT INTO furnace_state (id) VALUES (1)")
+        db.execSQL("CREATE TABLE event_state (id INTEGER PRIMARY KEY CHECK(id=1), airdrop_next_at INTEGER NOT NULL, airdrop_active_until INTEGER NOT NULL DEFAULT 0, airdrop_joined INTEGER NOT NULL DEFAULT 0, heli_next_at INTEGER NOT NULL, heli_active_until INTEGER NOT NULL DEFAULT 0, heli_hp INTEGER NOT NULL DEFAULT 300, heli_shooting INTEGER NOT NULL DEFAULT 0, heli_last_shot_at INTEGER NOT NULL DEFAULT 0)")
+        val eventNow = System.currentTimeMillis() / 1000L
+        db.execSQL("INSERT INTO event_state (id, airdrop_next_at, heli_next_at) VALUES (1, ?, ?)", arrayOf(eventNow + 5 * 3600L, eventNow + 6 * 3600L))
         db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, has_furnace INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT, underwater_started_at INTEGER NOT NULL DEFAULT 0, underwater_ready_at INTEGER NOT NULL DEFAULT 0)");
         db.insert("profile", null, ContentValues().apply {
             put("id", 1); put("hp", 100); put("base_level", "twig")
@@ -72,6 +77,11 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         if (oldVersion < 10) {
             db.execSQL("ALTER TABLE profile ADD COLUMN underwater_started_at INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE profile ADD COLUMN underwater_ready_at INTEGER NOT NULL DEFAULT 0")
+        }
+        if (oldVersion < 11) {
+            val eventNow = System.currentTimeMillis() / 1000L
+            db.execSQL("CREATE TABLE event_state (id INTEGER PRIMARY KEY CHECK(id=1), airdrop_next_at INTEGER NOT NULL, airdrop_active_until INTEGER NOT NULL DEFAULT 0, airdrop_joined INTEGER NOT NULL DEFAULT 0, heli_next_at INTEGER NOT NULL, heli_active_until INTEGER NOT NULL DEFAULT 0, heli_hp INTEGER NOT NULL DEFAULT 300, heli_shooting INTEGER NOT NULL DEFAULT 0, heli_last_shot_at INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("INSERT INTO event_state (id, airdrop_next_at, heli_next_at) VALUES (1, ?, ?)", arrayOf(eventNow + 5 * 3600L, eventNow + 6 * 3600L))
         }
     }
 
@@ -634,6 +644,90 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         } finally { db.endTransaction() }
     }
 
+    private fun eventRow(db: SQLiteDatabase = readableDatabase): LongArray {
+        db.rawQuery("SELECT airdrop_next_at, airdrop_active_until, airdrop_joined, heli_next_at, heli_active_until, heli_hp, heli_shooting, heli_last_shot_at FROM event_state WHERE id=1", null).use { c ->
+            return if (c.moveToFirst()) LongArray(8) { c.getLong(it) } else LongArray(8)
+        }
+    }
+
+    private fun awardEventLoot(db: SQLiteDatabase, loot: Map<String, Int>) {
+        loot.forEach { (item, count) -> setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + count) }
+    }
+
+    private fun rollAirdropLoot(): Map<String, Int> {
+        val loot = linkedMapOf("scrap" to Random.nextInt(150, 301), "ammo_pistol" to Random.nextInt(20, 41), "ammo_556" to Random.nextInt(20, 41), (if (Random.nextDouble() < 0.5) "smg" else "semi_rifle") to 1, (if (Random.nextDouble() < 0.7) "armor_roadsign" else "armor_metal") to 1)
+        if (Random.nextDouble() < 0.20) loot[if (Random.nextDouble() < 0.5) "c4" else "rocket"] = 1
+        return loot
+    }
+
+    private fun refreshEventState(db: SQLiteDatabase, now: Long) {
+        val state = eventRow(db)
+        var aNext = state[0]; var aUntil = state[1]; var joined = state[2]
+        var hNext = state[3]; var hUntil = state[4]; var hHp = state[5].toInt(); var shooting = state[6]; var lastShot = state[7]
+        if (aUntil == 0L && now >= aNext) { aUntil = now + 180L; aNext = now + 5 * 3600L; joined = 0L }
+        else if (aUntil > 0L && now >= aUntil) { if (joined == 1L) awardEventLoot(db, rollAirdropLoot()); aUntil = 0L; joined = 0L }
+        if (hUntil == 0L && now >= hNext) { hUntil = now + 180L; hNext = now + 6 * 3600L; hHp = 300; shooting = 0L; lastShot = 0L }
+        else if (hUntil > 0L && shooting == 1L && now - lastShot >= 3L) {
+            val steps = ((now - lastShot) / 3L).toInt()
+            val bullets = minOf(steps * 5, readAmountFrom(db, "inventory", "ammo_556"), hHp)
+            if (bullets > 0) { setAmountIn(db, "inventory", "ammo_556", readAmountFrom(db, "inventory", "ammo_556") - bullets); hHp -= bullets; lastShot += steps * 3L }
+            if (hHp <= 0) {
+                val loot = linkedMapOf("scrap" to Random.nextInt(300, 601), "hqm" to Random.nextInt(150, 251), "ammo_556" to Random.nextInt(100, 201), (if (Random.nextDouble() < 0.5) "rocket" else "c4") to 1)
+                if (Random.nextDouble() < 0.5) loot["turret"] = 1
+                awardEventLoot(db, loot); hUntil = 0L; hHp = 0; shooting = 0L; lastShot = 0L
+            } else if (readAmountFrom(db, "inventory", "ammo_556") <= 0) { shooting = 0L; hUntil = now + 180L }
+        } else if (hUntil > 0L && shooting == 0L && now >= hUntil) { hUntil = 0L; hHp = 300 }
+        db.execSQL("UPDATE event_state SET airdrop_next_at=?, airdrop_active_until=?, airdrop_joined=?, heli_next_at=?, heli_active_until=?, heli_hp=?, heli_shooting=?, heli_last_shot_at=? WHERE id=1", arrayOf(aNext, aUntil, joined, hNext, hUntil, hHp, shooting, lastShot))
+    }
+
+    fun eventsSnapshot(): EventSnapshot {
+        val db = writableDatabase; db.beginTransaction()
+        try {
+            refreshEventState(db, System.currentTimeMillis() / 1000L)
+            val state = eventRow(db)
+            val weapon = db.rawQuery("SELECT equipped_weapon FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            db.setTransactionSuccessful()
+            return EventSnapshot(state[0], state[1], state[2] == 1L, state[3], state[4], state[5].toInt(), state[6] == 1L, readAmountFrom(db, "inventory", "ammo_556"), weapon)
+        } finally { db.endTransaction() }
+    }
+
+    fun joinAirdrop(): String {
+        val db = writableDatabase; db.beginTransaction()
+        try {
+            val now = System.currentTimeMillis() / 1000L; refreshEventState(db, now); val state = eventRow(db)
+            if (state[1] <= now) return "inactive"
+            if (state[2] == 1L) return "joined"
+            if (isOnOuting()) return "busy"
+            db.execSQL("UPDATE event_state SET airdrop_joined=1 WHERE id=1"); db.setTransactionSuccessful(); return "joined"
+        } finally { db.endTransaction() }
+    }
+
+    fun setEquippedWeapon(item: String): Boolean {
+        if (item !in listOf("bow", "revolver", "semi_rifle", "smg", "ak47") || amount(item) <= 0) return false
+        writableDatabase.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(item)); return true
+    }
+
+    fun startHeliAttack(): String {
+        val db = writableDatabase; db.beginTransaction()
+        try {
+            val now = System.currentTimeMillis() / 1000L; refreshEventState(db, now); val state = eventRow(db)
+            if (state[4] <= now) return "inactive"
+            if (state[6] == 1L) return "shooting"
+            val weapon = db.rawQuery("SELECT equipped_weapon FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            if (weapon != "ak47") return "no_ak"
+            if (readAmountFrom(db, "inventory", "ammo_556") <= 0) return "no_ammo"
+            db.execSQL("UPDATE event_state SET heli_shooting=1, heli_last_shot_at=? WHERE id=1", arrayOf(now)); db.setTransactionSuccessful(); return "started"
+        } finally { db.endTransaction() }
+    }
+
+    fun stopHeliAttack(): Boolean {
+        val db = writableDatabase; db.beginTransaction()
+        try {
+            val state = eventRow(db); if (state[6] != 1L) return false
+            db.execSQL("UPDATE event_state SET heli_shooting=0, heli_active_until=?, heli_last_shot_at=0 WHERE id=1", arrayOf(System.currentTimeMillis() / 1000L + 180L))
+            db.setTransactionSuccessful(); return true
+        } finally { db.endTransaction() }
+    }
     fun workbenchLevel(): Int {
         readableDatabase.rawQuery("SELECT workbench_level FROM profile WHERE id=1", null).use { c ->
             return if (c.moveToFirst()) c.getInt(0) else 0
