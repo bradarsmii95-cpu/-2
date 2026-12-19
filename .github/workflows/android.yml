@@ -5,6 +5,7 @@ name: Build Android APK
 # Release 0.1.38: adaptive dark/orange textures on all standard tiles, preserving farm cards and top hub.
 # Release 0.1.40: fix full-image texture fitting and remove legacy gray tile underlay.
 # Release 0.1.41: replace complete legacy XML backgrounds with the supplied gray CORRODE PNG texture.
+# Release 0.1.44: apply the denser 2K oxidised-iron texture to all interactive buttons.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
