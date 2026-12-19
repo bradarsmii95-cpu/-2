@@ -1,0 +1,101 @@
+name: AgentBrush image pipeline
+
+on:
+  push:
+    branches:
+      - android-offline-mvp
+    paths:
+      - ".github/workflows/agentbrush-atlas.yml"
+      - "tools/image-processing/**"
+      - ".agents/skills/agent-brush/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corrode-agentbrush
+  queue: max
+
+jobs:
+  verify-agentbrush:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout CORRODE
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: tools/image-processing/requirements.txt
+
+      - name: Install AgentBrush
+        run: python -m pip install -r tools/image-processing/requirements.txt
+
+      - name: Verify AgentBrush installation
+        run: |
+          python -c "import agentbrush; print('AgentBrush import: OK')"
+          agentbrush --help
+
+      - name: Run a controlled background-removal test
+        run: |
+          python - <<'PY'
+          from PIL import Image, ImageDraw
+          from agentbrush import remove_background
+
+          source = Image.new("RGB", (160, 120), (255, 255, 255))
+          draw = ImageDraw.Draw(source)
+          draw.rounded_rectangle((35, 25, 125, 95), radius=8, fill=(35, 42, 48))
+          source.save("/tmp/agentbrush-test-source.png")
+
+          result = remove_background(
+              "/tmp/agentbrush-test-source.png",
+              "/tmp/agentbrush-test-output.png",
+              color="white",
+          )
+          print(result.summary())
+          if not result.success:
+              raise SystemExit("AgentBrush controlled test failed")
+
+          output = Image.open("/tmp/agentbrush-test-output.png").convert("RGBA")
+          if output.getpixel((0, 0))[3] != 0:
+              raise SystemExit("Background was not made transparent")
+          if output.getpixel((80, 60))[3] == 0:
+              raise SystemExit("Foreground artwork was damaged")
+          print("Controlled test passed: background transparent, foreground preserved.")
+          PY
+
+      - name: Inspect atlas if source has been added
+        if: hashFiles('tools/image-processing/input/corrode-atlas.png') != ''
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from collections import Counter
+          image = Image.open("tools/image-processing/input/corrode-atlas.png").convert("RGB")
+          border = []
+          w, h = image.size
+          for x in range(w):
+              border.append(image.getpixel((x, 0)))
+              border.append(image.getpixel((x, h - 1)))
+          for y in range(h):
+              border.append(image.getpixel((0, y)))
+              border.append(image.getpixel((w - 1, y)))
+          print(f"Atlas dimensions: {w}x{h}")
+          print("Most common border colors:")
+          for color, count in Counter(border).most_common(12):
+              print(f"  {color}: {count}")
+          PY
+          agentbrush remove-bg tools/image-processing/input/corrode-atlas.png tools/image-processing/output/corrode-atlas-candidate.png --color white --smooth
+
+      - name: Upload AgentBrush test and candidate outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: agentbrush-diagnostics
+          path: |
+            /tmp/agentbrush-test-source.png
+            /tmp/agentbrush-test-output.png
+            tools/image-processing/output/
+          if-no-files-found: warn
+          retention-days: 7
