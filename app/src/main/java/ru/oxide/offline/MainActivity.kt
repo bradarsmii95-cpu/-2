@@ -391,7 +391,10 @@ class MainActivity : Activity() {
         }
     }
 
-    // Прямоугольные карточки сохраняют старую текстуру; квадратные окна используют новые квадратные файлы.
+    // Все обычные плитки используют тёмную/оранжевую текстуру.
+    // tileTextureDrawable сам подгоняет исходное изображение под реальные bounds
+    // каждой плитки, сохраняя пропорции; квадратность окна на выбор текстуры не влияет.
+    // Фармовые карточки и верхний хаб используют отдельные функции и не затрагиваются.
     private fun corrodeTileBackground(): android.graphics.drawable.Drawable {
         val adaptiveTexture = object : android.graphics.drawable.Drawable() {
             private var selected = false
@@ -399,13 +402,9 @@ class MainActivity : Activity() {
             override fun draw(canvas: Canvas) {
                 val rect = getBounds()
                 if (rect.width() <= 0 || rect.height() <= 0) return
-                val ratio = rect.width().toFloat() / rect.height().toFloat()
-                val isSquareWindow = ratio in 0.78f..1.28f
-                val bitmap = if (isSquareWindow) corrodeSquareTexture(selected)
-                    else corrodeTileTexture(selected)
+                val bitmap = corrodeSquareTexture(selected)
                 if (bitmap != null) {
-                    val opacity = if (!selected) 175 else if (isSquareWindow) 190 else 168
-                    val layer = tileTextureDrawable(bitmap, opacity)
+                    val layer = tileTextureDrawable(bitmap, if (selected) 190 else 175)
                     layer.bounds = rect
                     layer.draw(canvas)
                 }
