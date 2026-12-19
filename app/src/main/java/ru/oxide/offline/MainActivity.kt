@@ -839,11 +839,7 @@ class MainActivity : Activity() {
                             val result = store.searchFarmer()
                             render()
                             if (result.battleStarted) {
-                                android.app.AlertDialog.Builder(this@MainActivity)
-                                    .setTitle(result.message)
-                                    .setMessage(result.log.joinToString("\n"))
-                                    .setPositiveButton("Понятно", null)
-                                    .show()
+                                showBattleReport(result.message, result.log)
                             } else toast(result.message)
                         }
                     }
@@ -1664,6 +1660,115 @@ class MainActivity : Activity() {
         return candidates.asSequence()
             .map { resources.getIdentifier("icon_" + it, "drawable", packageName) }
             .firstOrNull { it != 0 } ?: 0
+    }
+
+    private fun showBattleReport(title: String, battleLog: List<String>) {
+        val leftActions = mutableListOf<String>()
+        val rightActions = mutableListOf<String>()
+        battleLog.forEach { line ->
+            if (line.startsWith("— Ход")) return@forEach
+            when {
+                line.contains("Победил игрок") || line.contains("Ты первым") ||
+                    line.contains("тебя") || line.contains("Тебе") || line.contains("Ты ") ->
+                    leftActions += line
+                line.contains("Победил противник") || line.contains("Противник заметил") ||
+                    line.contains("Путник") ->
+                    rightActions += line
+            }
+        }
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(6), dp(10), dp(4))
+            background = GradientDrawable().apply {
+                setColor(0xFF20292D.toInt())
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFF718087.toInt())
+            }
+        }
+        // Пустая площадка — место под будущую анимацию боя.
+        val arena = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(0xFF11191D.toInt())
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), 0x665F747B)
+            }
+        }
+        layout.addView(arena, LinearLayout.LayoutParams(-1, dp(174)).apply {
+            bottomMargin = dp(8)
+        })
+
+        val columns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        fun actionColumn(caption: String, color: Int): Pair<LinearLayout, TextView> {
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.TOP
+                setPadding(dp(7), dp(4), dp(7), dp(4))
+            }
+            column.addView(label(caption, 11f, true, color).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+            }, LinearLayout.LayoutParams(-1, -2))
+            val action = label("", 12f, false, 0xFFEAF0F2.toInt()).apply {
+                gravity = Gravity.CENTER
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+                minHeight = dp(48)
+                maxLines = 3
+                alpha = 0f
+            }
+            column.addView(action, LinearLayout.LayoutParams(-1, -2))
+            return column to action
+        }
+        val (leftColumn, leftText) = actionColumn("ТВОИ ДЕЙСТВИЯ", 0xFF8FC7B5.toInt())
+        val (rightColumn, rightText) = actionColumn("ДЕЙСТВИЯ ПРОТИВНИКА", 0xFFD5A28A.toInt())
+        columns.addView(leftColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        columns.addView(rightColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        layout.addView(columns, LinearLayout.LayoutParams(-1, -2))
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(layout)
+            .setPositiveButton("Понятно", null)
+            .create()
+        dialog.setOnDismissListener {
+            leftText.animate().cancel()
+            rightText.animate().cancel()
+        }
+        dialog.setOnShowListener {
+            dialog.window?.setLayout(
+                (resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(280)),
+                -2
+            )
+            fun startTicker(view: TextView, actions: List<String>) {
+                if (actions.isEmpty()) return
+                var index = 0
+                val handler = Handler(Looper.getMainLooper())
+                val tick = object : Runnable {
+                    override fun run() {
+                        if (!dialog.isShowing) return
+                        view.animate().alpha(0f).setDuration(180).withEndAction {
+                            if (!dialog.isShowing) return@withEndAction
+                            view.text = actions[index % actions.size]
+                            index++
+                            view.animate().alpha(1f).setDuration(260).start()
+                            handler.postDelayed(this, 2100L)
+                        }.start()
+                    }
+                }
+                handler.postDelayed(tick, 350L)
+                dialog.setOnDismissListener {
+                    handler.removeCallbacksAndMessages(null)
+                    leftText.animate().cancel()
+                    rightText.animate().cancel()
+                }
+            }
+            startTicker(leftText, leftActions)
+            startTicker(rightText, rightActions)
+        }
+        dialog.show()
     }
 
     private fun showLootFeed(loot: Map<String, Int>) {
