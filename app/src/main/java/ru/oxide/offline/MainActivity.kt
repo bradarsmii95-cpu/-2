@@ -285,6 +285,25 @@ class MainActivity : Activity() {
         return loadBackground(resourceId, 150)
     }
 
+    private fun corrodeNavBackground(selected: Boolean): android.graphics.drawable.Drawable {
+        val shape = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(11).toFloat()
+            setColor(if (selected) 0x663B2B20 else 0x66434B50)
+            setStroke(dp(if (selected) 2 else 1), if (selected) 0x99FF8738.toInt() else 0x5577868B)
+        }
+        val textureId = if (selected) R.drawable.corrode_orange_texture else R.drawable.corrode_gray_texture
+        val source = BitmapFactory.decodeResource(resources, textureId)
+            ?: return shape
+        val crop = if (selected) Bitmap.createBitmap(source, 160, 520, 900, 190)
+            else Bitmap.createBitmap(source, 138, 480, 892, 185)
+        val overlay = BitmapDrawable(resources, crop).apply {
+            alpha = if (selected) 92 else 82
+            gravity = Gravity.FILL
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(shape, overlay))
+    }
+
     private fun cropBrandAsset(resourceId: Int, x: Int, y: Int, width: Int, height: Int): Bitmap {
         val source = BitmapFactory.decodeResource(resources, resourceId)
         val safeX = x.coerceIn(0, source.width - 1)
@@ -393,18 +412,18 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 0)
         }
         val brandMark = ImageView(this).apply {
-            setImageBitmap(cropBrandAsset(R.drawable.corrode_hazard_source, 238, 210, 720, 660))
+            setImageBitmap(cropBrandAsset(R.drawable.corrode_hazard_source, 230, 200, 730, 710))
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Знак CORRODE"
         }
-        brand.addView(brandMark, LinearLayout.LayoutParams(dp(31), dp(34)))
+        brand.addView(brandMark, LinearLayout.LayoutParams(dp(16), dp(18)))
         val brandWord = ImageView(this).apply {
             setImageBitmap(cropBrandAsset(R.drawable.corrode_wordmark_source, 62, 300, 1156, 260))
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "CORRODE"
         }
-        brand.addView(brandWord, LinearLayout.LayoutParams(dp(94), dp(34)).apply { leftMargin = dp(3) })
-        titleRow.addView(brand, FrameLayout.LayoutParams(dp(132), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
+        brand.addView(brandWord, LinearLayout.LayoutParams(dp(43), dp(12)).apply { leftMargin = dp(2) })
+        titleRow.addView(brand, FrameLayout.LayoutParams(dp(62), dp(22), Gravity.START or Gravity.CENTER_VERTICAL))
         val eventsButton = TextView(this).apply {
             text = "📡"
             textSize = 22f
@@ -495,10 +514,7 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 12f
                 setTextColor(0xFFFFFFFF.toInt())
-                background = resources.getDrawable(
-                    if (page == key) R.drawable.nav_button_selected else R.drawable.nav_button,
-                    theme
-                )
+                background = corrodeNavBackground(page == key)
                 setOnClickListener {
                     page = key
                     if (key == "base") { baseSection = null; storageCategory = null; expandedEquipmentSide = null }
