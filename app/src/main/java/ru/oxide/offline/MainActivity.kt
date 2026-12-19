@@ -1436,27 +1436,49 @@ class MainActivity : Activity() {
     }
 
     private fun addCraftCardRow(target: LinearLayout, recipes: List<CraftRecipe>, actionFor: (CraftRecipe) -> String, onAction: (CraftRecipe) -> Unit) {
-        recipes.chunked(5).forEach { group ->
+        // Полноразмерные карточки: две в ряд, чтобы рецепт и кнопка не конкурировали за высоту.
+        recipes.chunked(2).forEach { group ->
             val row = tileRow()
             group.forEach { recipe ->
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(2), dp(3), dp(2), dp(3))
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(7), dp(7), dp(7), dp(7))
                     background = corrodeTileBackground()
                 }
                 val icon = itemIconDrawable(recipe.id).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
-                tile.addView(ImageView(this).apply { setImageResource(icon); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = recipe.name }, LinearLayout.LayoutParams(-1, dp(42)))
-                tile.addView(label(recipe.name, 8f, true).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2 })
+                tile.addView(ImageView(this).apply {
+                    setImageResource(icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    adjustViewBounds = true
+                    contentDescription = recipe.name
+                }, LinearLayout.LayoutParams(-1, dp(48)))
+                tile.addView(label(recipe.name, 12f, true).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    minLines = 1
+                }, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(2) })
                 val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                tile.addView(label(cost, 7f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 3; minLines = 2 })
+                tile.addView(label(cost, 10f, false, 0xFFB8C6CB.toInt()).apply {
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    maxLines = 4
+                }, LinearLayout.LayoutParams(-1, 0, 1f).apply {
+                    topMargin = dp(1)
+                    bottomMargin = dp(4)
+                })
                 tile.addView(button(actionFor(recipe)) { onAction(recipe) }.apply {
-                    textSize = 7f; minWidth = 0; minimumWidth = 0; minHeight = dp(26); minimumHeight = dp(26)
-                    setPadding(dp(1), 0, dp(1), 0)
-                }, LinearLayout.LayoutParams(-1, dp(28)).apply { topMargin = dp(2) })
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(3)) })
+                    textSize = 9f
+                    minWidth = 0
+                    minimumWidth = 0
+                    minHeight = dp(36)
+                    minimumHeight = dp(36)
+                    setPadding(dp(3), 0, dp(3), 0)
+                }, LinearLayout.LayoutParams(-1, dp(36)))
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(190), 1f).apply {
+                    setMargins(dp(3), dp(3), dp(3), dp(5))
+                })
             }
-            repeat(5 - group.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(132), 1f)) }
+            if (group.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(190), 1f))
             target.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
     }
@@ -1490,28 +1512,20 @@ class MainActivity : Activity() {
             addCompactButton(this, "← Все разделы крафта") { craftSection = null; render() }
         }
         if (selected == 0) {
-            card("🧰 Рецепты без верстака", "Базовые рецепты") {
+            card("🧰 Рецепты без верстака", "Все базовые рецепты — карточками") {
                 val recipes = craftRecipes.filter { it.tier == 0 }
                 addCraftCardRow(this, recipes, { "СОЗДАТЬ" }, { recipe ->
                     if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы")
                     render()
                 })
-            }
-            card("⛏️ Инструменты и оружие", "Кирка, лук и стрелы") {
-                addGridRow(this,
-                    { r -> addActionTile(r, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня", "⛏️ Создать") { if (store.craftItem("pickaxe_stone", 0, mapOf("wood" to 150, "stone" to 100))) toast("Кирка создана") else toast("Не хватает ресурсов на складе базы"); render() } },
-                    { r -> addActionTile(r, "Экипировка", "pickaxe_stone", "+50% к добыче", "🪓 Экипировать") { if (!store.equipStonePickaxe()) toast("Сначала создай кирку") else toast("Кирка экипирована"); render() } }
-                )
-                addGridRow(this,
-                    { r -> addActionTile(r, "Лук", "bow", "150 дерева · 30 ткани", "🏹 Создать") { if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30))) toast("Лук создан") else toast("Не хватает ресурсов на складе базы"); render() } },
-                    { r -> addActionTile(r, "Стрелы ×10", "arrow", "30 дерева · 10 камня", "➶ Создать") { if (store.craftItem("arrow", 0, mapOf("wood" to 30, "stone" to 10), 10)) toast("Создано 10 стрел") else toast("Не хватает ресурсов на складе базы"); render() } }
-                )
-            }
-            card("❤️ Медицина", "Создание и использование лечения") {
-                addGridRow(this,
-                    { r -> addActionTile(r, "Бинт", "bandage", "Стоимость: 10 ткани", "🩹 Создать") { if(store.craftItem("bandage",0,mapOf("cloth" to 10))) toast("Бинт создан") else toast("Не хватает ткани на складе базы"); render() } },
-                    { r -> addActionTile(r, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") { if(store.spend(mapOf("bandage" to 1))) { store.heal(15); toast("Здоровье восстановлено") } else toast("Нет бинтов"); render() } }
-                )
+                addCompactButton(this, "🪓 Экипировать каменную кирку", "pickaxe_stone") {
+                    if (!store.equipStonePickaxe()) toast("Сначала создай кирку") else toast("Кирка экипирована")
+                    render()
+                }
+                addCompactButton(this, "❤️ Использовать бинт", "bandage") {
+                    if (store.spend(mapOf("bandage" to 1))) { store.heal(15); toast("Здоровье восстановлено") } else toast("Нет бинтов")
+                    render()
+                }
             }
             return
         }
@@ -1528,17 +1542,7 @@ class MainActivity : Activity() {
                 if(selected<3 && bench==selected) addCompactButton(this,"Перейти к улучшению Т${selected+1}","workbench${selected+1}") { craftSection=selected+1; render() }
             }
         }
-        if(selected==2) card("☣️ Химическая защита","Хазмат доступен со второго уровня верстака") {
-            if(bench<2) addView(label("🔒 Нужен верстак Т2.",12f,true,0xFFFFB45C.toInt()))
-            else if(!store.isBlueprintUnlocked("hazmat")) {
-                addView(label("Чертёж: 75 скрапа. Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.",12f))
-                addCompactButton(this,"Изучить чертёж хазмата · 75 скрапа","basic_blueprint_fragment") { if(store.learnBlueprint("hazmat",2,75)) toast("Чертёж хазмата изучен") else toast("Не хватает 75 скрапа на складе базы"); render() }
-            } else {
-                addView(label("Рецепт: 40 ткани · 15 топлива · 50 металла · 10 скрапа.",12f))
-                addCompactButton(this,"Скрафтить хазмат","hazmat") { if(store.craftHazmat()) toast("Хазмат создан и помещён в рюкзак") else toast("Не хватает ресурсов на складе базы"); render() }
-            }
-        }
-        card("📋 Рецепты Т$selected","Изучи чертёж, затем создавай предметы") {
+standalone hazmat UI        card("📋 Рецепты Т$selected","Изучи чертёж, затем создавай предметы") {
             val recipes=craftRecipes.filter { it.tier==selected }
             if(recipes.isEmpty()) addView(label("Для этого уровня рецепты пока не добавлены.",12f))
             addCraftCardRow(this, recipes, { recipe ->
@@ -1548,7 +1552,9 @@ class MainActivity : Activity() {
                 else if (!store.isBlueprintUnlocked(recipe.id)) {
                     if (store.learnBlueprint(recipe.id, selected, recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен") else toast("Не хватает скрапа на складе базы")
                 } else {
-                    if (store.craftItem(recipe.id, selected, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы")
+                    val crafted = if (recipe.id == "hazmat") store.craftHazmat()
+                        else store.craftItem(recipe.id, selected, recipe.cost, recipe.amount)
+                    if (crafted) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы")
                 }
                 render()
             })
@@ -1735,6 +1741,10 @@ class MainActivity : Activity() {
         CraftRecipe("armor_wood", "Деревянная броня", 0, 0, mapOf("wood" to 250, "cloth" to 30)),
         CraftRecipe("knife_bone", "Костяной нож", 0, 0, mapOf("wood" to 100, "stone" to 50, "cloth" to 15)),
         CraftRecipe("gunpowder", "Порох", 0, 0, mapOf("sulfur" to 20, "charcoal" to 30), 10),
+        CraftRecipe("pickaxe_stone", "Каменная кирка", 0, 0, mapOf("wood" to 150, "stone" to 100)),
+        CraftRecipe("bow", "Лук", 0, 0, mapOf("wood" to 150, "cloth" to 30)),
+        CraftRecipe("arrow", "Стрелы ×10", 0, 0, mapOf("wood" to 30, "stone" to 10), 10),
+        CraftRecipe("bandage", "Бинт", 0, 0, mapOf("cloth" to 10)),
         CraftRecipe("revolver", "Револьвер", 1, 75, mapOf("pipe" to 1, "cloth" to 25, "metal" to 125, "scrap" to 15)),
         CraftRecipe("ammo_pistol", "Патроны 9мм ×10", 1, 50, mapOf("metal" to 20, "gunpowder" to 10), 10),
         CraftRecipe("molotov", "Коктейль Молотова", 1, 50, mapOf("cloth" to 10, "fuel" to 50)),
@@ -1746,6 +1756,7 @@ class MainActivity : Activity() {
         CraftRecipe("knife", "Боевой нож", 2, 125, mapOf("cloth" to 20, "metal" to 100)),
         CraftRecipe("syringe", "Медшприц", 2, 125, mapOf("cloth" to 15, "metal" to 10, "fuel" to 10)),
         CraftRecipe("satchel", "Сачель", 2, 150, mapOf("gunpowder" to 240, "metal" to 80, "cloth" to 10)),
+        CraftRecipe("hazmat", "Хазмат", 2, 75, mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10)),
         CraftRecipe("ak47", "АК-47", 3, 750, mapOf("rifle_body" to 1, "pipe" to 2, "wood" to 200, "hqm" to 50, "scrap" to 50)),
         CraftRecipe("ammo_556", "Патроны 5.56 ×10", 3, 250, mapOf("metal" to 30, "gunpowder" to 20), 10),
         CraftRecipe("armor_roadsign", "Сет дорожных знаков", 3, 350, mapOf("roadsign" to 3, "cloth" to 40, "metal" to 150)),
