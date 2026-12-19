@@ -300,7 +300,7 @@ class MainActivity : Activity() {
         val source = corrodeTileTexture(selected) ?: return shape
         // Как в прежней навигации: вся текстура занимает всю кнопку, без вырезания полосы.
         val overlay = BitmapDrawable(resources, source).apply {
-            alpha = if (selected) 168 else 148
+            alpha = if (selected) 220 else 205
             gravity = Gravity.FILL
         }
         return android.graphics.drawable.LayerDrawable(arrayOf(shape, overlay))
@@ -373,7 +373,7 @@ class MainActivity : Activity() {
     // tileTextureDrawable сам подгоняет исходное изображение под реальные bounds
     // каждой плитки, сохраняя пропорции; квадратность окна на выбор текстуры не влияет.
     // Фармовые карточки и верхний хаб используют отдельные функции и не затрагиваются.
-    private fun corrodeTileBackground(): android.graphics.drawable.Drawable {
+    private fun corrodeTileBackground(idleOpacity: Int = 175, selectedOpacity: Int = 190): android.graphics.drawable.Drawable {
         val adaptiveTexture = object : android.graphics.drawable.Drawable() {
             private var selected = false
 
@@ -382,7 +382,7 @@ class MainActivity : Activity() {
                 if (rect.width() <= 0 || rect.height() <= 0) return
                 val bitmap = corrodeTileTexture(selected)
                 if (bitmap != null) {
-                    val layer = tileTextureDrawable(bitmap, if (selected) 190 else 175)
+                    val layer = tileTextureDrawable(bitmap, if (selected) selectedOpacity else idleOpacity)
                     layer.bounds = rect
                     layer.draw(canvas)
                 }
@@ -453,14 +453,8 @@ class MainActivity : Activity() {
             isAllCaps = false
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
-            background = resources.getDrawable(
-                when {
-                    selected -> R.drawable.nav_button_selected
-                    transparent -> R.drawable.button_outline_texture
-                    else -> R.drawable.button_texture
-                },
-                theme
-            )
+            // Кнопки используют ту же 2K-текстуру, но плотнее, чем обычные плитки.
+            background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
             setOnClickListener { action() }
         }
 
@@ -492,7 +486,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             contentDescription = "События острова"
-            background = resources.getDrawable(R.drawable.button_outline_texture, theme)
+            background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
             setOnClickListener { showEventsDialog() }
         }
         titleRow.addView(eventsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL).apply {
@@ -504,7 +498,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
             contentDescription = "Настройки"
-            background = resources.getDrawable(R.drawable.button_outline_texture, theme)
+            background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
             setOnClickListener { showSettingsDialog() }
         }
         titleRow.addView(settingsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
