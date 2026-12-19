@@ -1,5 +1,5 @@
 name: Build Android APK
-# Release workflow dispatch fallback: release commits are triggered through the Contents API push event.
+# CORRODE 0.1.27: publish the corrected tile-texture build from this branch commit.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
@@ -170,6 +170,7 @@ jobs:
         with:
           tag_name: ${{ steps.release_version.outputs.tag }}
           name: Oxide Offline ${{ steps.release_version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: oxide-offline.apk
       - name: Verify published APK asset
