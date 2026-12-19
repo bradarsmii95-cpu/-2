@@ -849,7 +849,7 @@ class MainActivity : Activity() {
                 setImageResource(iconId)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(66)))
+            }, LinearLayout.LayoutParams(-1, dp(80)))
         } else {
             tile.addView(ImageView(this).apply {
                 setImageResource(R.drawable.ic_item_placeholder)
@@ -877,7 +877,7 @@ class MainActivity : Activity() {
             setImageResource(if (menuIcon != 0) menuIcon else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(62)))
+        }, LinearLayout.LayoutParams(-1, dp(76)))
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(6)) })
@@ -897,7 +897,7 @@ class MainActivity : Activity() {
             setImageResource(imageRes)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(68)))
+        }, LinearLayout.LayoutParams(-1, dp(80)))
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
@@ -905,12 +905,17 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String) {
+    private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String, action: (() -> Unit)? = null) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(4), dp(4), dp(4))
             background = corrodeTileBackground()
+            if (action != null) {
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { action() }
+            }
         }
         val iconId = itemIconDrawable(iconName.removePrefix("icon_"))
         tile.addView(ImageView(this).apply {
@@ -918,7 +923,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(42)))
+        }, LinearLayout.LayoutParams(-1, dp(52)))
         tile.addView(label(title, 11f, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
@@ -1008,7 +1013,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(38)))
+        }, LinearLayout.LayoutParams(-1, dp(54)))
         tile.addView(label(title, 10f, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
@@ -1072,7 +1077,7 @@ class MainActivity : Activity() {
         val resourceId = itemIconDrawable(iconName)
         image.setImageResource(if (resourceId != 0) resourceId else R.drawable.ic_item_placeholder)
         image.scaleType = ImageView.ScaleType.FIT_CENTER
-        row.addView(image, LinearLayout.LayoutParams(dp(38), dp(38)).apply {
+        row.addView(image, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             setMargins(0, 0, dp(8), 0)
         })
         row.addView(label("$title: $amount", 14f, true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -1281,7 +1286,21 @@ class MainActivity : Activity() {
             setMargins(0, dp(3), 0, dp(5))
         })
         content.addView(underwaterRow, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(3), 0, dp(5)) })
-        action("Открыть рюкзак", "largebackpack") { page = "base"; baseSection = "inventory"; storageSide = "inventory"; storageCategory = "all"; render() }
+
+        // Быстрый доступ к рюкзаку — карточка того же размера, что и ресурсные плитки склада.
+        val backpackShortcutRow = tileRow().apply { gravity = Gravity.END }
+        backpackShortcutRow.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 2f))
+        addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "Предметы") {
+            page = "base"
+            baseSection = "inventory"
+            storageSide = "inventory"
+            storageCategory = "all"
+            render()
+        }
+        content.addView(backpackShortcutRow, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(3)
+            bottomMargin = dp(4)
+        })
     }
 
     private fun enterRadtown(card: String) {
@@ -1845,7 +1864,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = name
-        }, LinearLayout.LayoutParams(-1, dp(38)))
+        }, LinearLayout.LayoutParams(-1, dp(54)))
         tile.addView(label(name, 10f, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
