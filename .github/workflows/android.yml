@@ -1,5 +1,5 @@
 name: Build Android APK
-# CORRODE 0.1.34: publish signed release with image-only farm tiles, tile action dialogs and corrected texture scale.
+# CORRODE 0.1.35: publish signed release with new CORRODE farm/event artwork and all five new base-tier hub backgrounds.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
