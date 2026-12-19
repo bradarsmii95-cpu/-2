@@ -23,13 +23,13 @@ agentbrush --help
 
 ## Background removal
 
-Use edge-connected flood fill, not global color thresholding. This preserves same-colored details enclosed by the artwork.
+Use edge-connected flood fill, not global color thresholding. This preserves same-colored details enclosed by the artwork. AgentBrush is a Python CLI/library; it does not provide a browser editor. The companion browser app is CORRODE Asset Cutter at `tools/image-processing/browser/index.html`.
 
 ```bash
-agentbrush remove-bg input.png output.png --color "R,G,B" --threshold 25 --smooth
+agentbrush remove-bg input.png output.png --color "R,G,B" --smooth
 ```
 
-Replace `R,G,B` with the actual background color sampled from the image border. Do not guess the key color.
+Replace `R,G,B` with the actual background color sampled from the image border. Do not guess the key color. The CLI examples follow the upstream README; do not add unsupported flags such as `--threshold`.
 
 **Important for checkerboard atlases:** a checkerboard baked into RGB is not transparency. A single-color flood fill may remove only one connected checker tone. Inspect the border and the result; do not raise the threshold blindly because that can eat metallic edges and fine details. If the background contains multiple alternating colors, process and validate the color regions deliberately rather than treating the source as an already-transparent PNG.
 
