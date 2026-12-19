@@ -345,7 +345,7 @@ class MainActivity : Activity() {
             }
         }
         return android.graphics.drawable.LayerDrawable(
-            arrayOf(corrodeTileBackground(), textureStates)
+            arrayOf(resources.getDrawable(R.drawable.tile_texture, theme), textureStates)
         )
     }
 
