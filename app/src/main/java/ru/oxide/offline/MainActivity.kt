@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private var screenOverlay: FrameLayout? = null
     private var dropNotice: TextView? = null
     private var backgroundMusic: MediaPlayer? = null
+    private var uiSoundPlayer: MediaPlayer? = null
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
     private var expandedStorageTransferItem: String? = null
@@ -200,6 +201,31 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun playUiSound(resourceId: Int) {
+        try {
+            uiSoundPlayer?.let { previous ->
+                try { if (previous.isPlaying) previous.stop() } catch (_: Exception) {}
+                previous.release()
+            }
+            uiSoundPlayer = MediaPlayer.create(this, resourceId)?.apply {
+                setOnCompletionListener { player ->
+                    if (uiSoundPlayer === player) uiSoundPlayer = null
+                    player.release()
+                }
+                setOnErrorListener { player, _, _ ->
+                    if (uiSoundPlayer === player) uiSoundPlayer = null
+                    player.release()
+                    true
+                }
+                start()
+            }
+        } catch (error: Exception) {
+            android.util.Log.e("OxideOffline", "UI sound playback failed", error)
+            uiSoundPlayer?.release()
+            uiSoundPlayer = null
+        }
+    }
+
     private fun updateBackgroundMusicVolume(progress: Int) {
         val volume = progress.coerceIn(0, 100) / 100f
         backgroundMusic?.setVolume(volume, volume)
@@ -211,6 +237,8 @@ class MainActivity : Activity() {
             player.release()
         }
         backgroundMusic = null
+        uiSoundPlayer?.release()
+        uiSoundPlayer = null
         super.onDestroy()
     }
 
@@ -1655,7 +1683,7 @@ class MainActivity : Activity() {
         val selected=baseSection
         if(selected==null) {
             val row=tileRow()
-            addMenuTile(row,"Склад","box_wooden_large","") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            addMenuTile(row,"Склад","box_wooden_large","") { playUiSound(R.raw.crate_ammunition_open); baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
             addImageMenuTile(row,"Инвентарь",R.drawable.icon_largebackpack,"") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
             // Две компактные прямоугольные плитки печей занимают общую ширину одной обычной плитки.
             val furnacePair = LinearLayout(this).apply {
