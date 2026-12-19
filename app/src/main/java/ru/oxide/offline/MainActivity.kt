@@ -1419,6 +1419,31 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun addCraftCardRow(target: LinearLayout, recipes: List<CraftRecipe>, actionFor: (CraftRecipe) -> String, onAction: (CraftRecipe) -> Unit) {
+        recipes.chunked(5).forEach { group ->
+            val row = tileRow()
+            group.forEach { recipe ->
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(2), dp(3), dp(2), dp(3))
+                    background = corrodeTileBackground()
+                }
+                val icon = itemIconDrawable(recipe.id).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
+                tile.addView(ImageView(this).apply { setImageResource(icon); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = recipe.name }, LinearLayout.LayoutParams(-1, dp(42)))
+                tile.addView(label(recipe.name, 8f, true).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2 })
+                val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
+                tile.addView(label(cost, 7f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 3; minLines = 2 })
+                tile.addView(button(actionFor(recipe)) { onAction(recipe) }.apply {
+                    textSize = 7f; minWidth = 0; minimumWidth = 0; minHeight = dp(26); minimumHeight = dp(26)
+                    setPadding(dp(1), 0, dp(1), 0)
+                }, LinearLayout.LayoutParams(-1, dp(28)).apply { topMargin = dp(2) })
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(3)) })
+            }
+            repeat(5 - group.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(132), 1f)) }
+            target.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
     private fun showCraft() {
         val bench = store.workbenchLevel()
         val selected = craftSection
@@ -1450,13 +1475,11 @@ class MainActivity : Activity() {
         }
         if (selected == 0) {
             card("🧰 Рецепты без верстака", "Базовые рецепты") {
-                craftRecipes.filter { it.tier == 0 }.forEach { recipe ->
-                    val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                    addView(label("${recipe.name} — $cost", 12f, true))
-                    addCompactButton(this, "Скрафтить: ${recipe.name}", recipe.id) {
-                        if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы"); render()
-                    }
-                }
+                val recipes = craftRecipes.filter { it.tier == 0 }
+                addCraftCardRow(this, recipes, { "СОЗДАТЬ" }, { recipe ->
+                    if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы")
+                    render()
+                })
             }
             card("⛏️ Инструменты и оружие", "Кирка, лук и стрелы") {
                 addGridRow(this,
@@ -1502,14 +1525,17 @@ class MainActivity : Activity() {
         card("📋 Рецепты Т$selected","Изучи чертёж, затем создавай предметы") {
             val recipes=craftRecipes.filter { it.tier==selected }
             if(recipes.isEmpty()) addView(label("Для этого уровня рецепты пока не добавлены.",12f))
-            recipes.forEach { recipe ->
-                val learned=store.isBlueprintUnlocked(recipe.id)
-                val cost=recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                addView(label("${recipe.name} — $cost",12f,true))
-                if(bench<selected) addView(label("🔒 Требуется верстак Т$selected",11f,false,0xFFFFB45C.toInt()))
-                else if(!learned) addCompactButton(this,"Изучить чертёж · ${recipe.researchCost} скрапа","advanced_blueprint_fragment") { if(store.learnBlueprint(recipe.id,selected,recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен") else toast("Не хватает скрапа на складе базы"); render() }
-                else addCompactButton(this,"Скрафтить: ${recipe.name}",recipe.id) { if(store.craftItem(recipe.id,selected,recipe.cost,recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы"); render() }
-            }
+            addCraftCardRow(this, recipes, { recipe ->
+                if (bench < selected) "ЗАКРЫТО" else if (!store.isBlueprintUnlocked(recipe.id)) "ИЗУЧИТЬ" else "СОЗДАТЬ"
+            }, { recipe ->
+                if (bench < selected) toast("Нужен верстак Т$selected")
+                else if (!store.isBlueprintUnlocked(recipe.id)) {
+                    if (store.learnBlueprint(recipe.id, selected, recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен") else toast("Не хватает скрапа на складе базы")
+                } else {
+                    if (store.craftItem(recipe.id, selected, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы")
+                }
+                render()
+            })
         }
         if(selected==2 && store.amount("pickaxe")>0) card("🪓 Инструменты") {
             addCompactButton(this,"Экипировать железную кирку","pickaxe") { if(store.equipIronPickaxe()) toast("Железная кирка экипирована") else toast("Сначала создай железную кирку"); render() }
