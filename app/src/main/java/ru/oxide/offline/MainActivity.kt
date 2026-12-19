@@ -297,15 +297,9 @@ class MainActivity : Activity() {
             setColor(if (selected) 0x663B2B20 else 0x66434B50)
             setStroke(dp(if (selected) 2 else 1), if (selected) 0x99FF8738.toInt() else 0x5577868B)
         }
-        val textureId = if (selected) R.drawable.corrode_orange_texture else R.drawable.corrode_gray_texture
-        val source = BitmapFactory.decodeResource(resources, textureId)
-            ?: return shape
-        val crop = if (selected) Bitmap.createBitmap(source, 160, 520, 900, 190)
-            else Bitmap.createBitmap(source, 138, 480, 892, 185)
-        val overlay = BitmapDrawable(resources, crop).apply {
-            alpha = if (selected) 168 else 148
-            gravity = Gravity.FILL
-        }
+        val textureId = if (selected) R.drawable.corrode_square_orange else R.drawable.corrode_square_dark
+        val source = BitmapFactory.decodeResource(resources, textureId) ?: return shape
+        val overlay = tileTextureDrawable(source, if (selected) 168 else 148)
         return android.graphics.drawable.LayerDrawable(arrayOf(shape, overlay))
     }
 
