@@ -1,4 +1,5 @@
 name: Build Android APK
+# CORRODE 0.1.49: publish startup-screen hotfix.
 # CORRODE startup hotfix: render the game immediately after removing the intro screen.
 # CORRODE 0.1.35: publish signed release with new CORRODE farm/event artwork and all five new base-tier hub backgrounds.
 # The release marker commit must touch this workflow so the branch path filter admits it.
