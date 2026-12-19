@@ -887,11 +887,7 @@ class MainActivity : Activity() {
                         else {
                             toast("🏠 Возвращение на базу: комфорт восстановил здоровье до 100%")
                             if (result.battleStarted) {
-                                android.app.AlertDialog.Builder(this@MainActivity)
-                                    .setTitle(result.message)
-                                    .setMessage(result.log.joinToString("\n"))
-                                    .setPositiveButton("Понятно", null)
-                                    .show()
+                                showBattleReport(result.message, result.log)
                             } else showLootFeed(result.loot)
                         }
                     }
