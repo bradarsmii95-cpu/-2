@@ -474,7 +474,11 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val resultLines = fight.log + if (won)
                 listOf("🏆 Победа! Добыча фармилы перенесена в рюкзак: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
             else listOf("☠️ Поражение. Потеряно: " + loot.entries.joinToString { "${it.key}: ${it.value}" })
-            return FarmerSearchResult(true, if (won) "Победа!" else "Поражение.", resultLines, loot, true)
+            return FarmerSearchResult(
+                true, if (won) "Победа!" else "Поражение.", resultLines, loot, true,
+                if (won) loot.toMap() else emptyMap(),
+                if (won) emptyMap() else carried.toMap()
+            )
         } finally { db.endTransaction() }
     }
 
@@ -548,6 +552,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             var report = emptyList<String>()
             var resultLoot = roadLoot.toMutableMap()
             var battleStarted = false
+            var lootGained: Map<String, Int> = emptyMap()
+            var lootLost: Map<String, Int> = emptyMap()
             if (encounter) {
                 val carried = linkedMapOf<String, Int>()
                 db.rawQuery("SELECT item, amount FROM inventory WHERE amount>0", null).use { c ->
@@ -584,6 +590,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     resultLoot.clear()
                     roadLoot.forEach { (k,v) -> resultLoot[k] = v }
                     npcLoot.forEach { (k,v) -> resultLoot[k] = (resultLoot[k] ?: 0) + v }
+                    lootGained = resultLoot.toMap()
                     report = fight.log + listOf("🏆 Победа! Добыча с дороги и противника перенесена в рюкзак: " +
                         resultLoot.entries.joinToString { "${it.key}: ${it.value}" })
                 } else {
@@ -591,6 +598,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     resultLoot.clear()
                     resultLoot.putAll(carried)
                     roadLoot.forEach { (k,v) -> resultLoot[k] = (resultLoot[k] ?: 0) + v }
+                    lootLost = resultLoot.toMap()
                     report = fight.log + listOf("☠️ Поражение. Рюкзак и добыча вылазки потеряны: " +
                         resultLoot.entries.joinToString { "${it.key}: ${it.value}" })
                 }
@@ -605,7 +613,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             db.execSQL("UPDATE profile SET road_started_at=0, road_ready_at=?, hp=100 WHERE id=1", arrayOf(now + 300L))
             db.setTransactionSuccessful()
             return FarmerSearchResult(true, if (battleStarted) "Встреча на дороге" else "Вылазка завершена",
-                report, resultLoot, battleStarted)
+                report, resultLoot, battleStarted, lootGained, lootLost)
         } finally { db.endTransaction() }
     }
 
