@@ -346,10 +346,11 @@ class MainActivity : Activity() {
                 if (rect.width() <= 0 || rect.height() <= 0 || bitmap.isRecycled) return
                 // Увеличиваем сам рисунок текстуры, а не растягиваем его по поверхности.
                 // Центрируем увеличенный фрагмент и обрезаем только выходящие за плитку края.
+                // Масштабируем ровно до заполнения фона плитки, без лишнего зума.
                 val scale = maxOf(
                     rect.width().toFloat() / bitmap.width,
                     rect.height().toFloat() / bitmap.height
-                ) * 2.35f
+                )
                 val drawWidth = bitmap.width * scale
                 val drawHeight = bitmap.height * scale
                 val left = rect.left + (rect.width() - drawWidth) / 2f
@@ -1320,9 +1321,13 @@ class MainActivity : Activity() {
         val bench = store.workbenchLevel()
         val selected = craftSection
         if (selected == null) {
-            card("🛠️ Мастерская", "Выбери раздел крафта", textured = true) {
-                addView(label("Уровень верстака: ${if (bench == 0) "не установлен" else "Т$bench"}", 13f, true, 0xFFB8D5D0.toInt()))
-            }
+            content.addView(label("МАСТЕРСКАЯ", 15f, true, 0xFFEAF0F2.toInt()).apply {
+                setPadding(dp(2), dp(7), dp(2), 0)
+            })
+            content.addView(label("Выбор раздела и создание предметов. Верстак: ${if (bench == 0) "не установлен" else "Т$bench"}.", 11f, false, 0xFFB8C6CB.toInt()).apply {
+                setPadding(dp(2), 0, dp(2), dp(9))
+                maxLines = 2
+            })
             listOf(0, 1, 2, 3).chunked(2).forEach { group ->
                 val row = tileRow()
                 group.forEach { tier ->
@@ -1520,13 +1525,20 @@ class MainActivity : Activity() {
 
     private fun showBase() {
         if(storageCategory!=null) { showStorageCategory(); return }
-        // Основные показатели базы вынесены в верхний HUD, здесь оставляем только управление.
+        // Короткое описание раздела размещается под верхним HUD, без отдельной карточки.
+        content.addView(label("БАЗА", 15f, true, 0xFFEAF0F2.toInt()).apply {
+            setPadding(dp(2), dp(7), dp(2), 0)
+        })
+        content.addView(label("Управление убежищем, складом и производством. Уровень: ${baseName(store.baseLevel())}.", 11f, false, 0xFFB8C6CB.toInt()).apply {
+            setPadding(dp(2), 0, dp(2), dp(9))
+            maxLines = 2
+        })
         when(store.baseLevel()) {
-            "twig" -> card("🛠️ Улучшение базы", textured = true) { addActionTile(this,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() } }
-            "wood" -> card("🛠️ Улучшение базы", textured = true) { addActionTile(this,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов"); render() } }
-            "stone" -> card("🛠️ Улучшение базы", textured = true) { addActionTile(this,"Металлическое убежище","metal_fragments","2500 металла · 500 камня","⚙️ Улучшить",fullWidth=true) { if(store.spend(mapOf("metal" to 2500,"stone" to 500))) store.upgradeBase("metal") else toast("Не хватает материалов"); render() } }
-            "metal" -> card("🛠️ Улучшение базы", textured = true) { addActionTile(this,"МВК-убежище","hq_metal_ore","1000 МВК · 500 металла","🛡️ Улучшить",fullWidth=true) { if(store.spend(mapOf("hqm" to 1000,"metal" to 500))) store.upgradeBase("hqm") else toast("Не хватает материалов"); render() } }
-            "hqm" -> card("🛠️ Улучшение базы", textured = true) { addView(label("Максимальный уровень уже достигнут.")) }
+            "twig" -> addActionTile(content,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() }
+            "wood" -> addActionTile(content,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов"); render() }
+            "stone" -> addActionTile(content,"Металлическое убежище","metal_fragments","2500 металла · 500 камня","⚙️ Улучшить",fullWidth=true) { if(store.spend(mapOf("metal" to 2500,"stone" to 500))) store.upgradeBase("metal") else toast("Не хватает материалов"); render() }
+            "metal" -> addActionTile(content,"МВК-убежище","hq_metal_ore","1000 МВК · 500 металла","🛡️ Улучшить",fullWidth=true) { if(store.spend(mapOf("hqm" to 1000,"metal" to 500))) store.upgradeBase("hqm") else toast("Не хватает материалов"); render() }
+            "hqm" -> content.addView(label("Максимальный уровень постройки уже достигнут.", 12f, false, 0xFFB8C6CB.toInt()))
         }
         val selected=baseSection
         if(selected==null) {
