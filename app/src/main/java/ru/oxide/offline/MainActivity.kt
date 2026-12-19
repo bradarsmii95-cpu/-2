@@ -130,6 +130,7 @@ class MainActivity : Activity() {
         try {
             hideSystemBars()
             store = GameStore(this)
+            render()
             checkForUpdates(silent = true)
         } catch (error: Throwable) {
             android.util.Log.e("OxideOffline", "Startup crash", error)
