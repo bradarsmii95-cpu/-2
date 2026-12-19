@@ -1542,7 +1542,7 @@ class MainActivity : Activity() {
                 if(selected<3 && bench==selected) addCompactButton(this,"Перейти к улучшению Т${selected+1}","workbench${selected+1}") { craftSection=selected+1; render() }
             }
         }
-standalone hazmat UI        card("📋 Рецепты Т$selected","Изучи чертёж, затем создавай предметы") {
+        card("📋 Рецепты Т$selected","Изучи чертёж, затем создавай предметы") {
             val recipes=craftRecipes.filter { it.tier==selected }
             if(recipes.isEmpty()) addView(label("Для этого уровня рецепты пока не добавлены.",12f))
             addCraftCardRow(this, recipes, { recipe ->
