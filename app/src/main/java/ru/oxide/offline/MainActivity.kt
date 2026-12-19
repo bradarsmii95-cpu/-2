@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
     private var expandedStorageTransferItem: String? = null
+    private var mainScrollView: ScrollView? = null
     private var storageTransferAmount: Int = 1
     private var baseSection: String? = null
     private var craftSection: Int? = null
@@ -533,6 +534,7 @@ class MainActivity : Activity() {
                 setTextColor(0xFFFFFFFF.toInt())
                 background = corrodeNavBackground(page == key)
                 setOnClickListener {
+                    mainScrollView?.scrollTo(0, 0)
                     page = key
                     if (key == "base") { baseSection = null; storageCategory = null; expandedEquipmentSide = null }
                     if (key == "craft") craftSection = null
@@ -542,7 +544,9 @@ class MainActivity : Activity() {
             nav.addView(navButton,
                 LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
+        val previousScrollY = mainScrollView?.scrollY ?: 0
         val scroll = ScrollView(this)
+        mainScrollView = scroll
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, dp(18))
@@ -555,6 +559,7 @@ class MainActivity : Activity() {
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
         screenOverlay = screen
         setContentView(screen)
+        scroll.post { scroll.scrollTo(0, previousScrollY.coerceAtMost(content.height - scroll.height).coerceAtLeast(0)) }
 
         when (page) {
             "bag" -> showBag()
