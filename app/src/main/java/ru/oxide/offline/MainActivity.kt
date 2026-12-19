@@ -554,6 +554,7 @@ class MainActivity : Activity() {
             minimumHeight = 0
             setPadding(dp(8), 0, dp(8), 0)
             isSingleLine = true
+            alpha = 0.8f
         }
         updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(124), dp(36)))
         header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(38)))
@@ -1298,8 +1299,8 @@ class MainActivity : Activity() {
             render()
         }
         content.addView(backpackShortcutRow, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(3)
-            bottomMargin = dp(4)
+            topMargin = dp(12)
+            bottomMargin = dp(10)
         })
     }
 
@@ -1383,7 +1384,7 @@ class MainActivity : Activity() {
                 val row = tileRow()
                 group.forEach { tier ->
                     val title = if (tier == 0) "Базовый крафт" else "Верстак Т$tier"
-                    val detail = if (tier == 0) "Без верстака" else if (bench >= tier) "Уровень открыт" else "Требуется Т$tier"
+                    val detail = ""
                     if (tier == 0) {
                         addMenuTile(row, title, "workbench1", detail) { craftSection = tier; render() }
                     } else {
@@ -1415,16 +1416,6 @@ class MainActivity : Activity() {
                 addGridRow(this,
                     { r -> addActionTile(r, "Лук", "bow", "150 дерева · 30 ткани", "🏹 Создать") { if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30))) toast("Лук создан") else toast("Не хватает ресурсов на складе базы"); render() } },
                     { r -> addActionTile(r, "Стрелы ×10", "arrow", "30 дерева · 10 камня", "➶ Создать") { if (store.craftItem("arrow", 0, mapOf("wood" to 30, "stone" to 10), 10)) toast("Создано 10 стрел") else toast("Не хватает ресурсов на складе базы"); render() } }
-                )
-            }
-            card("🔥 Переработка", "Металл, МВК, сера и уголь") {
-                addGridRow(this,
-                    { r -> addActionTile(r, "Металлическая руда", "metal_ore", "Выход: металл · 1:1", "🔥 Переплавить") { val n=store.smelt("ore_metal","metal"); if(n==0) toast("Нет металлической руды") else toast("Получено металла: $n"); render() } },
-                    { r -> addActionTile(r, "МВК-руда", "hq_metal_ore", "Выход: МВК · 2:1", "♻️ Переплавить") { val n=store.smelt("ore_hqm","hqm",2); if(n==0) toast("Нужно минимум 2 МВК-руды") else toast("Получено МВК: $n"); render() } }
-                )
-                addGridRow(this,
-                    { r -> addActionTile(r, "Серная руда", "sulfur_ore", "Выход: сера · 1:1", "♨️ Переплавить") { val n=store.smelt("ore_sulfur","sulfur"); if(n==0) toast("Нет серной руды") else toast("Получено серы: $n"); render() } },
-                    { r -> addActionTile(r, "Древесный уголь", "charcoal", "2 дерева : 1 уголь", "♨️ Обжечь") { val n=store.smelt("wood","charcoal",2); if(n==0) toast("Нужно минимум 2 дерева") else toast("Получено угля: $n"); render() } }
                 )
             }
             card("❤️ Медицина", "Создание и использование лечения") {
@@ -1594,8 +1585,8 @@ class MainActivity : Activity() {
         val selected=baseSection
         if(selected==null) {
             val row=tileRow()
-            addMenuTile(row,"Склад","box_wooden_large","Ресурсы и предметы") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
-            addImageMenuTile(row,"Инвентарь",R.drawable.icon_largebackpack,"Предметы в рюкзаке") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            addMenuTile(row,"Склад","box_wooden_large","") { baseSection="storage"; storageSide="storage"; storageCategory="all"; expandedEquipmentSide=null; render() }
+            addImageMenuTile(row,"Инвентарь",R.drawable.icon_largebackpack,"") { baseSection="inventory"; storageSide="inventory"; storageCategory="all"; expandedEquipmentSide=null; render() }
             // Две компактные прямоугольные плитки печей занимают общую ширину одной обычной плитки.
             val furnacePair = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1619,7 +1610,6 @@ class MainActivity : Activity() {
                     contentDescription = title
                 }, LinearLayout.LayoutParams(-1, dp(48)))
                 tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-                tile.addView(label(detail, 8f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
                 furnacePair.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
                     setMargins(dp(2), dp(4), dp(2), dp(6))
                 })
