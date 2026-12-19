@@ -278,7 +278,13 @@ class MainActivity : Activity() {
             alpha = if (selected) 220 else 205
             gravity = Gravity.FILL
         }
-        return android.graphics.drawable.LayerDrawable(arrayOf(shape, overlay))
+        val outline = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(11).toFloat()
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1).coerceAtLeast(1), 0xCC000000.toInt())
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(shape, overlay, outline))
     }
 
     private fun cropBrandAsset(resourceId: Int, x: Int, y: Int, width: Int, height: Int): Bitmap {
@@ -399,7 +405,14 @@ class MainActivity : Activity() {
             cornerRadius = dp(13).toFloat()
             setColor(0xFF30383D.toInt())
         }
-        return android.graphics.drawable.LayerDrawable(arrayOf(base, adaptiveTexture))
+        // Тонкая чёрная окантовка поверх текстуры, не меняет обработку нажатий.
+        val outline = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(13).toFloat()
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1).coerceAtLeast(1), 0xCC000000.toInt())
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(base, adaptiveTexture, outline))
     }
 
     // Фармовые карточки сохраняют прежнюю текстуру, но получают стандартные скруглённые углы.
@@ -1044,7 +1057,7 @@ class MainActivity : Activity() {
             } else GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 cornerRadius = dp(7).toFloat()
-                setStroke(dp(1), 0xCCFF8738.toInt())
+                setStroke(dp(1).coerceAtLeast(1), 0xCC000000.toInt())
             }
             setPadding(dp(5), 0, dp(5), 0)
             setOnClickListener { action() }
