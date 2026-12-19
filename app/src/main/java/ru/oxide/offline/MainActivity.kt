@@ -666,7 +666,7 @@ class MainActivity : Activity() {
                 setMargins(0, dp(6), dp(6), 0)
             })
         }
-        target.addView(square, LinearLayout.LayoutParams(0, -1, 1f).apply {
+        target.addView(square, LinearLayout.LayoutParams(0, -2, 1f).apply {
             setMargins(dp(3), dp(4), dp(3), dp(4))
         })
     }
