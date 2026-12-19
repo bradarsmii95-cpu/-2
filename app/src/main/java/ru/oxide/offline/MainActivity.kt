@@ -1454,15 +1454,15 @@ class MainActivity : Activity() {
                 }, LinearLayout.LayoutParams(-1, dp(36)))
                 tile.addView(label(recipe.name, 8f, true).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 1 }, LinearLayout.LayoutParams(-1, dp(20)))
                 val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                tile.addView(label(cost, 7f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2; translationY = -dp(4).toFloat() }, LinearLayout.LayoutParams(-1, dp(26)))
+                tile.addView(label(cost, 7f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2; translationY = -dp(4).toFloat() }, LinearLayout.LayoutParams(-1, dp(25)))
                 tile.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
                 tile.addView(button(actionFor(recipe)) { onAction(recipe) }.apply {
                     textSize = 7f; minWidth = 0; minimumWidth = 0; minHeight = dp(26); minimumHeight = dp(26)
                     setPadding(dp(1), 0, dp(1), 0)
-                }, LinearLayout.LayoutParams(-1, dp(28)).apply { topMargin = dp(2); bottomMargin = dp(17) })
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(152), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(3)) })
+                }, LinearLayout.LayoutParams(-1, dp(28)).apply { bottomMargin = dp(17) })
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(3)) })
             }
-            repeat(5 - group.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(152), 1f)) }
+            repeat(5 - group.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(132), 1f)) }
             target.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
     }
