@@ -67,7 +67,7 @@ jobs:
           print("Controlled test passed: background transparent, foreground preserved.")
           PY
 
-      - name: Inspect atlas if source has been added
+      - name: Diagnose atlas background without modifying artwork
         if: hashFiles('tools/image-processing/input/corrode-atlas.png') != ''
         run: |
           python - <<'PY'
@@ -84,18 +84,17 @@ jobs:
               border.append(image.getpixel((w - 1, y)))
           print(f"Atlas dimensions: {w}x{h}")
           print("Most common border colors:")
-          for color, count in Counter(border).most_common(12):
+          for color, count in Counter(border).most_common(20):
               print(f"  {color}: {count}")
+          print("No automatic atlas removal was run: the source has a baked checkerboard.")
           PY
-          agentbrush remove-bg tools/image-processing/input/corrode-atlas.png tools/image-processing/output/corrode-atlas-candidate.png --color white --smooth
 
-      - name: Upload AgentBrush test and candidate outputs
+      - name: Upload AgentBrush test outputs
         uses: actions/upload-artifact@v4
         with:
           name: agentbrush-diagnostics
           path: |
             /tmp/agentbrush-test-source.png
             /tmp/agentbrush-test-output.png
-            tools/image-processing/output/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
