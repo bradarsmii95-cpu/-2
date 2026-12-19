@@ -279,7 +279,7 @@ class MainActivity : Activity() {
             gravity = Gravity.FILL
         }
         val outline = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
+            setShape(GradientDrawable.RECTANGLE)
             cornerRadius = dp(11).toFloat()
             setColor(Color.TRANSPARENT)
             setStroke(dp(1).coerceAtLeast(1), 0xCC000000.toInt())
