@@ -68,6 +68,7 @@ jobs:
           test -s app/src/main/res/drawable-nodpi/corrode_underwater_tile.webp
           test -s app/src/main/res/drawable-nodpi/corrode_heli_event.jpg
           test -s app/src/main/res/drawable-nodpi/corrode_airdrop_event.jpeg
+      # [release] 0.1.43 — проверить применение 2K-текстуры к фонам плиток.
       - name: Install square CORRODE window textures
         run: |
           git fetch --no-tags origin "refs/heads/загруженные-файлы:refs/remotes/origin/загруженные-файлы"
