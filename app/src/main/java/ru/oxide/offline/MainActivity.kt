@@ -976,6 +976,7 @@ class MainActivity : Activity() {
         val deadline = store.radDeadline()
         if (deadline <= 0L || radiationDialogOpen) return
         radiationDialogOpen = true
+        val tickerHandlers = mutableListOf<Handler>()
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle("☢️ РАДИАЦИОННАЯ ТРЕВОГА")
             .setMessage("Ты вломился на РТ без хазмата. У тебя 10 секунд, чтобы свалить обратно на базу. Иначе персонаж погибнет от радиации, а рюкзак будет потерян.")
@@ -1668,11 +1669,9 @@ class MainActivity : Activity() {
         battleLog.forEach { line ->
             if (line.startsWith("— Ход")) return@forEach
             when {
-                line.contains("Победил игрок") || line.contains("Ты первым") ||
-                    line.contains("тебя") || line.contains("Тебе") || line.contains("Ты ") ->
+                line.contains("Победил игрок") || line.contains("Ты первым") || line.contains("Ты ") ->
                     leftActions += line
-                line.contains("Победил противник") || line.contains("Противник заметил") ||
-                    line.contains("Путник") ->
+                line.contains("Победил противник") || line.contains("Противник заметил") || line.contains("Путник") ->
                     rightActions += line
             }
         }
@@ -1734,6 +1733,7 @@ class MainActivity : Activity() {
             .setPositiveButton("Понятно", null)
             .create()
         dialog.setOnDismissListener {
+            tickerHandlers.forEach { it.removeCallbacksAndMessages(null) }
             leftText.animate().cancel()
             rightText.animate().cancel()
         }
@@ -1746,6 +1746,7 @@ class MainActivity : Activity() {
                 if (actions.isEmpty()) return
                 var index = 0
                 val handler = Handler(Looper.getMainLooper())
+                tickerHandlers += handler
                 val tick = object : Runnable {
                     override fun run() {
                         if (!dialog.isShowing) return
@@ -1759,11 +1760,6 @@ class MainActivity : Activity() {
                     }
                 }
                 handler.postDelayed(tick, 350L)
-                dialog.setOnDismissListener {
-                    handler.removeCallbacksAndMessages(null)
-                    leftText.animate().cancel()
-                    rightText.animate().cancel()
-                }
             }
             startTicker(leftText, leftActions)
             startTicker(rightText, rightActions)
