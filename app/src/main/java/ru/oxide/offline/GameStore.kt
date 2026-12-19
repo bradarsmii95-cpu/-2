@@ -115,8 +115,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         try {
             // Во время любой активной вылазки склад недоступен в обе стороны.
             val outing = db.rawQuery(
-                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null
-            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L) }
+                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at FROM profile WHERE id=1", null
+            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L || c.getLong(4) > 0L) }
             if (outing) return false
             val source = if (toStorage) "inventory" else "base_storage"
             val destination = if (toStorage) "base_storage" else "inventory"
@@ -321,12 +321,12 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val state = db.rawQuery("SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null).use { c ->
-                if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3))
-                else listOf(0L, 0L, 0L, 0L)
+            val state = db.rawQuery("SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at, underwater_ready_at FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4), c.getLong(5))
+                else listOf(0L, 0L, 0L, 0L, 0L, 0L)
             }
             // Одновременно разрешена только одна активная вылазка.
-            if (state.any { it > 0L }) return false
+            if (state[0] > 0L || state[1] > 0L || state[2] > 0L || state[3] > 0L || state[4] > 0L || state[5] > System.currentTimeMillis() / 1000L) return false
             db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",
                 arrayOf(System.currentTimeMillis() / 1000L))
             db.setTransactionSuccessful()
@@ -392,7 +392,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         db.beginTransaction()
         try {
             val state = db.rawQuery(
-                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, farm_search_ready_at FROM profile WHERE id=1", null
+                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, farm_search_ready_at, underwater_started_at, underwater_ready_at FROM profile WHERE id=1", null
             ).use { c ->
                 if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4), c.getLong(5), c.getLong(6))
                 else listOf(0L, 0L, 0L, 0L, 0L, 0L, 0L)
@@ -489,8 +489,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val state = db.rawQuery(
                 "SELECT road_started_at, road_ready_at, farm_started_at, radtown_started_at, rad_deadline, underwater_started_at, underwater_ready_at FROM profile WHERE id=1", null
             ).use { c ->
-                if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4))
-                else listOf(0L, 0L, 0L, 0L, 0L)
+                if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4), c.getLong(5), c.getLong(6))
+                else listOf(0L, 0L, 0L, 0L, 0L, 0L, 0L)
             }
             val now = System.currentTimeMillis() / 1000L
             // Нельзя начинать дорогу во время другой вылазки.
@@ -603,7 +603,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         return "started"
     }
 
-    fun claimUnderwater(): Pair<Map<String, Int>, Boolean>? {
+    fun claimUnderwater(): Triple<Map<String, Int>, Boolean, Boolean>? {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -629,7 +629,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             loot.forEach { (item, count) -> setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count) }
             db.execSQL("UPDATE profile SET underwater_started_at=0, underwater_ready_at=?, hp=100 WHERE id=1", arrayOf(now + 300L))
             db.setTransactionSuccessful()
-            return loot to (shark && readAmountFrom(db, "inventory", "harpoon") > 0)
+            return Triple(loot, shark, shark && readAmountFrom(db, "inventory", "harpoon") > 0)
         } finally { db.endTransaction() }
     }
 
