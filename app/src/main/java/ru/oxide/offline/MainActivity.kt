@@ -768,7 +768,7 @@ class MainActivity : Activity() {
                 if (!result.attempted) toast(result.message)
                 else {
                     toast("🏠 Возвращение на базу: комфорт восстановил здоровье до 100%")
-                    if (result.battleStarted) showBattleReport(result.message, result.log) else showLootFeed(result.loot)
+                    if (result.battleStarted) showBattleReport(result.message, result.log, result.lootGained, result.lootLost) else showLootFeed(result.loot)
                 }
             }
             "Поход на РТ" -> {
@@ -1219,7 +1219,7 @@ class MainActivity : Activity() {
                             val result = store.searchFarmer()
                             render()
                             if (result.battleStarted) {
-                                showBattleReport(result.message, result.log)
+                                showBattleReport(result.message, result.log, result.lootGained, result.lootLost)
                             } else toast(result.message)
                         }
                     }
@@ -2189,7 +2189,12 @@ class MainActivity : Activity() {
             .firstOrNull { it != 0 } ?: 0
     }
 
-    private fun showBattleReport(title: String, battleLog: List<String>) {
+    private fun showBattleReport(
+        title: String,
+        battleLog: List<String>,
+        lootGained: Map<String, Int> = emptyMap(),
+        lootLost: Map<String, Int> = emptyMap()
+    ) {
         // Собираем единый сценарий боя: сообщения показываются по очереди,
         // строго в порядке ходов, только под стороной действующего бойца.
         val sequence = mutableListOf<Pair<Boolean, String>>()
@@ -2213,13 +2218,24 @@ class MainActivity : Activity() {
                     currentSideIsPlayer = if (turnIndex % 2 == 0) firstSideIsPlayer else !firstSideIsPlayer
                     turnIndex++
                 }
-                line.contains("Победил игрок") -> sequence += true to line
-                line.contains("Победил противник") -> sequence += false to line
+                line.contains("Победил игрок") || line.startsWith("🏆 Победа!") -> sequence += true to line
+                line.contains("Победил противник") || line.startsWith("☠️ Поражение.") -> sequence += false to line
                 line.startsWith("⏱") -> Unit
                 else -> {
+                    // Сторона определяется по имени действующего бойца в самой строке,
+                    // а не по названию конкретной вылазки (фарм, дорога/бочки и т.д.).
+                    val actor = when {
+                        line.startsWith("⚠️ У ") -> line.removePrefix("⚠️ У ").substringBefore(' ')
+                        line.startsWith("💉 ") || line.startsWith("🩹 ") ||
+                            line.startsWith("💨 ") || line.startsWith("👊 ") ||
+                            line.startsWith("💥 ") || line.startsWith("🏹 ") ->
+                            line.substringAfter(' ').substringBefore(' ')
+                        else -> ""
+                    }
                     val messageSideIsPlayer = when {
-                        line.contains("Ты использовал") -> true
-                        line.contains("Путник") || line.contains("Противник") -> false
+                        actor == "Ты" -> true
+                        actor.startsWith("Путник") || actor.startsWith("Фармила") ||
+                            actor.startsWith("Противник") -> false
                         else -> currentSideIsPlayer
                     }
                     sequence += messageSideIsPlayer to line
@@ -2288,6 +2304,9 @@ class MainActivity : Activity() {
             tickerHandlers.forEach { it.removeCallbacksAndMessages(null) }
             leftText.animate().cancel()
             rightText.animate().cancel()
+            if (lootGained.isNotEmpty() || lootLost.isNotEmpty()) {
+                showBattleLootCard(lootGained, lootLost)
+            }
         }
         dialog.setOnShowListener {
             dialog.window?.setLayout(
@@ -2324,6 +2343,64 @@ class MainActivity : Activity() {
             }
         }
         dialog.show()
+    }
+
+    private fun showBattleLootCard(lootGained: Map<String, Int>, lootLost: Map<String, Int>) {
+        val entries = lootGained.map { Triple(it.key, it.value, true) } +
+            lootLost.map { Triple(it.key, it.value, false) }
+        if (entries.isEmpty()) return
+
+        val grid = android.widget.GridLayout(this).apply {
+            columnCount = 6
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+        }
+        entries.forEachIndexed { index, entry ->
+            val (itemId, count, gained) = entry
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(2), dp(4), dp(2), dp(4))
+                background = GradientDrawable().apply {
+                    setColor(0xFF20292D.toInt())
+                    cornerRadius = dp(7).toFloat()
+                    setStroke(dp(1), if (gained) 0xFF658F79.toInt() else 0xFF9A625B.toInt())
+                }
+            }
+            val iconId = itemIconDrawable(itemId)
+            card.addView(ImageView(this).apply {
+                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = resourceName(itemId)
+            }, LinearLayout.LayoutParams(dp(28), dp(28)))
+            card.addView(label(resourceName(itemId), 8f, true, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+                maxLines = 2
+            }, LinearLayout.LayoutParams(-1, dp(25)))
+            card.addView(label(if (gained) "ВЫБИЛ ×$count" else "ПРОЕБАЛ ×$count",
+                7f, true, if (gained) 0xFF9BD2AC.toInt() else 0xFFFF9A8D.toInt()).apply {
+                gravity = Gravity.CENTER
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+                maxLines = 1
+            }, LinearLayout.LayoutParams(-1, dp(15)))
+            grid.addView(card, android.widget.GridLayout.LayoutParams(
+                android.widget.GridLayout.spec(index / 6),
+                android.widget.GridLayout.spec(index % 6, 1f)
+            ).apply {
+                width = 0
+                height = dp(78)
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            })
+        }
+        val scroll = android.widget.ScrollView(this).apply {
+            addView(grid)
+            isFillViewport = true
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("ИТОГ БОЯ")
+            .setView(scroll)
+            .setPositiveButton("Закрыть", null)
+            .show()
     }
 
     private fun showLootFeed(loot: Map<String, Int>) {
