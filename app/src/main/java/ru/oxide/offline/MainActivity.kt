@@ -365,6 +365,12 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
         }
 
+    private fun texturedIconDrawable(resourceId: Int, selected: Boolean = false): android.graphics.drawable.Drawable {
+        val image = ImageView(this)
+        applyCorrodeTexture(image, resourceId, selected)
+        return image.drawable?.mutate() ?: resources.getDrawable(resourceId, theme).mutate()
+    }
+
     private fun render() {
         timerHandler.removeCallbacks(timerTick)
         timerScheduled = false
@@ -763,7 +769,7 @@ class MainActivity : Activity() {
         target.addView(button(text) { action() }.apply {
             val iconId = iconName?.let { itemIconDrawable(it) } ?: 0
             if (iconId != 0) {
-                val icon = resources.getDrawable(iconId, theme).mutate()
+                val icon = texturedIconDrawable(iconId)
                 icon.setBounds(0, 0, dp(18), dp(18))
                 setCompoundDrawablesRelative(icon, null, null, null)
                 compoundDrawablePadding = dp(6)
