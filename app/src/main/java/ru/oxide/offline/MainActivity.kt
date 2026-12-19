@@ -671,24 +671,80 @@ class MainActivity : Activity() {
         })
     }
 
+    private fun showFarmPopup(title: String, body: LinearLayout): AlertDialog {
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                setColor(0xFF20292E.toInt())
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0x997D9299.toInt())
+            }
+        }
+        val header = FrameLayout(this)
+        val heading = TextView(this).apply {
+            text = title
+            textSize = 14f
+            setTextColor(0xFFF2F5F5.toInt())
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 2
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, dp(38), dp(8))
+        }
+        header.addView(heading, FrameLayout.LayoutParams(-1, -2, Gravity.START or Gravity.CENTER_VERTICAL))
+        val closeIcon = TextView(this).apply {
+            text = "×"
+            textSize = 24f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFDCE5E8.toInt())
+            background = GradientDrawable().apply {
+                setColor(0xFF354147.toInt())
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), 0x667F969C)
+            }
+        }
+        header.addView(closeIcon, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.END or Gravity.TOP))
+        shell.addView(header, LinearLayout.LayoutParams(-1, -2))
+        val separator = View(this).apply { setBackgroundColor(0x557F969C) }
+        shell.addView(separator, LinearLayout.LayoutParams(-1, dp(1)).apply {
+            topMargin = dp(4)
+            bottomMargin = dp(8)
+        })
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(body)
+        }
+        shell.addView(scroll, LinearLayout.LayoutParams(-1, -2).apply {
+            weight = 1f
+        })
+        val dialog = AlertDialog.Builder(this).setView(shell).create()
+        closeIcon.setOnClickListener { dialog.dismiss() }
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val available = resources.displayMetrics.widthPixels - dp(36)
+            dialog.window?.setLayout(minOf(dp(360), available), -2)
+        }
+        dialog.show()
+        return dialog
+    }
+
     private fun showFarmActions(title: String, body: LinearLayout.() -> Unit) {
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(8))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
             body()
         }
-        farmActionDialog = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(details)
-            .setNegativeButton("Закрыть", null)
-            .create()
-        farmActionDialog?.show()
+        farmActionDialog = showFarmPopup(title, details)
     }
 
     private fun showFarmInfo(title: String, lines: List<String>) {
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        }
         lines.forEach { body.addView(label(it, 13f, false, 0xFFE1E9EC.toInt())) }
-        android.app.AlertDialog.Builder(this).setTitle(title).setView(body).setPositiveButton("Закрыть", null).show()
+        farmActionDialog = showFarmPopup(title, body)
     }
 
     private fun showSharkEncounter(defended: Boolean) {
@@ -1006,7 +1062,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(2), 0, dp(2))
         }
-        addFarmTile(farmRow, "🌾 Фарм", R.drawable.farm_resources, onInfo = { showFarmInfo("ФАРМ · ДОБЫЧА В МИНУТУ", listOf("Дерево: 110–140", "Камень: 80–110", "Металлическая руда: 35–55", "Серная руда: 60–95", "Ткань: 12–20", "МВК-руда: примерно 0,29 за минуту (1 за 3,5 мин.)")) }) {
+        addFarmTile(farmRow, "🌾 Фарм", R.drawable.corrode_farm_tile, onInfo = { showFarmInfo("ФАРМ · ДОБЫЧА В МИНУТУ", listOf("Дерево: 110–140", "Камень: 80–110", "Металлическая руда: 35–55", "Серная руда: 60–95", "Ткань: 12–20", "МВК-руда: примерно 0,29 за минуту (1 за 3,5 мин.)")) }) {
             addView(label("Добыча материалов", 12f, false, 0xFF9FB2B8.toInt()))
             val started = store.farmStartedAt()
             if (started == 0L) {
@@ -1054,7 +1110,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        addFarmTile(farmRow, "🛣️ Фарм дороги", R.drawable.farm_barrels, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс хазмата: 10%", "Шанс акваланга: 10%")) }) {
+        addFarmTile(farmRow, "🛣️ Фарм дороги", R.drawable.corrode_road_tile, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс хазмата: 10%", "Шанс акваланга: 10%")) }) {
             addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val started = store.roadStartedAt()
@@ -1091,7 +1147,7 @@ class MainActivity : Activity() {
                 addView(label("Скрап, ткань, топливо и редкие находки", 11f, false, 0xFF9FB2B8.toInt()))
             }
         }
-        addFarmTile(farmRow, "☢️ Вылазка на РТ", R.drawable.farm_resources, onInfo = { showFarmInfo("РТ · ШАНСЫ РЕДКОГО ЛУТА", listOf("ЗЕЛЁНАЯ: синяя карта — гарантированно; дорожные знаки — 1–2.", "СИНЯЯ: красная карта — гарантированно; корпус ПЭ/СМГ — по 50% (хотя бы один гарантирован); подводный костюм — 25%.", "КРАСНАЯ: корпус винтовки — 40%; С4 — 10%; ракета — 15% при невыпадении С4; большая печь — 25%.")) }) {
+        addFarmTile(farmRow, "☢️ Вылазка на РТ", R.drawable.corrode_radtown_tile, onInfo = { showFarmInfo("РТ · ШАНСЫ РЕДКОГО ЛУТА", listOf("ЗЕЛЁНАЯ: синяя карта — гарантированно; дорожные знаки — 1–2.", "СИНЯЯ: красная карта — гарантированно; корпус ПЭ/СМГ — по 50% (хотя бы один гарантирован); подводный костюм — 25%.", "КРАСНАЯ: корпус винтовки — 40%; С4 — 10%; ракета — 15% при невыпадении С4; большая печь — 25%.")) }) {
             addView(label("Цветные комнаты и военные ящики", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val dangerUntil = store.radDeadline()
@@ -2244,8 +2300,18 @@ class MainActivity : Activity() {
     private fun showEventsDialog() {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
         val airdropCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = corrodeTileBackground() }
-        val airdropIcon = label("✈️", 28f, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(0xFF27343A.toInt()); cornerRadius = dp(8).toFloat(); setStroke(dp(1), 0x667F969C) } }
-        airdropCard.addView(airdropIcon, LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(12) })
+        val airdropIcon = ImageView(this).apply {
+            setImageResource(R.drawable.corrode_airdrop_event)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = GradientDrawable().apply {
+                setColor(0xFF27343A.toInt())
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), 0x667F969C)
+            }
+            clipToOutline = true
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
+        airdropCard.addView(airdropIcon, LinearLayout.LayoutParams(dp(60), dp(60)).apply { rightMargin = dp(12) })
         val airdropTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val airdropTimer = label("Загрузка таймера…", 13f, true, 0xFFE9C78E.toInt())
         airdropTexts.addView(label("АИРДРОП", 15f, true, Color.WHITE)); airdropTexts.addView(airdropTimer)
@@ -2253,8 +2319,18 @@ class MainActivity : Activity() {
         airdropCard.setOnClickListener { showAirdropDetails() }
         body.addView(airdropCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
         val heliCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = corrodeTileBackground() }
-        val heliIcon = label("🚁", 28f, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(0xFF27343A.toInt()); cornerRadius = dp(8).toFloat(); setStroke(dp(1), 0x667F969C) } }
-        heliCard.addView(heliIcon, LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(12) })
+        val heliIcon = ImageView(this).apply {
+            setImageResource(R.drawable.corrode_heli_event)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = GradientDrawable().apply {
+                setColor(0xFF27343A.toInt())
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), 0x667F969C)
+            }
+            clipToOutline = true
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
+        heliCard.addView(heliIcon, LinearLayout.LayoutParams(dp(60), dp(60)).apply { rightMargin = dp(12) })
         val heliTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val heliTimer = label("Загрузка таймера…", 13f, true, 0xFFE9C78E.toInt())
         heliTexts.addView(label("БОЕВОЙ ВЕРТОЛЁТ", 15f, true, Color.WHITE)); heliTexts.addView(heliTimer)
