@@ -221,4 +221,4 @@ jobs:
             });
             core.info(`Published update.json for ${process.env.RELEASE_TAG}`);
 
-# Release trigger commit for v0.1.25: build and publish the signed release APK.
+# CORRODE 0.1.32: add warehouse quantity controls with one/all shortcuts and a resource amount slider.
