@@ -77,6 +77,7 @@ class MainActivity : Activity() {
                 val farmStarted = store.farmStartedAt()
                 val roadStarted = store.roadStartedAt()
                 val radtownStarted = store.radtownStartedAt()
+                val underwaterStarted = store.underwaterStartedAt()
                 val farmSearchAt = store.farmSearchReadyAt()
                 val roadReadyAt = store.roadReadyAt()
                 val radtownReadyAt = store.radtownReadyAt()
@@ -97,6 +98,16 @@ class MainActivity : Activity() {
                 }
                 if (refreshKey == null) lastTimerRefreshKey = null
             }
+            if (::store.isInitialized && page == "base") {
+                val furnace = store.furnaceSnapshot()
+                val furnaceKey = if (furnace.ready) "furnace:${furnace.startedAt}" else null
+                if (furnaceKey != null && furnaceKey != lastTimerRefreshKey) {
+                    lastTimerRefreshKey = furnaceKey
+                    render()
+                    return
+                }
+                if (furnaceKey == null && lastTimerRefreshKey?.startsWith("furnace:") == true) lastTimerRefreshKey = null
+            }
             if (::store.isInitialized && dropNotice?.isAttachedToWindow == true) {
                 val event = store.eventsSnapshot()
                 val active = event.airdropJoined && event.airdropActiveUntil > System.currentTimeMillis() / 1000L
@@ -109,7 +120,7 @@ class MainActivity : Activity() {
             liveTimers.toList().forEach { (view, textProvider) ->
                 if (view.isAttachedToWindow) view.text = textProvider()
             }
-            if (liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true) {
+            if (liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || (::store.isInitialized && page == "base" && store.furnaceSnapshot().burning)) {
                 timerHandler.postDelayed(this, 1000L)
             } else {
                 timerScheduled = false
@@ -656,7 +667,8 @@ class MainActivity : Activity() {
     }
 
     private fun startLiveTimers() {
-        if ((liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true) && !timerScheduled) {
+        val furnaceActive = ::store.isInitialized && page == "base" && store.furnaceSnapshot().burning
+        if ((liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || furnaceActive) && !timerScheduled) {
             timerScheduled = true
             timerHandler.post(timerTick)
         }
@@ -1615,7 +1627,7 @@ class MainActivity : Activity() {
                 }
                 actionButton(topText, topMode, topAmount)
                 actionButton(bottomText, bottomMode, bottomAmount)
-                tiles.addView(tile, LinearLayout.LayoutParams(0, dp(184), 1f).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+                tiles.addView(tile, LinearLayout.LayoutParams(0, dp(140), 1f).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
             }
             furnaceTile("МЕТАЛЛ", "metal_ore", "ОБЫЧНАЯ", "metal", metalLoad, "БЫСТРАЯ · 50", "metal", minOf(50, metalLoad))
             furnaceTile("СЕРА", "sulfur_ore", "ОБЫЧНАЯ", "sulfur", sulfurLoad, "БЫСТРАЯ · 50", "sulfur", minOf(50, sulfurLoad))
