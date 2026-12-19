@@ -1777,7 +1777,7 @@ class MainActivity : Activity() {
     private val categoryItems = mapOf(
         "resources" to listOf("wood","stone","cloth","scrap","metal","hqm","fuel","food","sulfur","charcoal","ore_metal","ore_sulfur","ore_hqm","metal_fragments","metal_ore","hq_metal_ore","lowgradefuel","gears","metal_blade","metal_spring","propanetank","rifle_body","smg_body","semi_body","sewing_kit","sheet_metal","rope","tarp","tech_parts","basic_blueprint_fragment","advanced_blueprint_fragment","pipe","roadsign","large_furnace","gunpowder","molotov","satchel","rocket","c4","windmill","battery"),
         "tools" to listOf("pickaxe_stone","pickaxe","knife_bone","knife","harpoon"), "weapons" to listOf("bow","revolver","semi_rifle","smg","ak47"), "ammo" to listOf("arrow","ammo_pistol","ammo_harpoon","ammo_556"),
-        "armor" to listOf("hazmat","diving_suit","armor_cloth","armor_wood","armor_roadsign","armor_metal","wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
+        "armor" to listOf("hazmat","armor_cloth","armor_wood","armor_roadsign","armor_metal","wood_armor","roadsign_armor","metal_armor"), "medicine" to listOf("bandage","medkit","syringe"),
         "equipment" to listOf("diving_tank","keycard_green","keycard_blue","keycard_red","bed","sleepingbag","stash_small","dropbox")
     )
     private val itemNames = mapOf(
