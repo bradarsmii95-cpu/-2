@@ -619,7 +619,7 @@ class MainActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         if (page == "island") {
             val backpackShortcutRow = tileRow().apply { gravity = Gravity.END }
-            backpackShortcutRow.addView(View(this), LinearLayout.LayoutParams(0, dp(92), 2f))
+            backpackShortcutRow.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 2f))
             addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "Предметы") {
                 page = "base"
                 baseSection = "inventory"
@@ -627,7 +627,7 @@ class MainActivity : Activity() {
                 storageCategory = "all"
                 render()
             }
-            root.addView(backpackShortcutRow, LinearLayout.LayoutParams(-1, dp(96)).apply {
+            root.addView(backpackShortcutRow, LinearLayout.LayoutParams(-1, dp(110)).apply {
                 topMargin = dp(2)
                 bottomMargin = dp(2)
             })
