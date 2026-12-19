@@ -397,16 +397,16 @@ class MainActivity : Activity() {
             private var selected = false
 
             override fun draw(canvas: Canvas) {
-                val bounds = bounds
-                if (bounds.width() <= 0 || bounds.height() <= 0) return
-                val ratio = bounds.width().toFloat() / bounds.height().toFloat()
+                val rect = getBounds()
+                if (rect.width() <= 0 || rect.height() <= 0) return
+                val ratio = rect.width().toFloat() / rect.height().toFloat()
                 val isSquareWindow = ratio in 0.78f..1.28f
                 val bitmap = if (isSquareWindow) corrodeSquareTexture(selected)
                     else corrodeTileTexture(selected)
                 if (bitmap != null) {
                     val opacity = if (!selected) 175 else if (isSquareWindow) 190 else 168
                     val layer = tileTextureDrawable(bitmap, opacity)
-                    layer.bounds = bounds
+                    layer.bounds = rect
                     layer.draw(canvas)
                 }
             }
