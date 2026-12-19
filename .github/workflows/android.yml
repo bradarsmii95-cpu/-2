@@ -74,8 +74,10 @@ jobs:
           mkdir -p app/src/main/res/drawable-nodpi
           git show "refs/remotes/origin/загруженные-файлы:квадратная_темная.png" > app/src/main/res/drawable-nodpi/corrode_square_dark.png
           git show "refs/remotes/origin/загруженные-файлы:квадратная_оранж.png" > app/src/main/res/drawable-nodpi/corrode_square_orange.png
+          git show "refs/remotes/origin/загруженные-файлы:oxidised-iron-2k.jpg" > app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k.jpg
           test -s app/src/main/res/drawable-nodpi/corrode_square_dark.png
           test -s app/src/main/res/drawable-nodpi/corrode_square_orange.png
+          test -s app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k.jpg
       - name: Verify Android SDK
         run: |
           test -d "$ANDROID_HOME/platforms"
