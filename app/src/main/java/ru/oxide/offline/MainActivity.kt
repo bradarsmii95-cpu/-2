@@ -101,7 +101,8 @@ class MainActivity : Activity() {
                 val event = store.eventsSnapshot()
                 val active = event.airdropJoined && event.airdropActiveUntil > System.currentTimeMillis() / 1000L
                 if (!active) {
-                    screenOverlay?.removeView(dropNotice)
+                    val notice = dropNotice
+                    if (notice != null) screenOverlay?.removeView(notice)
                     dropNotice = null
                 }
             }
