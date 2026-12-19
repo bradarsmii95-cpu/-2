@@ -1076,10 +1076,12 @@ class MainActivity : Activity() {
                 }
             }
         }
-        content.addView(underwaterRow, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(1), 0, dp(5)) })
+        // Keep the new underwater tile the same width as the three existing farm tiles.
+        repeat(2) { underwaterRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
         content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(3), 0, dp(5))
         })
+        content.addView(underwaterRow, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(1), 0, dp(5)) })
         action("Открыть рюкзак", "largebackpack") { page = "base"; baseSection = "inventory"; storageSide = "inventory"; storageCategory = "all"; render() }
     }
 
