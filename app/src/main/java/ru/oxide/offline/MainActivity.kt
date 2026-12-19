@@ -1436,50 +1436,50 @@ class MainActivity : Activity() {
     }
 
     private fun addCraftCardRow(target: LinearLayout, recipes: List<CraftRecipe>, actionFor: (CraftRecipe) -> String, onAction: (CraftRecipe) -> Unit) {
-        // Полноразмерные карточки: две в ряд, чтобы рецепт и кнопка не конкурировали за высоту.
-        recipes.chunked(2).forEach { group ->
-            val row = tileRow()
-            group.forEach { recipe ->
-                val tile = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    setPadding(dp(7), dp(7), dp(7), dp(7))
-                    background = corrodeTileBackground()
-                }
-                val icon = itemIconDrawable(recipe.id).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
-                tile.addView(ImageView(this).apply {
-                    setImageResource(icon)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    adjustViewBounds = true
-                    contentDescription = recipe.name
-                }, LinearLayout.LayoutParams(-1, dp(48)))
-                tile.addView(label(recipe.name, 12f, true).apply {
-                    gravity = Gravity.CENTER
-                    maxLines = 2
-                    minLines = 1
-                }, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(2) })
-                val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                tile.addView(label(cost, 10f, false, 0xFFB8C6CB.toInt()).apply {
-                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    maxLines = 4
-                }, LinearLayout.LayoutParams(-1, 0, 1f).apply {
-                    topMargin = dp(1)
-                    bottomMargin = dp(4)
-                })
-                tile.addView(button(actionFor(recipe)) { onAction(recipe) }.apply {
-                    textSize = 9f
-                    minWidth = 0
-                    minimumWidth = 0
-                    minHeight = dp(36)
-                    minimumHeight = dp(36)
-                    setPadding(dp(3), 0, dp(3), 0)
-                }, LinearLayout.LayoutParams(-1, dp(36)))
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(190), 1f).apply {
-                    setMargins(dp(3), dp(3), dp(3), dp(5))
-                })
+        // Один рецепт — одна широкая карточка на всю строку.
+        recipes.forEach { recipe ->
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(9), dp(7), dp(9), dp(7))
+                background = corrodeTileBackground()
             }
-            if (group.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, dp(190), 1f))
-            target.addView(row, LinearLayout.LayoutParams(-1, -2))
+            val icon = itemIconDrawable(recipe.id).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
+            tile.addView(ImageView(this).apply {
+                setImageResource(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                adjustViewBounds = true
+                contentDescription = recipe.name
+            }, LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+                marginEnd = dp(9)
+            })
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            details.addView(label(recipe.name, 13f, true).apply {
+                maxLines = 2
+            })
+            val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
+            details.addView(label(cost, 10f, false, 0xFFB8C6CB.toInt()).apply {
+                maxLines = 3
+            }, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(2)
+            })
+            tile.addView(details, LinearLayout.LayoutParams(0, -1, 1f))
+            tile.addView(button(actionFor(recipe)) { onAction(recipe) }.apply {
+                textSize = 9f
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = dp(38)
+                minimumHeight = dp(38)
+                setPadding(dp(5), 0, dp(5), 0)
+            }, LinearLayout.LayoutParams(dp(104), dp(38)).apply {
+                marginStart = dp(7)
+            })
+            target.addView(tile, LinearLayout.LayoutParams(-1, dp(86)).apply {
+                setMargins(dp(2), dp(3), dp(2), dp(4))
+            })
         }
     }
     private fun showCraft() {
