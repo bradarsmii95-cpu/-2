@@ -17,14 +17,14 @@ data class FurnaceSnapshot(
     val secondsLeft: Long get() = (finishAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)
 }
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 9) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 10) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE blueprints (item TEXT PRIMARY KEY, unlocked_at INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("INSERT INTO furnace_state (id) VALUES (1)")
-        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, has_furnace INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT)");
+        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, has_furnace INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT, underwater_started_at INTEGER NOT NULL DEFAULT 0, underwater_ready_at INTEGER NOT NULL DEFAULT 0)");
         db.insert("profile", null, ContentValues().apply {
             put("id", 1); put("hp", 100); put("base_level", "twig")
             put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
@@ -69,6 +69,10 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             db.execSQL("CREATE TABLE furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
             db.execSQL("INSERT INTO furnace_state (id) VALUES (1)")
         }
+        if (oldVersion < 10) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN underwater_started_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN underwater_ready_at INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     private fun setAmount(db: SQLiteDatabase, item: String, amount: Int) {
@@ -98,9 +102,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
     fun isOnOuting(): Boolean {
         readableDatabase.rawQuery(
-            "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null
+            "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at FROM profile WHERE id=1", null
         ).use { c ->
-            return c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L)
+            return c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L || c.getLong(4) > 0L)
         }
     }
 
@@ -390,8 +394,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val state = db.rawQuery(
                 "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, farm_search_ready_at FROM profile WHERE id=1", null
             ).use { c ->
-                if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4))
-                else listOf(0L, 0L, 0L, 0L, 0L)
+                if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4), c.getLong(5), c.getLong(6))
+                else listOf(0L, 0L, 0L, 0L, 0L, 0L, 0L)
             }
             val now = System.currentTimeMillis() / 1000L
 
@@ -483,14 +487,14 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         db.beginTransaction()
         try {
             val state = db.rawQuery(
-                "SELECT road_started_at, road_ready_at, farm_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null
+                "SELECT road_started_at, road_ready_at, farm_started_at, radtown_started_at, rad_deadline, underwater_started_at, underwater_ready_at FROM profile WHERE id=1", null
             ).use { c ->
                 if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4))
                 else listOf(0L, 0L, 0L, 0L, 0L)
             }
             val now = System.currentTimeMillis() / 1000L
             // Нельзя начинать дорогу во время другой вылазки.
-            if (state[0] > 0L || state[1] > now || state[2] > 0L || state[3] > 0L || state[4] > 0L) return false
+            if (state[0] > 0L || state[1] > now || state[2] > 0L || state[3] > 0L || state[4] > 0L || state[5] > 0L || state[6] > now) return false
             db.execSQL("UPDATE profile SET road_started_at=? WHERE id=1", arrayOf(now))
             db.setTransactionSuccessful()
             return true
@@ -585,6 +589,49 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         } finally { db.endTransaction() }
     }
 
+
+    fun underwaterStartedAt(): Long = readableDatabase.rawQuery("SELECT underwater_started_at FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+
+    fun underwaterReadyAt(): Long = readableDatabase.rawQuery("SELECT underwater_ready_at FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+
+    fun startUnderwater(): String {
+        val now = System.currentTimeMillis() / 1000L
+        if (amount("diving_tank") <= 0) return "no_tank"
+        if (farmStartedAt() > 0L || roadStartedAt() > 0L || radtownStartedAt() > 0L || radDeadline() > now || underwaterStartedAt() > 0L) return "busy"
+        if (underwaterReadyAt() > now) return "cooldown"
+        writableDatabase.execSQL("UPDATE profile SET underwater_started_at=? WHERE id=1", arrayOf(now))
+        return "started"
+    }
+
+    fun claimUnderwater(): Pair<Map<String, Int>, Boolean>? {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val started = db.rawQuery("SELECT underwater_started_at FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+            val now = System.currentTimeMillis() / 1000L
+            if (started <= 0L || now - started < 60L) return null
+            val loot = linkedMapOf(
+                "scrap" to Random.nextInt(15, 31) * 2,
+                "cloth" to Random.nextInt(10, 26) * 2,
+                "fuel" to Random.nextInt(5, 16) * 3
+            )
+            if (Random.nextDouble() < 0.35) loot["pipe"] = 1
+            if (Random.nextDouble() < 0.15) loot["keycard_green"] = 1
+            if (Random.nextDouble() < 0.10) loot["hazmat"] = 1
+            if (Random.nextDouble() < 0.10) loot["roadsign"] = 1
+            val shark = Random.nextDouble() < 0.05
+            if (shark && readAmountFrom(db, "inventory", "harpoon") > 0) {
+                val arrows = readAmountFrom(db, "inventory", "ammo_harpoon")
+                if (arrows > 0) setAmountIn(db, "inventory", "ammo_harpoon", arrows - 1)
+                val bonusFuel = Random.nextInt(10, 21)
+                loot["fuel"] = (loot["fuel"] ?: 0) + bonusFuel
+            }
+            loot.forEach { (item, count) -> setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count) }
+            db.execSQL("UPDATE profile SET underwater_started_at=0, underwater_ready_at=?, hp=100 WHERE id=1", arrayOf(now + 300L))
+            db.setTransactionSuccessful()
+            return loot to (shark && readAmountFrom(db, "inventory", "harpoon") > 0)
+        } finally { db.endTransaction() }
+    }
 
     fun workbenchLevel(): Int {
         readableDatabase.rawQuery("SELECT workbench_level FROM profile WHERE id=1", null).use { c ->
@@ -684,7 +731,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         if (card !in listOf("keycard_green", "keycard_blue", "keycard_red")) return "bad_card"
         if (amount(card) <= 0) return "no_card"
         val now = System.currentTimeMillis() / 1000L
-        if (radtownStartedAt() > 0L || radDeadline() > now || farmStartedAt() > 0L || roadStartedAt() > 0L) return "busy"
+        if (radtownStartedAt() > 0L || radDeadline() > now || farmStartedAt() > 0L || roadStartedAt() > 0L || underwaterStartedAt() > 0L || underwaterReadyAt() > now) return "busy"
         if (radtownReadyAt() > now) return "cooldown"
         if (amount("hazmat") <= 0) {
             writableDatabase.execSQL("UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1", arrayOf(now + 10L, card))
