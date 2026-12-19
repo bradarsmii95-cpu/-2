@@ -647,8 +647,23 @@ class MainActivity : Activity() {
         square.addView(ImageView(this).apply {
             setImageResource(resourceId)
             scaleType = ImageView.ScaleType.CENTER_CROP
+            setColorFilter(0x55000000, PorterDuff.Mode.SRC_ATOP)
             contentDescription = title
         }, FrameLayout.LayoutParams(-1, -1))
+        val caption = TextView(this).apply {
+            text = title
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setPadding(dp(5), dp(7), dp(5), dp(7))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x0010181C, 0xDD10181C.toInt())
+            )
+        }
+        square.addView(caption, FrameLayout.LayoutParams(-1, dp(38), Gravity.BOTTOM))
         if (onInfo != null) {
             val more = TextView(this).apply {
                 text = "⋮"
@@ -1063,7 +1078,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(2), 0, dp(2))
         }
-        addFarmTile(farmRow, "🌾 Фарм", R.drawable.corrode_farm_tile, onInfo = { showFarmInfo("ФАРМ · ДОБЫЧА В МИНУТУ", listOf("Дерево: 110–140", "Камень: 80–110", "Металлическая руда: 35–55", "Серная руда: 60–95", "Ткань: 12–20", "МВК-руда: примерно 0,29 за минуту (1 за 3,5 мин.)")) }) {
+        addFarmTile(farmRow, "Фарм", R.drawable.corrode_farm_tile, onInfo = { showFarmInfo("ФАРМ · ДОБЫЧА В МИНУТУ", listOf("Дерево: 110–140", "Камень: 80–110", "Металлическая руда: 35–55", "Серная руда: 60–95", "Ткань: 12–20", "МВК-руда: примерно 0,29 за минуту (1 за 3,5 мин.)")) }) {
             addView(label("Добыча материалов", 12f, false, 0xFF9FB2B8.toInt()))
             val started = store.farmStartedAt()
             if (started == 0L) {
@@ -1111,7 +1126,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        addFarmTile(farmRow, "🛣️ Фарм дороги", R.drawable.corrode_road_tile, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс хазмата: 10%", "Шанс акваланга: 10%")) }) {
+        addFarmTile(farmRow, "Фарм дороги", R.drawable.corrode_road_tile, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс хазмата: 10%", "Шанс акваланга: 10%")) }) {
             addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val started = store.roadStartedAt()
@@ -1148,7 +1163,7 @@ class MainActivity : Activity() {
                 addView(label("Скрап, ткань, топливо и редкие находки", 11f, false, 0xFF9FB2B8.toInt()))
             }
         }
-        addFarmTile(farmRow, "☢️ Вылазка на РТ", R.drawable.corrode_radtown_tile, onInfo = { showFarmInfo("РТ · ШАНСЫ РЕДКОГО ЛУТА", listOf("ЗЕЛЁНАЯ: синяя карта — гарантированно; дорожные знаки — 1–2.", "СИНЯЯ: красная карта — гарантированно; корпус ПЭ/СМГ — по 50% (хотя бы один гарантирован); подводный костюм — 25%.", "КРАСНАЯ: корпус винтовки — 40%; С4 — 10%; ракета — 15% при невыпадении С4; большая печь — 25%.")) }) {
+        addFarmTile(farmRow, "Поход на РТ", R.drawable.corrode_radtown_tile, onInfo = { showFarmInfo("РТ · ШАНСЫ РЕДКОГО ЛУТА", listOf("ЗЕЛЁНАЯ: синяя карта — гарантированно; дорожные знаки — 1–2.", "СИНЯЯ: красная карта — гарантированно; корпус ПЭ/СМГ — по 50% (хотя бы один гарантирован); подводный костюм — 25%.", "КРАСНАЯ: корпус винтовки — 40%; С4 — 10%; ракета — 15% при невыпадении С4; большая печь — 25%.")) }) {
             addView(label("Цветные комнаты и военные ящики", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val dangerUntil = store.radDeadline()
@@ -1196,7 +1211,7 @@ class MainActivity : Activity() {
             }
         }
         val underwaterRow = tileRow()
-        addFarmTile(underwaterRow, "🌊 Подводный фарм", itemIconDrawable("diving_tank").takeIf { it != 0 } ?: R.drawable.farm_barrels, onInfo = {
+        addFarmTile(underwaterRow, "Подводный фарм", R.drawable.corrode_underwater_tile, onInfo = {
             showFarmInfo("ПОДВОДНЫЙ ФАРМ · ЗА ВЫЛАЗКУ", listOf("Скрап: 30–60", "Ткань: 20–50", "Топливо: 15–45"))
         }) {
             addView(label("Вылазка на 1 минуту · нужен акваланг", 12f, false, 0xFF9FB2B8.toInt()))
@@ -2299,46 +2314,50 @@ class MainActivity : Activity() {
     }
 
     private fun showEventsDialog() {
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(8)) }
-        val airdropCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = corrodeTileBackground() }
-        val airdropIcon = ImageView(this).apply {
-            setImageResource(R.drawable.corrode_airdrop_event)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            background = GradientDrawable().apply {
-                setColor(0xFF27343A.toInt())
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), 0x667F969C)
-            }
-            clipToOutline = true
-            setPadding(dp(3), dp(3), dp(3), dp(3))
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
         }
-        airdropCard.addView(airdropIcon, LinearLayout.LayoutParams(dp(60), dp(60)).apply { rightMargin = dp(12) })
-        val airdropTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val airdropTimer = label("Загрузка таймера…", 13f, true, 0xFFE9C78E.toInt())
-        airdropTexts.addView(label("АИРДРОП", 15f, true, Color.WHITE)); airdropTexts.addView(airdropTimer)
-        airdropCard.addView(airdropTexts, LinearLayout.LayoutParams(0, -2, 1f))
-        airdropCard.setOnClickListener { showAirdropDetails() }
-        body.addView(airdropCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
-        val heliCard = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); background = corrodeTileBackground() }
-        val heliIcon = ImageView(this).apply {
-            setImageResource(R.drawable.corrode_heli_event)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            background = GradientDrawable().apply {
-                setColor(0xFF27343A.toInt())
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), 0x667F969C)
+        fun eventCard(imageRes: Int, title: String, timer: TextView, action: () -> Unit): FrameLayout {
+            val card = FrameLayout(this).apply {
+                background = corrodeTileBackground()
+                clipToOutline = true
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { action() }
             }
-            clipToOutline = true
-            setPadding(dp(3), dp(3), dp(3), dp(3))
+            card.addView(ImageView(this).apply {
+                setImageResource(imageRes)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setColorFilter(0x66000000, PorterDuff.Mode.SRC_ATOP)
+                contentDescription = title
+            }, FrameLayout.LayoutParams(-1, -1))
+            val shade = View(this).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0x0010181C, 0xE610181C.toInt())
+                )
+            }
+            card.addView(shade, FrameLayout.LayoutParams(-1, -1))
+            val texts = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.BOTTOM
+                setPadding(dp(13), dp(9), dp(13), dp(10))
+            }
+            texts.addView(label(title, 15f, true, Color.WHITE))
+            texts.addView(timer)
+            card.addView(texts, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            return card
         }
-        heliCard.addView(heliIcon, LinearLayout.LayoutParams(dp(60), dp(60)).apply { rightMargin = dp(12) })
-        val heliTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val heliTimer = label("Загрузка таймера…", 13f, true, 0xFFE9C78E.toInt())
-        heliTexts.addView(label("БОЕВОЙ ВЕРТОЛЁТ", 15f, true, Color.WHITE)); heliTexts.addView(heliTimer)
-        heliCard.addView(heliTexts, LinearLayout.LayoutParams(0, -2, 1f))
-        heliCard.setOnClickListener { showHeliDetails() }
-        body.addView(heliCard, LinearLayout.LayoutParams(-1, -2))
-        body.addView(label("Нажми на событие, чтобы посмотреть добычу и условия участия.", 11f, false, 0xFF9FB2B8.toInt()).apply { setPadding(0, dp(10), 0, 0) })
+        val airdropTimer = label("Загрузка таймера…", 13f, true, 0xFFFFD18B.toInt())
+        val airdropCard = eventCard(R.drawable.corrode_airdrop_event, "АИРДРОП", airdropTimer) { showAirdropDetails() }
+        body.addView(airdropCard, LinearLayout.LayoutParams(-1, dp(112)).apply { bottomMargin = dp(10) })
+        val heliTimer = label("Загрузка таймера…", 13f, true, 0xFFFFD18B.toInt())
+        val heliCard = eventCard(R.drawable.corrode_heli_event, "БОЕВОЙ ВЕРТОЛЁТ", heliTimer) { showHeliDetails() }
+        body.addView(heliCard, LinearLayout.LayoutParams(-1, dp(112)))
+        body.addView(label("Нажми на событие, чтобы посмотреть добычу и условия участия.", 11f, false, 0xFF9FB2B8.toInt()).apply {
+            setPadding(0, dp(10), 0, 0)
+        })
         val dialog = AlertDialog.Builder(this).setTitle("СОБЫТИЯ ОСТРОВА").setView(body).setPositiveButton("Закрыть", null).create()
         val handler = Handler(Looper.getMainLooper())
         var previousAirdropJoined = false
@@ -2346,7 +2365,8 @@ class MainActivity : Activity() {
         val tick = object : Runnable {
             override fun run() {
                 if (!dialog.isShowing) return
-                val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L
+                val state = store.eventsSnapshot()
+                val now = System.currentTimeMillis() / 1000L
                 if (previousAirdropJoined && !state.airdropJoined && state.airdropActiveUntil == 0L) {
                     toast("✈️ Аирдроп захвачен. Военный груз отправлен на склад базы.")
                 }
@@ -2355,13 +2375,22 @@ class MainActivity : Activity() {
                 }
                 previousAirdropJoined = state.airdropJoined
                 previousHeliShooting = state.heliShooting
-                airdropTimer.text = when { state.airdropActiveUntil > now && state.airdropJoined -> "Ты зарегистрирован · до завершения: ${formatEventTime(state.airdropActiveUntil - now)}"; state.airdropActiveUntil > now -> "Контейнер в пути · ${formatEventTime(state.airdropActiveUntil - now)}"; else -> "До следующего сброса: ${formatEventTime(state.airdropNextAt - now)}" }
-                heliTimer.text = when { state.heliActiveUntil > now && state.heliShooting -> "Идёт атака · ${state.heliHp}/300 HP"; state.heliActiveUntil > now -> "В небе · ${formatEventTime(state.heliActiveUntil - now)}"; else -> "До патруля: ${formatEventTime(state.heliNextAt - now)}" }
+                airdropTimer.text = when {
+                    state.airdropActiveUntil > now && state.airdropJoined -> "Ты зарегистрирован · до завершения: ${formatEventTime(state.airdropActiveUntil - now)}"
+                    state.airdropActiveUntil > now -> "Контейнер в пути · ${formatEventTime(state.airdropActiveUntil - now)}"
+                    else -> "До следующего сброса: ${formatEventTime(state.airdropNextAt - now)}"
+                }
+                heliTimer.text = when {
+                    state.heliActiveUntil > now && state.heliShooting -> "Идёт атака · ${state.heliHp}/300 HP"
+                    state.heliActiveUntil > now -> "В небе · ${formatEventTime(state.heliActiveUntil - now)}"
+                    else -> "До патруля: ${formatEventTime(state.heliNextAt - now)}"
+                }
                 handler.postDelayed(this, 1000L)
             }
         }
         dialog.setOnDismissListener { handler.removeCallbacksAndMessages(null) }
-        dialog.show(); tick.run()
+        dialog.show()
+        tick.run()
     }
 
     private fun showAirdropDetails() {
