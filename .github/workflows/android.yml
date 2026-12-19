@@ -2,6 +2,7 @@ name: Build Android APK
 # CORRODE 0.1.35: publish signed release with new CORRODE farm/event artwork and all five new base-tier hub backgrounds.
 # The release marker commit must touch this workflow so the branch path filter admits it.
 # Release 0.1.37: square dark/orange textures for square UI windows, excluding farm tiles and top hub.
+# Release 0.1.38: adaptive dark/orange textures on all standard tiles, preserving farm cards and top hub.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
