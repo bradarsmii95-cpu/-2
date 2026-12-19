@@ -517,6 +517,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             if (Random.nextDouble() < 0.35) roadLoot["pipe"] = 1
             if (Random.nextDouble() < 0.15) roadLoot["keycard_green"] = 1
             if (Random.nextDouble() < 0.10) roadLoot["hazmat"] = 1
+            if (Random.nextDouble() < 0.10) roadLoot["diving_tank"] = 1
             if (Random.nextDouble() < 0.15) roadLoot["roadsign"] = 1
 
             val encounter = Random.nextDouble() < 0.25
