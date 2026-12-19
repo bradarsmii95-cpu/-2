@@ -656,7 +656,7 @@ class MainActivity : Activity() {
     }
 
     private fun startLiveTimers() {
-        if (liveTimers.isNotEmpty() && !timerScheduled) {
+        if ((liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true) && !timerScheduled) {
             timerScheduled = true
             timerHandler.post(timerTick)
         }
