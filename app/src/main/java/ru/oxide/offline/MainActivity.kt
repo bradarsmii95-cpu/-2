@@ -330,13 +330,10 @@ class MainActivity : Activity() {
 
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
-        val titleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val titleRow = FrameLayout(this)
         titleRow.addView(label(if (page == "base") "БАЗА" else "CORRODE", 24f, true).apply {
             gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        }, FrameLayout.LayoutParams(-1, -1))
         val eventsButton = TextView(this).apply {
             text = "📡"
             textSize = 22f
@@ -346,7 +343,9 @@ class MainActivity : Activity() {
             background = resources.getDrawable(R.drawable.button_outline_texture, theme)
             setOnClickListener { showEventsDialog() }
         }
-        titleRow.addView(eventsButton, LinearLayout.LayoutParams(dp(44), dp(40)).apply { rightMargin = dp(5) })
+        titleRow.addView(eventsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = dp(49)
+        })
         val settingsButton = TextView(this).apply {
             text = "⚙"
             textSize = 25f
@@ -356,7 +355,7 @@ class MainActivity : Activity() {
             background = resources.getDrawable(R.drawable.button_outline_texture, theme)
             setOnClickListener { showSettingsDialog() }
         }
-        titleRow.addView(settingsButton, LinearLayout.LayoutParams(dp(44), dp(40)))
+        titleRow.addView(settingsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
         header.addView(titleRow, LinearLayout.LayoutParams(-1, dp(44)))
         val hudLevel = baseName(store.baseLevel())
         if (page == "base") {
