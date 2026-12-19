@@ -945,7 +945,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, dp(80)))
         }
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        if (detail.isNotBlank()) tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
             setMargins(dp(4), dp(4), dp(4), dp(6))
         })
@@ -966,7 +966,7 @@ class MainActivity : Activity() {
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(76)))
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        if (detail.isNotBlank()) tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(6)) })
     }
 
@@ -986,7 +986,7 @@ class MainActivity : Activity() {
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(80)))
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        if (detail.isNotBlank()) tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
             setMargins(dp(4), dp(4), dp(4), dp(6))
         })
