@@ -135,8 +135,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         try {
             // Нельзя выгружать рюкзак на склад, пока персонаж находится в вылазке.
             val outing = db.rawQuery(
-                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline FROM profile WHERE id=1", null
-            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L) }
+                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at FROM profile WHERE id=1", null
+            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L || c.getLong(4) > 0L) }
             if (outing) return 0
             val items = mutableListOf<Pair<String, Int>>()
             db.rawQuery("SELECT item, amount FROM inventory WHERE amount > 0", null).use { c ->
