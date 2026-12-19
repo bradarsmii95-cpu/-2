@@ -25,7 +25,9 @@ data class FarmerSearchResult(
     val message: String,
     val log: List<String>,
     val loot: Map<String, Int>,
-    val battleStarted: Boolean
+    val battleStarted: Boolean,
+    val lootGained: Map<String, Int> = emptyMap(),
+    val lootLost: Map<String, Int> = emptyMap()
 )
 
 object CombatEngine {
