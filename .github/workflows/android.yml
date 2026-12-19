@@ -23,7 +23,7 @@ on:
 
 concurrency:
   group: android-offline-${{ github.ref }}
-  cancel-in-progress: true
+  queue: max
 
 permissions:
   contents: write
