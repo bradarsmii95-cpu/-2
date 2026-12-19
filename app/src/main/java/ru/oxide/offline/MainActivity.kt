@@ -649,12 +649,14 @@ class MainActivity : Activity() {
         if (iconId != 0) {
             tile.addView(ImageView(this).apply {
                 setImageResource(iconId)
+                applyCorrodeTexture(this, iconId)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = title
             }, LinearLayout.LayoutParams(-1, dp(66)))
         } else {
             tile.addView(ImageView(this).apply {
                 setImageResource(R.drawable.ic_item_placeholder)
+                applyCorrodeTexture(this, R.drawable.ic_item_placeholder)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = title
             }, LinearLayout.LayoutParams(-1, dp(66)))
@@ -1380,6 +1382,7 @@ class MainActivity : Activity() {
                 }
                 tile.addView(ImageView(this).apply {
                     setImageResource(icon)
+                    applyCorrodeTexture(this, icon)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = title
                 }, LinearLayout.LayoutParams(-1, dp(48)))
@@ -1910,12 +1913,14 @@ class MainActivity : Activity() {
             if (iconId != 0) {
                 row.addView(ImageView(this).apply {
                     setImageResource(iconId)
+                    applyCorrodeTexture(this, iconId)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = itemNames[id] ?: id
                 }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
             } else {
                 row.addView(ImageView(this).apply {
                     setImageResource(R.drawable.ic_item_placeholder)
+                    applyCorrodeTexture(this, R.drawable.ic_item_placeholder)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = itemNames[id] ?: id
                 }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
