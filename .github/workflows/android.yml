@@ -1,5 +1,6 @@
 name: Build Android APK
 # CORRODE 0.1.35: publish signed release with new CORRODE farm/event artwork and all five new base-tier hub backgrounds.
+# The release marker commit must touch this workflow so the branch path filter admits it.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
