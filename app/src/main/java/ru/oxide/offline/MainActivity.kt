@@ -328,12 +328,15 @@ class MainActivity : Activity() {
             }
         }
         corrodeGrayTileBitmap?.let { return it }
-        return BitmapFactory.decodeResource(resources, R.drawable.corrode_square_dark)?.also {
+        val options = BitmapFactory.Options().apply {
+            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+        }
+        return BitmapFactory.decodeResource(resources, R.drawable.corrode_oxidised_iron_2k, options)?.also {
             corrodeGrayTileBitmap = it
         }
     }
 
-    // Рисуем исходную текстуру целиком с сохранением пропорций: без узкой обрезки и растяжения.
+    // Масштабируем большую квадратную 2K-текстуру до точных bounds элемента — как в примере Pygame.
     private fun tileTextureDrawable(bitmap: Bitmap, opacity: Int): android.graphics.drawable.Drawable =
         object : android.graphics.drawable.Drawable() {
             private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
@@ -343,8 +346,8 @@ class MainActivity : Activity() {
             override fun draw(canvas: Canvas) {
                 val rect = getBounds()
                 if (rect.width() <= 0 || rect.height() <= 0 || bitmap.isRecycled) return
-                // Вписываем всё исходное изображение ровно в bounds поверхности.
-                // Не вырезаем центральный фрагмент: рисунок целиком виден на каждой кнопке и плитке.
+                // Исходник 2048×2048 уменьшается до размера поверхности при отрисовке.
+                // Для квадратных иконок пропорции сохраняются, отдельные копии под размеры не нужны.
                 val destination = android.graphics.RectF(rect)
                 val clip = android.graphics.Path().apply {
                     addRoundRect(
