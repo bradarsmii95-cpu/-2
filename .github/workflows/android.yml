@@ -1,5 +1,5 @@
 name: Build Android APK
-# CORRODE 0.1.29: show base material tier only on the base tab and label HQM as МВК.
+# CORRODE 0.1.30: sequence PvP battle messages one at a time in actual turn order.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
