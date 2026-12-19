@@ -339,19 +339,19 @@ class MainActivity : Activity() {
             }
 
             override fun draw(canvas: Canvas) {
-                val bounds = bounds
-                if (bounds.width() <= 0 || bounds.height() <= 0 || bitmap.isRecycled) return
+                val rect = getBounds()
+                if (rect.width() <= 0 || rect.height() <= 0 || bitmap.isRecycled) return
                 val scale = maxOf(
-                    bounds.width().toFloat() / bitmap.width,
-                    bounds.height().toFloat() / bitmap.height
+                    rect.width().toFloat() / bitmap.width,
+                    rect.height().toFloat() / bitmap.height
                 )
                 val drawWidth = bitmap.width * scale
                 val drawHeight = bitmap.height * scale
-                val left = bounds.left + (bounds.width() - drawWidth) / 2f
-                val top = bounds.top + (bounds.height() - drawHeight) / 2f
+                val left = rect.left + (rect.width() - drawWidth) / 2f
+                val top = rect.top + (rect.height() - drawHeight) / 2f
                 val clip = android.graphics.Path().apply {
                     addRoundRect(
-                        android.graphics.RectF(bounds),
+                        android.graphics.RectF(rect),
                         dp(13).toFloat(),
                         dp(13).toFloat(),
                         android.graphics.Path.Direction.CW
