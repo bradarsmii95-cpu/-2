@@ -617,6 +617,21 @@ class MainActivity : Activity() {
         }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        if (page == "island") {
+            val backpackShortcutRow = tileRow().apply { gravity = Gravity.END }
+            backpackShortcutRow.addView(View(this), LinearLayout.LayoutParams(0, dp(92), 2f))
+            addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "Предметы") {
+                page = "base"
+                baseSection = "inventory"
+                storageSide = "inventory"
+                storageCategory = "all"
+                render()
+            }
+            root.addView(backpackShortcutRow, LinearLayout.LayoutParams(-1, dp(96)).apply {
+                topMargin = dp(2)
+                bottomMargin = dp(2)
+            })
+        }
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
         val screen = SwipeFrameLayout(this) { direction -> switchPageBySwipe(direction) }
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
@@ -744,14 +759,8 @@ class MainActivity : Activity() {
         }
         square.addView(caption, FrameLayout.LayoutParams(-1, dp(38), Gravity.BOTTOM))
         if (farmTileClaimReady(title)) {
-            square.addView(button("ЗАБРАТЬ") { claimFarmTile(title) }.apply {
-                textSize = 10f
-                alpha = 0.96f
-                minHeight = dp(34)
-                minimumHeight = dp(34)
-                setPadding(dp(4), 0, dp(4), 0)
-            }, FrameLayout.LayoutParams(-1, dp(38), Gravity.BOTTOM).apply {
-                setMargins(dp(7), 0, dp(7), dp(42))
+            square.addView(claimButton { claimFarmTile(title) }, FrameLayout.LayoutParams(-1, dp(30), Gravity.BOTTOM).apply {
+                setMargins(dp(7), 0, dp(7), dp(44))
             })
         }
         if (onInfo != null) {
@@ -1052,6 +1061,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun claimButton(action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = "ЗАБРАТЬ"
+            textSize = 10f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(0xFFFFC184.toInt())
+            gravity = Gravity.CENTER
+            isAllCaps = false
+            isClickable = true
+            isFocusable = true
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(1), 0xCCFF8738.toInt())
+            }
+            setPadding(dp(5), 0, dp(5), 0)
+            setOnClickListener { action() }
+        }
+
     private fun addCompactButton(target: LinearLayout, text: String, iconName: String? = null, action: () -> Unit) {
         target.addView(button(text) { action() }.apply {
             val iconId = iconName?.let { itemIconDrawable(it) } ?: 0
@@ -1151,8 +1179,8 @@ class MainActivity : Activity() {
     private fun addGridRow(target: LinearLayout, vararg cells: (LinearLayout) -> Unit) {
         val row = tileRow()
         cells.forEach { it(row) }
-        repeat((3 - cells.size).coerceAtLeast(0)) {
-            row.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+        repeat((5 - cells.size).coerceAtLeast(0)) {
+            row.addView(View(this), LinearLayout.LayoutParams(0, dp(132), 1f).apply {
                 setMargins(dp(2), dp(2), dp(2), dp(3))
             })
         }
@@ -1354,20 +1382,6 @@ class MainActivity : Activity() {
         })
         content.addView(underwaterRow, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(3), 0, dp(5)) })
 
-        // Быстрый доступ к рюкзаку — карточка того же размера, что и ресурсные плитки склада.
-        val backpackShortcutRow = tileRow().apply { gravity = Gravity.END }
-        backpackShortcutRow.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 2f))
-        addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "Предметы") {
-            page = "base"
-            baseSection = "inventory"
-            storageSide = "inventory"
-            storageCategory = "all"
-            render()
-        }
-        content.addView(backpackShortcutRow, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(12)
-            bottomMargin = dp(10)
-        })
     }
 
     private fun enterRadtown(card: String) {
@@ -1587,11 +1601,11 @@ class MainActivity : Activity() {
                 addView(label("Загружено: ${state.oreIn} ед. · ${state.woodIn} дерева", 13f, true))
                 if (state.ready) {
                     addView(label("Плавка завершена. Результат готов к выгрузке на склад.", 13f, true, 0xFFB8D5D0.toInt()))
-                    addCompactButton(this, "ЗАБРАТЬ") {
+                    addView(claimButton {
                         val result = store.collectFurnace()
                         toast(if (result.isEmpty()) "Плавка ещё не готова" else "Ресурсы выгружены на склад")
                         render()
-                    }
+                    }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
                 } else {
                     addView(label("Сейчас плавится: ${state.oreType ?: "—"}", 13f, true))
                     addLiveTimer(this, 14f, true, 0xFFFFD27A.toInt()) { "Осталось: ${formatFurnaceTime(state.secondsLeft)}" }
@@ -1683,12 +1697,11 @@ class MainActivity : Activity() {
                 }, LinearLayout.LayoutParams(-1, dp(48)))
                 tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
                 if (title == "Обычная печь" && store.furnaceSnapshot().ready) {
-                    tile.addView(button("ЗАБРАТЬ") {
+                    tile.addView(claimButton {
                         val result = store.collectFurnace()
                         toast(if (result.isEmpty()) "Плавка ещё не готова" else "Ресурсы выгружены на склад")
                         render()
-                    }.apply { textSize = 9f; minHeight = dp(30); minimumHeight = dp(30); setPadding(dp(2), 0, dp(2), 0) },
-                        LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(4) })
+                    }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(4) })
                 }
                 furnacePair.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
                     setMargins(dp(2), dp(4), dp(2), dp(6))
