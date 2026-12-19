@@ -1719,7 +1719,7 @@ class MainActivity : Activity() {
                     setOnClickListener {
                         if (!outing) {
                             if (store.moveItem(id, amount.coerceIn(1, available), false)) {
-                                toast("Забрано: $name ×\${amount.coerceIn(1, available)}")
+                                toast("Забрано: $name ×${amount.coerceIn(1, available)}")
                                 expandedStorageTransferItem = null
                                 render()
                             } else {
