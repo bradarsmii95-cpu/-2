@@ -293,6 +293,7 @@ class MainActivity : Activity() {
     // Новые изображения проходят через прежний tileTextureDrawable с подгонкой по bounds.
     private var corrodeGrayTileBitmap: Bitmap? = null
     private var corrodeOrangeTileBitmap: Bitmap? = null
+    private var corrodeLightButtonBitmap: Bitmap? = null
 
     private fun corrodeTileTexture(selected: Boolean): Bitmap? {
         if (selected) {
@@ -302,6 +303,17 @@ class MainActivity : Activity() {
             }
             return BitmapFactory.decodeResource(resources, R.drawable.corrode_oxidised_iron_2k_orange, options)?.also {
                 corrodeOrangeTileBitmap = it
+            }
+        }
+        // В разделах «Крафт» и «База» все интерактивные плитки и кнопки
+        // используют новую светлую текстуру. В остальных разделах остаётся прежняя.
+        if (page == "craft" || page == "base") {
+            corrodeLightButtonBitmap?.let { return it }
+            val options = BitmapFactory.Options().apply {
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            return BitmapFactory.decodeResource(resources, R.drawable.corrode_oxidised_iron_buttons, options)?.also {
+                corrodeLightButtonBitmap = it
             }
         }
         corrodeGrayTileBitmap?.let { return it }
@@ -1026,7 +1038,9 @@ class MainActivity : Activity() {
             isAllCaps = false
             isClickable = true
             isFocusable = true
-            background = GradientDrawable().apply {
+            background = if (page == "craft" || page == "base") {
+                corrodeTileBackground(idleOpacity = 220, selectedOpacity = 235)
+            } else GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 cornerRadius = dp(7).toFloat()
                 setStroke(dp(1), 0xCCFF8738.toInt())
