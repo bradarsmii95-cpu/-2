@@ -265,3 +265,5 @@ jobs:
             core.info(`Published update.json for ${process.env.RELEASE_TAG}`);
 
 # CORRODE 0.1.32: add warehouse quantity controls with one/all shortcuts and a resource amount slider.
+
+# CORRODE UI layout refresh trigger: item art sizing and backpack shortcut.
