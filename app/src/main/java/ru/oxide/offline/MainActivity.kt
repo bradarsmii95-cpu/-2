@@ -1836,6 +1836,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(3), dp(4), dp(4))
             background = corrodeTileBackground()
+            // Раскрытая карточка склада остаётся выбранной и сохраняет оранжевую подсветку.
+            isSelected = expanded
         }
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
