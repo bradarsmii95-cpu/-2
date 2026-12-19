@@ -318,18 +318,20 @@ class MainActivity : Activity() {
         return Bitmap.createBitmap(source, safeX, safeY, safeW, safeH)
     }
 
+    // Единый источник текстур: старая серая/оранжевая текстура больше не используется.
+    // Новые изображения проходят через прежний tileTextureDrawable с подгонкой по bounds.
     private var corrodeGrayTileBitmap: Bitmap? = null
     private var corrodeOrangeTileBitmap: Bitmap? = null
 
     private fun corrodeTileTexture(selected: Boolean): Bitmap? {
         if (selected) {
             corrodeOrangeTileBitmap?.let { return it }
-            return BitmapFactory.decodeResource(resources, R.drawable.corrode_orange_texture)?.also {
+            return BitmapFactory.decodeResource(resources, R.drawable.corrode_square_orange)?.also {
                 corrodeOrangeTileBitmap = it
             }
         }
         corrodeGrayTileBitmap?.let { return it }
-        return BitmapFactory.decodeResource(resources, R.drawable.corrode_gray_texture)?.also {
+        return BitmapFactory.decodeResource(resources, R.drawable.corrode_square_dark)?.also {
             corrodeGrayTileBitmap = it
         }
     }
@@ -375,22 +377,6 @@ class MainActivity : Activity() {
             override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
         }
 
-    private var corrodeSquareDarkBitmap: Bitmap? = null
-    private var corrodeSquareOrangeBitmap: Bitmap? = null
-
-    private fun corrodeSquareTexture(selected: Boolean): Bitmap? {
-        if (selected) {
-            corrodeSquareOrangeBitmap?.let { return it }
-            return BitmapFactory.decodeResource(resources, R.drawable.corrode_square_orange)?.also {
-                corrodeSquareOrangeBitmap = it
-            }
-        }
-        corrodeSquareDarkBitmap?.let { return it }
-        return BitmapFactory.decodeResource(resources, R.drawable.corrode_square_dark)?.also {
-            corrodeSquareDarkBitmap = it
-        }
-    }
-
     // Все обычные плитки используют тёмную/оранжевую текстуру.
     // tileTextureDrawable сам подгоняет исходное изображение под реальные bounds
     // каждой плитки, сохраняя пропорции; квадратность окна на выбор текстуры не влияет.
@@ -402,7 +388,7 @@ class MainActivity : Activity() {
             override fun draw(canvas: Canvas) {
                 val rect = getBounds()
                 if (rect.width() <= 0 || rect.height() <= 0) return
-                val bitmap = corrodeSquareTexture(selected)
+                val bitmap = corrodeTileTexture(selected)
                 if (bitmap != null) {
                     val layer = tileTextureDrawable(bitmap, if (selected) 190 else 175)
                     layer.bounds = rect
