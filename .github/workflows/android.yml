@@ -9,8 +9,7 @@ name: Build Android APK
 # Release 0.1.41: replace complete legacy XML backgrounds with the supplied gray CORRODE PNG texture.
 # Release 0.1.44: apply the denser 2K oxidised-iron texture to all interactive buttons.
 # Release 0.1.45: use the new orange 2K oxidised-iron texture for selected tiles.
-# Every push builds a signed Release APK artifact. GitHub Releases and update.json
-# are published only for an explicit release trigger, after the APK is verified.
+# Every qualifying push builds, verifies, and publishes a new signed CORRODE release automatically.
 
 on:
   workflow_dispatch:
@@ -21,7 +20,7 @@ on:
         type: string
   push:
     branches: [ android-offline-mvp ]
-     paths:
+    paths:
       - "app/**"
       - "*.gradle.kts"
       - "gradle.properties"
@@ -207,9 +206,8 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
       - name: Rename APK for in-app updater
-         run: cp app/build/outputs/apk/release/app-release.apk oxide-offline.apk
+        run: cp app/build/outputs/apk/release/app-release.apk oxide-offline.apk
       - name: Publish GitHub release
-        if: (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/android-offline-mvp' && startsWith(github.event.head_commit.message, '[release]'))) && env.ANDROID_KEYSTORE_BASE64 != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_version.outputs.tag }}
@@ -218,7 +216,7 @@ jobs:
           generate_release_notes: true
           files: oxide-offline.apk
       - name: Verify published APK asset
-         uses: actions/github-script@v7
+        uses: actions/github-script@v7
         env:
           RELEASE_TAG: ${{ steps.release_version.outputs.tag }}
         with:
@@ -234,7 +232,6 @@ jobs:
             }
             core.info(`Verified ${apk.name}: ${apk.size} bytes`);
       - name: Publish update manifest after APK verification
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/android-offline-mvp' && startsWith(github.event.head_commit.message, '[release]'))
         uses: actions/github-script@v7
         env:
           RELEASE_TAG: ${{ steps.release_version.outputs.tag }}
