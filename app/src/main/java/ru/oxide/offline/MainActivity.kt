@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private var updateStatus: TextView? = null
     @Volatile private var updateCheckInProgress = false
     private var screenOverlay: FrameLayout? = null
+    private var dropNotice: TextView? = null
     private var introVideo: VideoView? = null
     private var introFinished = false
     private var backgroundMusic: MediaPlayer? = null
@@ -73,12 +74,14 @@ class MainActivity : Activity() {
             liveTimers.removeAll { !it.first.isAttachedToWindow }
             if (::store.isInitialized && page == "island") {
                 val now = System.currentTimeMillis() / 1000L
+                val farmStarted = store.farmStartedAt()
                 val roadStarted = store.roadStartedAt()
                 val radtownStarted = store.radtownStartedAt()
                 val farmSearchAt = store.farmSearchReadyAt()
                 val roadReadyAt = store.roadReadyAt()
                 val radtownReadyAt = store.radtownReadyAt()
                 val refreshKey = when {
+                    farmStarted > 0L && now - farmStarted >= 10L -> "farm:$farmStarted"
                     roadStarted > 0L && now - roadStarted >= 60L -> "road:$roadStarted"
                     radtownStarted > 0L && now - radtownStarted >= 180L -> "radtown:$radtownStarted"
                     farmSearchAt > 0L && farmSearchAt <= now -> "farm-search:$farmSearchAt"
@@ -93,11 +96,19 @@ class MainActivity : Activity() {
                 }
                 if (refreshKey == null) lastTimerRefreshKey = null
             }
+            if (::store.isInitialized && dropNotice?.isAttachedToWindow == true) {
+                val event = store.eventsSnapshot()
+                val active = event.airdropJoined && event.airdropActiveUntil > System.currentTimeMillis() / 1000L
+                if (!active) {
+                    screenOverlay?.removeView(dropNotice)
+                    dropNotice = null
+                }
+            }
             liveTimers.toList().forEach { (view, textProvider) ->
                 if (view.isAttachedToWindow) view.text = textProvider()
             }
-            if (liveTimers.isNotEmpty()) {
-                timerHandler.postDelayed(this, 250L)
+            if (liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true) {
+                timerHandler.postDelayed(this, 1000L)
             } else {
                 timerScheduled = false
             }
@@ -597,7 +608,25 @@ class MainActivity : Activity() {
         val screen = SwipeFrameLayout(this) { direction -> switchPageBySwipe(direction) }
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
+        dropNotice = null
+        val eventStateForNotice = store.eventsSnapshot()
+        if (eventStateForNotice.airdropJoined && eventStateForNotice.airdropActiveUntil > System.currentTimeMillis() / 1000L) {
+            dropNotice = label("ЧЕКАЕШЬ ДРОП", 11f, true, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(14), dp(5), dp(14), dp(5))
+                background = GradientDrawable().apply {
+                    setColor(0xE620292D.toInt())
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), 0xCCFF8738.toInt())
+                }
+            }
+            screen.addView(dropNotice, FrameLayout.LayoutParams(-2, dp(34), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
+        }
         screenOverlay = screen
+        if (dropNotice != null && !timerScheduled) {
+            timerScheduled = true
+            timerHandler.postDelayed(timerTick, 1000L)
+        }
         setContentView(screen)
         scroll.post { scroll.scrollTo(0, previousScrollY.coerceAtMost(content.height - scroll.height).coerceAtLeast(0)) }
 
@@ -2411,10 +2440,9 @@ class MainActivity : Activity() {
         val heliTimer = label("Загрузка таймера…", 13f, true, 0xFFFFD18B.toInt())
         val heliCard = eventCard(R.drawable.corrode_heli_event, "БОЕВОЙ ВЕРТОЛЁТ", heliTimer) { showHeliDetails() }
         body.addView(heliCard, LinearLayout.LayoutParams(-1, dp(112)))
-        body.addView(label("Нажми на событие, чтобы посмотреть добычу и условия участия.", 11f, false, 0xFF9FB2B8.toInt()).apply {
-            setPadding(0, dp(10), 0, 0)
-        })
-        val dialog = AlertDialog.Builder(this).setTitle("СОБЫТИЯ ОСТРОВА").setView(body).setPositiveButton("Закрыть", null).create()
+        val dialog = AlertDialog.Builder(this).setView(body).create().apply {
+            window?.setBackgroundDrawableResource(android.R.color.transparent)
+        }
         val handler = Handler(Looper.getMainLooper())
         var previousAirdropJoined = false
         var previousHeliShooting = false
@@ -2456,7 +2484,7 @@ class MainActivity : Activity() {
             "СЛУЧАЙНЫЙ ДРОП:\n• СМГ — 50% / ПЭшка — 50%\n• Броня дорожных знаков — 70% / МВК-броня — 30%\n• Взрывчатка — 20%; внутри этого шанса С4 и ракета — по 50% (по 10% от общего броска)."
         val dialog = AlertDialog.Builder(this).setTitle("✈️ АИРДРОП").setMessage(message).setNegativeButton("Назад", null).setPositiveButton(if (state.airdropJoined) "Уже зарегистрирован" else "Бежать к контейнеру", null).create()
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            if (!active) toast("Аирдроп сейчас не активен") else when (store.joinAirdrop()) { "joined" -> toast("🏃 Ты зарегистрировался на аирдроп. Награда поступит после завершения события."); "busy" -> toast("Сначала вернись с текущей вылазки"); else -> toast("Не удалось присоединиться к событию") }
+            if (!active) toast("Аирдроп сейчас не активен") else when (store.joinAirdrop()) { "joined" -> { toast("🏃 Ты зарегистрировался на аирдроп. Награда поступит после завершения события."); dialog.dismiss(); render(); return@setOnShowListener }; "busy" -> toast("Сначала вернись с текущей вылазки"); else -> toast("Не удалось присоединиться к событию") }
             dialog.dismiss()
         } }
         dialog.show()
