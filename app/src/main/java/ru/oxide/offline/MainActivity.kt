@@ -1376,7 +1376,7 @@ class MainActivity : Activity() {
             content.addView(label("МАСТЕРСКАЯ", 15f, true, 0xFFEAF0F2.toInt()).apply {
                 setPadding(dp(2), dp(7), dp(2), 0)
             })
-            content.addView(label("Выбор раздела и создание предметов. Верстак: ${if (bench == 0) "не установлен" else "Т$bench"}.", 11f, false, 0xFFB8C6CB.toInt()).apply {
+            content.addView(label("УРОВЕНЬ ВЕРСТАКА: ${if (bench == 0) "НЕ УСТАНОВЛЕН" else "Т$bench"} · T1 ${if (bench >= 1) "ОТКРЫТ" else "ЗАКРЫТ"} · T2 ${if (bench >= 2) "ОТКРЫТ" else "ЗАКРЫТ"} · T3 ${if (bench >= 3) "ОТКРЫТ" else "ЗАКРЫТ"}", 11f, true, 0xFFB8D5D0.toInt()).apply {
                 setPadding(dp(2), 0, dp(2), dp(9))
                 maxLines = 2
             })
