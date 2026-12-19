@@ -19,7 +19,7 @@ data class FurnaceSnapshot(
     val secondsLeft: Long get() = (finishAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)
 }
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 11) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 12) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
@@ -82,6 +82,15 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val eventNow = System.currentTimeMillis() / 1000L
             db.execSQL("CREATE TABLE event_state (id INTEGER PRIMARY KEY CHECK(id=1), airdrop_next_at INTEGER NOT NULL, airdrop_active_until INTEGER NOT NULL DEFAULT 0, airdrop_joined INTEGER NOT NULL DEFAULT 0, heli_next_at INTEGER NOT NULL, heli_active_until INTEGER NOT NULL DEFAULT 0, heli_hp INTEGER NOT NULL DEFAULT 300, heli_shooting INTEGER NOT NULL DEFAULT 0, heli_last_shot_at INTEGER NOT NULL DEFAULT 0)")
             db.execSQL("INSERT INTO event_state (id, airdrop_next_at, heli_next_at) VALUES (1, ?, ?)", arrayOf(eventNow + 5 * 3600L, eventNow + 6 * 3600L))
+        }
+        if (oldVersion < 12) {
+            // Старый идентификатор "diving_suit" объединяем с каноническим "diving_tank".
+            // Сохраняем предметы как в рюкзаке, так и на складе базы.
+            listOf("inventory", "base_storage").forEach { table ->
+                db.execSQL("UPDATE $table SET amount = amount + COALESCE((SELECT amount FROM $table WHERE item='diving_suit'), 0) WHERE item='diving_tank'")
+                db.execSQL("INSERT OR IGNORE INTO $table (item, amount) SELECT 'diving_tank', amount FROM $table WHERE item='diving_suit'")
+                db.execSQL("DELETE FROM $table WHERE item='diving_suit'")
+            }
         }
     }
 
@@ -922,7 +931,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     if (Random.nextDouble() < 0.50) loot["semi_body"] = 1
                     if (Random.nextDouble() < 0.50) loot["smg_body"] = 1
                     if ("semi_body" !in loot && "smg_body" !in loot) loot["semi_body"] = 1
-                    if (Random.nextDouble() < 0.25) loot["diving_suit"] = 1
+                    if (Random.nextDouble() < 0.25) loot["diving_tank"] = 1
                 }
                 "keycard_red" -> {
                     loot["scrap"] = loot.getValue("scrap") + Random.nextInt(100, 181)
