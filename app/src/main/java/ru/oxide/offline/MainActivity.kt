@@ -298,7 +298,7 @@ class MainActivity : Activity() {
         val crop = if (selected) Bitmap.createBitmap(source, 160, 520, 900, 190)
             else Bitmap.createBitmap(source, 138, 480, 892, 185)
         val overlay = BitmapDrawable(resources, crop).apply {
-            alpha = if (selected) 92 else 82
+            alpha = if (selected) 168 else 148
             gravity = Gravity.FILL
         }
         return android.graphics.drawable.LayerDrawable(arrayOf(shape, overlay))
@@ -337,11 +337,11 @@ class MainActivity : Activity() {
     private fun corrodeTileBackground(): android.graphics.drawable.Drawable {
         val textureStates = android.graphics.drawable.StateListDrawable().apply {
             corrodeTileTexture(true)?.let { bitmap ->
-                addState(intArrayOf(android.R.attr.state_pressed), BitmapDrawable(resources, bitmap).apply { alpha = 92; gravity = Gravity.FILL })
+                addState(intArrayOf(android.R.attr.state_pressed), BitmapDrawable(resources, bitmap).apply { alpha = 168; gravity = Gravity.FILL })
                 addState(intArrayOf(android.R.attr.state_focused), BitmapDrawable(resources, bitmap).apply { alpha = 92; gravity = Gravity.FILL })
             }
             corrodeTileTexture(false)?.let { bitmap ->
-                addState(intArrayOf(), BitmapDrawable(resources, bitmap).apply { alpha = 82; gravity = Gravity.FILL })
+                addState(intArrayOf(), BitmapDrawable(resources, bitmap).apply { alpha = 148; gravity = Gravity.FILL })
             }
         }
         return android.graphics.drawable.LayerDrawable(
@@ -407,24 +407,6 @@ class MainActivity : Activity() {
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
         val titleRow = FrameLayout(this)
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, 0)
-        }
-        val brandMark = ImageView(this).apply {
-            setImageBitmap(cropBrandAsset(R.drawable.corrode_hazard_source, 230, 200, 730, 710))
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Знак CORRODE"
-        }
-        brand.addView(brandMark, LinearLayout.LayoutParams(dp(16), dp(18)))
-        val brandWord = ImageView(this).apply {
-            setImageBitmap(cropBrandAsset(R.drawable.corrode_wordmark_source, 62, 300, 1156, 260))
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "CORRODE"
-        }
-        brand.addView(brandWord, LinearLayout.LayoutParams(dp(43), dp(12)).apply { leftMargin = dp(2) })
-        titleRow.addView(brand, FrameLayout.LayoutParams(dp(62), dp(22), Gravity.START or Gravity.CENTER_VERTICAL))
         val eventsButton = TextView(this).apply {
             text = "📡"
             textSize = 22f
