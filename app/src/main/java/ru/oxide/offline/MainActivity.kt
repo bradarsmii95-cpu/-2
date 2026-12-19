@@ -305,7 +305,12 @@ class MainActivity : Activity() {
                 drawable.draw(canvas)
             }
             val textureId = if (selected) R.drawable.corrode_orange_texture else R.drawable.corrode_gray_texture
-            val texture = BitmapFactory.decodeResource(resources, textureId) ?: return
+            val textureSource = BitmapFactory.decodeResource(resources, textureId) ?: return
+            val texture = if (selected) {
+                Bitmap.createBitmap(textureSource, 160, 520, 900, 190)
+            } else {
+                Bitmap.createBitmap(textureSource, 138, 480, 892, 185)
+            }
             val output = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             canvas.drawBitmap(source, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
