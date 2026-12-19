@@ -15,6 +15,10 @@ import java.net.URL
 import android.os.Bundle
 import android.graphics.Typeface
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
@@ -281,6 +285,43 @@ class MainActivity : Activity() {
         return loadBackground(resourceId, 150)
     }
 
+    private fun cropBrandAsset(resourceId: Int, x: Int, y: Int, width: Int, height: Int): Bitmap {
+        val source = BitmapFactory.decodeResource(resources, resourceId)
+        val safeX = x.coerceIn(0, source.width - 1)
+        val safeY = y.coerceIn(0, source.height - 1)
+        val safeW = width.coerceAtMost(source.width - safeX)
+        val safeH = height.coerceAtMost(source.height - safeY)
+        return Bitmap.createBitmap(source, safeX, safeY, safeW, safeH)
+    }
+
+    private fun applyCorrodeTexture(view: ImageView, resourceId: Int, selected: Boolean = false) {
+        try {
+            val drawable = resources.getDrawable(resourceId, theme).mutate()
+            val w = drawable.intrinsicWidth.coerceAtLeast(dp(24)).coerceAtMost(256)
+            val h = drawable.intrinsicHeight.coerceAtLeast(dp(24)).coerceAtMost(256)
+            val source = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            Canvas(source).also { canvas ->
+                drawable.setBounds(0, 0, w, h)
+                drawable.draw(canvas)
+            }
+            val textureId = if (selected) R.drawable.corrode_orange_texture else R.drawable.corrode_gray_texture
+            val texture = BitmapFactory.decodeResource(resources, textureId) ?: return
+            val output = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(output)
+            canvas.drawBitmap(source, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+            }
+            canvas.drawBitmap(texture, null, Rect(0, 0, w, h), paint)
+            paint.xfermode = null
+            view.setImageBitmap(output)
+            view.imageAlpha = 168
+        } catch (_: Exception) {
+            view.setImageResource(resourceId)
+            view.imageAlpha = 255
+        }
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun panel(color: Int = 0xFF343B40.toInt()): LinearLayout =
@@ -335,9 +376,24 @@ class MainActivity : Activity() {
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
         val titleRow = FrameLayout(this)
-        titleRow.addView(label(if (page == "base") "БАЗА" else "CORRODE", 24f, true).apply {
-            gravity = Gravity.CENTER
-        }, FrameLayout.LayoutParams(-1, -1))
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, 0)
+        }
+        val brandMark = ImageView(this).apply {
+            setImageBitmap(cropBrandAsset(R.drawable.corrode_hazard_source, 238, 210, 720, 660))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Знак CORRODE"
+        }
+        brand.addView(brandMark, LinearLayout.LayoutParams(dp(31), dp(34)))
+        val brandWord = ImageView(this).apply {
+            setImageBitmap(cropBrandAsset(R.drawable.corrode_wordmark_source, 62, 300, 1156, 260))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "CORRODE"
+        }
+        brand.addView(brandWord, LinearLayout.LayoutParams(dp(94), dp(34)).apply { leftMargin = dp(3) })
+        titleRow.addView(brand, FrameLayout.LayoutParams(dp(132), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         val eventsButton = TextView(this).apply {
             text = "📡"
             textSize = 22f
@@ -375,12 +431,14 @@ class MainActivity : Activity() {
             if (benchLevel > 0 && benchIcon != 0) {
                 benchRow.addView(ImageView(this).apply {
                     setImageResource(benchIcon)
+                    applyCorrodeTexture(this, benchIcon)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = "Верстак Т$benchLevel"
                 }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { setMargins(0, 0, dp(6), 0) })
             } else {
                 benchRow.addView(ImageView(this).apply {
                     setImageResource(R.drawable.ic_item_placeholder)
+                    applyCorrodeTexture(this, R.drawable.ic_item_placeholder)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = "Верстак не установлен"
                 }, LinearLayout.LayoutParams(dp(24), dp(24)))
@@ -619,6 +677,7 @@ class MainActivity : Activity() {
         val menuIcon = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (menuIcon != 0) menuIcon else R.drawable.ic_item_placeholder)
+            applyCorrodeTexture(this, if (menuIcon != 0) menuIcon else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(62)))
@@ -659,6 +718,7 @@ class MainActivity : Activity() {
         val iconId = itemIconDrawable(iconName.removePrefix("icon_"))
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+            applyCorrodeTexture(this, if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
@@ -719,6 +779,7 @@ class MainActivity : Activity() {
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+            applyCorrodeTexture(this, if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
@@ -815,6 +876,7 @@ class MainActivity : Activity() {
         }
         val resourceId = itemIconDrawable(iconName)
         image.setImageResource(if (resourceId != 0) resourceId else R.drawable.ic_item_placeholder)
+        applyCorrodeTexture(image, if (resourceId != 0) resourceId else R.drawable.ic_item_placeholder)
         image.scaleType = ImageView.ScaleType.FIT_CENTER
         row.addView(image, LinearLayout.LayoutParams(dp(38), dp(38)).apply {
             setMargins(0, 0, dp(8), 0)
