@@ -1,5 +1,5 @@
 name: Build Android APK
-# CORRODE 0.1.28: keep underwater farm tile square-sized and place it beneath the existing farm tiles.
+# CORRODE 0.1.29: show base material tier only on the base tab and label HQM as МВК.
 # Every push builds a signed Release APK artifact. GitHub Releases and update.json
 # are published only for an explicit release trigger, after the APK is verified.
 
