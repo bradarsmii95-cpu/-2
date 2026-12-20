@@ -117,6 +117,7 @@ jobs:
           archives = ["Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip", "шмот.zip"]
           count = 0
           raw_item_icon_names = []
+          all_image_paths = []
           for archive in archives:
               with ZipFile(archive) as z:
                   for name in z.namelist():
@@ -125,6 +126,7 @@ jobs:
                           raw_item_icon_names.append(f"{archive}:{name}")
                       if not name.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
                           continue
+                      all_image_paths.append(f"{archive}:{name}")
                       stem = Path(name).stem.lower()
                       stem = re.sub(r"[^a-z0-9]+", "_", stem).strip("_")
                       if not stem:
@@ -176,11 +178,12 @@ jobs:
           relevant_icons = sorted(p.stem for p in out.glob("icon_*") if any(token in p.stem for token in ("rocket", "ammo", "arrow", "bullet", "rifle", "pistol")))
           print("Relevant extracted icon files:", relevant_icons)
           print("Raw item-icon archive entries:", raw_item_icon_names)
-          # Missing optional inventory artwork must not block a signed release.
-          for optional_icon in ("arrow", "ammo_556", "ammo_pistol"):
-              target_file = out / f"icon_{optional_icon}.webp"
+          print("ALL ARCHIVE IMAGE PATHS:", all_image_paths)
+          # Keep the release blocked until the requested inventory icons are actually installed.
+          for required in ("arrow", "ammo_556", "ammo_pistol"):
+              target_file = out / f"icon_{required}.webp"
               if not target_file.is_file() or target_file.stat().st_size == 0:
-                  print(f"WARNING: optional inventory icon {optional_icon} was not found; continuing release build.")
+                  raise SystemExit(f"Missing required CORRODE item icon: {required}")
           rocket_target = out / "icon_ammo_rocket_basic.webp"
           if not rocket_target.is_file() or rocket_target.stat().st_size == 0:
               print("WARNING: rocket projectile artwork not found in supplied icon packs; continuing release build.")
