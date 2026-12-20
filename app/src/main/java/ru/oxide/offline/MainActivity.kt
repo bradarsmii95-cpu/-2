@@ -2560,10 +2560,16 @@ class MainActivity : Activity() {
         val rightName = label("ПРОТИВНИК", 10f, true, 0xFFE0A78D.toInt()).apply { gravity = Gravity.CENTER }
         arena.addView(leftName, FrameLayout.LayoutParams(dp(100), dp(20), Gravity.TOP or Gravity.LEFT).apply { leftMargin = dp(10); topMargin = dp(8) })
         arena.addView(rightName, FrameLayout.LayoutParams(dp(110), dp(20), Gravity.TOP or Gravity.RIGHT).apply { rightMargin = dp(4); topMargin = dp(8) })
-        arena.addView(leftFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.LEFT).apply { leftMargin = dp(28); bottomMargin = dp(22) })
-        arena.addView(rightFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.RIGHT).apply { rightMargin = dp(28); bottomMargin = dp(22) })
-        val vs = label("VS", 12f, true, 0xFF82949A.toInt()).apply { gravity = Gravity.CENTER }
-        arena.addView(vs, FrameLayout.LayoutParams(dp(40), dp(28), Gravity.CENTER))
+        // Рукопашная дистанция: центры спрайтов фиксированы близко к середине
+        // арены, между силуэтами остаётся небольшой зазор независимо от ширины экрана.
+        arena.addView(leftFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(22)
+        })
+        arena.addView(rightFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(22)
+        })
+        leftFighter.translationX = -dp(52).toFloat()
+        rightFighter.translationX = dp(52).toFloat()
         layout.addView(arena, LinearLayout.LayoutParams(-1, dp(174)).apply {
             bottomMargin = dp(8)
         })
