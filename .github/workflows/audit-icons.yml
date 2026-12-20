@@ -37,8 +37,8 @@ jobs:
           archives = ['Айтемы.zip', 'Компоненты.zip', 'Ресурсы.zip', 'объекты ,структуры.zip', 'шмот.zip']
           manifest = []
           images = {}
-          # Audit only base-upgrade materials; skip unrelated game content.
-          safe_assets = re.compile(r'(wood|stone|metal|hqm|refined|scrap|ore)', re.I)
+          # Include base materials and clothing/armor so the full hazmat skin set can be audited.
+          safe_assets = re.compile(r'(wood|stone|metal|hqm|refined|scrap|ore|hazmat|hazard|suit|clothing|jacket|hood|mask|glove|boot|pants|shirt)', re.I)
           for archive in archives:
               with ZipFile(archive) as z:
                   thumbs = []
@@ -89,6 +89,14 @@ jobs:
               variants = {key, key.replace('_',''), key.replace('_','_')}
               matches = sorted(v for v in variants if v in image_stems)
               report.append(f"{'FOUND' if matches else 'MISSING'} | {key} | {', '.join(matches) if matches else '-'}")
+          report.append('\\n=== HAZMAT SKIN CANDIDATES ===')
+          skin_re = re.compile(r'(hazmat|hazard|suit)', re.I)
+          source_lower = (source + '\\n' + store).lower()
+          for stem, files in sorted(images.items()):
+              for x in files:
+                  if skin_re.search(stem) or skin_re.search(x['path']):
+                      used = stem in source_lower or Path(x['path']).name.lower() in source_lower
+                      report.append(f"{'USED' if used else 'UNUSED'} | {stem} | {x['archive']} | {x['path']}")
           report.append('\\n=== IMAGE FILES BY NORMALIZED NAME ===')
           for stem, files in sorted(images.items()):
               for x in files:
