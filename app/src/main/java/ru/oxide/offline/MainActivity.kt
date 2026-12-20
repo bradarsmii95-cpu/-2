@@ -550,37 +550,8 @@ class MainActivity : Activity() {
         }
         titleRow.addView(settingsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
         header.addView(titleRow, LinearLayout.LayoutParams(-1, dp(44)))
-        if (page == "base") {
-            val hudLevel = baseName(store.baseLevel())
-            header.addView(label("Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
-            header.addView(label("Уровень постройки: $hudLevel", 14f, true, 0xFFB8D5D0.toInt()))
-            val benchLevel = store.workbenchLevel()
-            val benchRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(2), dp(1), dp(2), dp(1))
-            }
-            val benchIcon = workbenchIconDrawable(benchLevel.coerceIn(1, 3))
-            if (benchLevel > 0 && benchIcon != 0) {
-                benchRow.addView(ImageView(this).apply {
-                    setImageResource(benchIcon)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = "Верстак Т$benchLevel"
-                }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { setMargins(0, 0, dp(6), 0) })
-            } else {
-                benchRow.addView(ImageView(this).apply {
-                    setImageResource(R.drawable.ic_item_placeholder)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = "Верстак не установлен"
-                }, LinearLayout.LayoutParams(dp(24), dp(24)))
-            }
-            benchRow.addView(label("Верстак: ${if (benchLevel == 0) "не установлен" else "Т$benchLevel"}", 13f, true, 0xFFB8D5D0.toInt()))
-            header.addView(benchRow, LinearLayout.LayoutParams(-1, dp(28)))
-        } else if (page == "island") {
-            header.addView(label("❤️  Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
-        } else {
-            header.addView(label("Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
-        }
+        // Единая высота верхнего HUD на всех вкладках.
+        header.addView(label(if (page == "island") "❤️  Здоровье: ${store.hp()} / 100" else "Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
             visibility = View.GONE
             setPadding(0, dp(3), 0, dp(1))
