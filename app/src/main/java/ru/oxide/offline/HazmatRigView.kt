@@ -86,7 +86,7 @@ class HazmatRigView(
         bitmapPaint.alpha = (255f * (1f - healPulse * 0.12f)).toInt().coerceIn(0, 255)
         canvas.drawBitmap(bitmap, null, destination, bitmapPaint)
         bitmapPaint.alpha = 255
-        if (armVisible) drawNearArm(canvas, left, top, drawW, drawH, fit, punchProgress)
+        // Punch is animated through the character's own silhouette; no detached stick limb.
         canvas.restoreToCount(save)
     }
 
@@ -202,10 +202,10 @@ class HazmatRigView(
         target.action?.cancel()
         resetPose()
         target.resetPose()
-        armVisible = true
+        armVisible = false
         punchProgress = 0f
 
-        val reach = if (miss) 7f else if (critical) 13f else 10f
+        val reach = if (miss) 10f else if (critical) 31f else 25f
         action = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = if (critical) 900L else 790L
             interpolator = LinearInterpolator()
@@ -280,7 +280,10 @@ class HazmatRigView(
             addUpdateListener {
                 val p = it.animatedValue as Float
                 defeat = ease(p)
-                bob = 3f * p
+                // Fall away from the attacker: opposite visual rotation for mirrored fighters.
+                lean = if (mirrored) 76f * defeat else -76f * defeat
+                bob = 0f
+                scalePulse = 1f - 0.12f * defeat
                 invalidate()
             }
             start()
