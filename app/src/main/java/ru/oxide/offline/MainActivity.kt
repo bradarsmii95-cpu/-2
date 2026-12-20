@@ -1936,10 +1936,10 @@ class MainActivity : Activity() {
         "rope" to "rope", "tarp" to "tarp", "tech_parts" to "techparts",
         "basic_blueprint_fragment" to "basicblueprintfragment",
         "advanced_blueprint_fragment" to "advancedblueprintfragment",
-        "large_furnace" to "furnace_large", "rocket" to "ammo_rocket_basic", "revolver" to "pistol_revolver",
+        "large_furnace" to "furnace_large", "rocket" to "ammo_rocket_basic", "revolver" to "pistol_semiauto",
         "c4" to "explosive_timed", "satchel" to "explosive_satchel",
         "molotov" to "grenade_molotov", "ak47" to "rifle_ak",
-        "smg" to "smg", "medkit" to "largemedkit",
+        "smg" to "smg_mp5", "medkit" to "largemedkit",
         "syringe" to "syringe_medical", "knife" to "knife_combat", "diving_tank" to "diving_suit", "windmill" to "generator_wind_scrap"
     )
     private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)
