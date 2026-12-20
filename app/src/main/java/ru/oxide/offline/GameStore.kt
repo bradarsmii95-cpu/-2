@@ -519,6 +519,84 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         } finally { db.endTransaction() }
     }
 
+    // Админские бои запускают тот же экран отчёта, но фиксируют выбранный исход для проверки обоих окон.
+    fun adminBotFight(forceWin: Boolean): FarmerSearchResult {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val carried = linkedMapOf<String, Int>()
+            db.rawQuery("SELECT item, amount FROM inventory WHERE amount>0", null).use { c ->
+                while (c.moveToNext()) carried[c.getString(0)] = c.getInt(1)
+            }
+            val profile = db.rawQuery("SELECT armor_key FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) (c.getString(0) ?: "naked") else "naked"
+            }
+            val selectedWeapon = CombatEngine.selectBestWeapon(carried)
+            val weaponAmmoKey = when (selectedWeapon) {
+                "bow" -> "arrow"
+                "revolver" -> "ammo_pistol"
+                "semi_rifle", "smg", "ak47" -> "ammo_556"
+                else -> null
+            }
+            val selectedAmmo = weaponAmmoKey?.let { carried[it] ?: 0 } ?: 0
+            db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(selectedWeapon))
+            val player = Combatant(
+                "Ты", 100, selectedWeapon,
+                if (selectedWeapon == "bow") selectedAmmo else 0,
+                carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile,
+                if (selectedWeapon != null && selectedWeapon != "bow") selectedAmmo else 0
+            )
+            val bot = Combatant(
+                "Бот", 100, "bow", 8, 1, 0, "armor_wood"
+            )
+            val simulated = CombatEngine.resolve(player, bot, "Бой с ботом")
+            val won = forceWin
+            val forcedPlayer = simulated.playerFinal.copy(
+                hp = if (won) simulated.playerFinal.hp.coerceAtLeast(1) else 0
+            )
+            val forcedBot = simulated.opponentFinal.copy(
+                hp = if (won) 0 else simulated.opponentFinal.hp.coerceAtLeast(1)
+            )
+            val outcomeLine = if (won) "🏆 Победил игрок. Тестовый исход: победа."
+                else "☠️ Победил противник. Тестовый исход: поражение."
+            val fight = simulated.copy(
+                winner = if (won) "player" else "opponent",
+                log = simulated.log.dropLast(1) + outcomeLine,
+                playerFinal = forcedPlayer,
+                opponentFinal = forcedBot
+            )
+            val loot = linkedMapOf<String, Int>()
+            if (won) {
+                if (selectedWeapon == "bow") setAmountIn(db, "inventory", "arrow", forcedPlayer.arrows)
+                else if (weaponAmmoKey != null) setAmountIn(db, "inventory", weaponAmmoKey, forcedPlayer.firearmAmmo)
+                setAmountIn(db, "inventory", "bandage", forcedPlayer.bandages)
+                setAmountIn(db, "inventory", "syringe", forcedPlayer.syringes)
+                loot["scrap"] = Random.nextInt(15, 41)
+                loot["wood"] = Random.nextInt(30, 81)
+                loot["stone"] = Random.nextInt(20, 61)
+                loot["cloth"] = Random.nextInt(2, 9)
+                loot.forEach { (item, count) ->
+                    setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
+                }
+            } else {
+                db.execSQL("DELETE FROM inventory")
+                loot.putAll(carried)
+            }
+            db.execSQL("UPDATE profile SET hp=100 WHERE id=1")
+            db.setTransactionSuccessful()
+            val resultLines = fight.log + if (won)
+                listOf("🏆 Победа! Ты забрал добычу бота.")
+            else listOf("☠️ Поражение. Весь лут из рюкзака потерян.")
+            return FarmerSearchResult(
+                true, if (won) "Победа!" else "Поражение.", resultLines, loot, true,
+                if (won) loot.toMap() else emptyMap(),
+                if (won) emptyMap() else carried.toMap()
+            )
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun equipBow(): Boolean {
         if (amount("bow") <= 0) return false
         writableDatabase.execSQL("UPDATE profile SET equipped_weapon='bow' WHERE id=1")

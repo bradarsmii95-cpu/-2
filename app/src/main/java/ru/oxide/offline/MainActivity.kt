@@ -1090,6 +1090,16 @@ class MainActivity : Activity() {
             render()
             toast("Большая печь добавлена в рюкзак")
         }
+        addAdminAction("БОЙ С БОТОМ — ПОБЕДА") {
+            val result = store.adminBotFight(forceWin = true)
+            render()
+            showBattleReport("БОЙ С БОТОМ", result.log, result.lootGained, result.lootLost)
+        }
+        addAdminAction("БОЙ С БОТОМ — ПОРАЖЕНИЕ") {
+            val result = store.adminBotFight(forceWin = false)
+            render()
+            showBattleReport("БОЙ С БОТОМ", result.log, result.lootGained, result.lootLost)
+        }
         dialog = AlertDialog.Builder(this)
             .setTitle("АДМИН-МЕНЮ")
             .setView(actions)
@@ -2563,7 +2573,7 @@ class MainActivity : Activity() {
             isFillViewport = true
         }
         android.app.AlertDialog.Builder(this)
-            .setTitle(if (lootLost.isNotEmpty()) "ПРОЁБАННЫЙ ЛУТ" else "ИТОГ БОЯ")
+            .setTitle(if (lootLost.isNotEmpty()) "ПРОЁБАННЫЙ ЛУТ" else "ЗАЛУТАЛ")
             .setView(scroll)
             .setPositiveButton("Закрыть", null)
             .show()
