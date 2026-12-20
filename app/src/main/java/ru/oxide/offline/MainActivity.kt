@@ -356,23 +356,14 @@ class MainActivity : Activity() {
                 corrodeOrangeTileBitmap = it
             }
         }
-        // В разделах «Крафт» и «База» все интерактивные плитки и кнопки
-        // используют новую светлую текстуру. В остальных разделах остаётся прежняя.
-        if (page == "craft" || page == "base") {
-            corrodeLightButtonBitmap?.let { return it }
-            val options = BitmapFactory.Options().apply {
-                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
-            }
-            return BitmapFactory.decodeResource(resources, R.drawable.corrode_oxidised_iron_buttons, options)?.also {
-                corrodeLightButtonBitmap = it
-            }
-        }
-        corrodeGrayTileBitmap?.let { return it }
+        // Все кнопки и интерактивные плитки используют светлую фактуру,
+        // включая главный экран. Тёмная фактура зарезервирована для карточек.
+        corrodeLightButtonBitmap?.let { return it }
         val options = BitmapFactory.Options().apply {
             inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
         }
-        return BitmapFactory.decodeResource(resources, R.drawable.corrode_oxidised_iron_2k, options)?.also {
-            corrodeGrayTileBitmap = it
+        return BitmapFactory.decodeResource(resources, R.drawable.corrode_oxidised_iron_buttons, options)?.also {
+            corrodeLightButtonBitmap = it
         }
     }
 
