@@ -682,9 +682,11 @@ class MainActivity : Activity() {
                 isFocusable = true
                 setOnClickListener { showBattleMessages() }
             }
+            // Плашка сообщений располагается внутри верхнего левого угла хаба,
+            // с отступом 2dp от внешней рамки панели (root padding: 14dp слева, 12dp сверху).
             screen.addView(messageNotice, FrameLayout.LayoutParams(-2, dp(34), Gravity.TOP or Gravity.LEFT).apply {
-                leftMargin = dp(8)
-                topMargin = dp(8)
+                leftMargin = dp(16)
+                topMargin = dp(14)
             })
         }
         dropNotice = null
