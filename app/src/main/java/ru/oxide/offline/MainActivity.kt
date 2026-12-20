@@ -2511,7 +2511,7 @@ class MainActivity : Activity() {
         }
         val rightFighter = TextView(this).apply {
             text = "🧍"
-            textSize =  fiftySp()
+            textSize =  50f
             gravity = Gravity.CENTER
             setTextColor(0xFFE0A78D.toInt())
             scaleX = -1f
