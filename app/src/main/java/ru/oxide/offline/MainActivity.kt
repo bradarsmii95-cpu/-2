@@ -2050,6 +2050,15 @@ class MainActivity : Activity() {
             background = corrodeTileBackground()
             isSelected = expanded
         }
+        // Выбор можно снять повторным нажатием по самой карточке,
+        // не затрагивая кнопки действий внутри неё.
+        tile.isClickable = true
+        tile.isFocusable = true
+        tile.setOnClickListener {
+            expandedStorageTransferItem = if (expandedStorageTransferItem == id) null else id
+            storageTransferAmount = 1
+            render()
+        }
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
