@@ -58,6 +58,7 @@ class MainActivity : Activity() {
     private var mainScrollView: ScrollView? = null
     private var farmActionDialog: AlertDialog? = null
     private var storageTransferAmount: Int = 1
+    private var storageTransferSliderPopup: android.widget.PopupWindow? = null
     private var baseSection: String? = null
     private var craftSection: Int? = null
     private var expandedEquipmentSide: String? = null
@@ -507,6 +508,8 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
+        storageTransferSliderPopup?.dismiss()
+        storageTransferSliderPopup = null
         farmActionDialog?.dismiss()
         farmActionDialog = null
         timerHandler.removeCallbacks(timerTick)
@@ -2226,6 +2229,7 @@ class MainActivity : Activity() {
                     elevation = dp(8).toFloat()
                 }
                 sliderPopup = popup
+                storageTransferSliderPopup = popup
                 val location = IntArray(2)
                 tile.getLocationOnScreen(location)
                 val screenWidth = resources.displayMetrics.widthPixels
