@@ -50,6 +50,12 @@ jobs:
       APP_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install trimmed battle video
+        run: |
+          git fetch --no-tags origin main
+          mkdir -p app/src/main/res/raw
+          ffmpeg -hide_banner -loglevel error -ss 1 -i <(git show origin/main:20261221_012043.mp4) -map 0:v:0 -map 0:a? -c:v libx264 -preset veryfast -crf 24 -c:a aac -b:a 128k -movflags +faststart -y app/src/main/res/raw/battle_video.mp4
+          test -s app/src/main/res/raw/battle_video.mp4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
