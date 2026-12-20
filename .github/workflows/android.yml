@@ -116,9 +116,13 @@ jobs:
           out.mkdir(parents=True, exist_ok=True)
           archives = ["Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip", "шмот.zip"]
           count = 0
+          raw_item_icon_names = []
           for archive in archives:
               with ZipFile(archive) as z:
                   for name in z.namelist():
+                      lower_name = name.lower()
+                      if any(token in lower_name for token in ("рак", "стрел", "патрон", "боеприп", "пул", "rocket", "arrow", "ammo")):
+                          raw_item_icon_names.append(f"{archive}:{name}")
                       if not name.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
                           continue
                       stem = Path(name).stem.lower()
@@ -171,6 +175,7 @@ jobs:
                       break
           relevant_icons = sorted(p.stem for p in out.glob("icon_*") if any(token in p.stem for token in ("rocket", "ammo", "arrow", "bullet", "rifle", "pistol")))
           print("Relevant extracted icon files:", relevant_icons)
+          print("Raw item-icon archive entries:", raw_item_icon_names)
           # Ensure the four requested inventory icons are present before packaging.
           for required in ("arrow", "ammo_556", "ammo_pistol"):
               target_file = out / f"icon_{required}.webp"
