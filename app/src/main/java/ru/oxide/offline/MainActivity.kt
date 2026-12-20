@@ -2571,8 +2571,8 @@ class MainActivity : Activity() {
         val rightName = label("ПРОТИВНИК", 10f, true, 0xFFE0A78D.toInt()).apply { gravity = Gravity.CENTER }
         arena.addView(leftName, FrameLayout.LayoutParams(dp(100), dp(20), Gravity.TOP or Gravity.LEFT).apply { leftMargin = dp(10); topMargin = dp(8) })
         arena.addView(rightName, FrameLayout.LayoutParams(dp(110), dp(20), Gravity.TOP or Gravity.RIGHT).apply { rightMargin = dp(4); topMargin = dp(8) })
-        // Сводим бойцов ближе к центру; на обычной ширине сохраняем около 1.5 ширины спрайта между ними.
-        // На узкой арене автоматически уменьшаем смещение, не обрезая персонажей.
+        // Ставим бойцов почти вплотную к центру арены: между краями спрайтов остаётся небольшой зазор.
+        // На очень узком экране смещение ограничивается шириной арены, чтобы бойцы не обрезались.
         arena.addView(leftFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(22)
         })
@@ -2581,7 +2581,7 @@ class MainActivity : Activity() {
         })
         arena.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
             val maxOffset = ((right - left - dp(92)) / 2).coerceAtLeast(dp(46))
-            val fighterOffset = minOf(dp(82), maxOffset).toFloat()
+            val fighterOffset = minOf(dp(52), maxOffset).toFloat()
             leftFighter.translationX = -fighterOffset
             rightFighter.translationX = fighterOffset
         }
