@@ -670,7 +670,7 @@ class MainActivity : Activity() {
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
         messageNotice = null
         if (page == "island") {
-            messageNotice = label("✉ СООБЩЕНИЯ  ·  ${battleMessages.size}", 10f, true, Color.WHITE).apply {
+            messageNotice = label("✉ СООБЩЕНИЯ", 10f, true, Color.WHITE).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(10), dp(7), dp(10), dp(7))
                 background = GradientDrawable().apply {
@@ -682,6 +682,7 @@ class MainActivity : Activity() {
                 isFocusable = true
                 setOnClickListener { showBattleMessages() }
             }
+            updateBattleMessageNotice()
             // Плашка сообщений располагается внутри верхнего левого угла хаба,
             // с отступом 2dp от внешней рамки панели (root padding: 14dp слева, 12dp сверху).
             screen.addView(messageNotice, FrameLayout.LayoutParams(-2, dp(34), Gravity.TOP or Gravity.LEFT).apply {
@@ -2503,11 +2504,12 @@ class MainActivity : Activity() {
     }
 
     private val battleMessages = mutableListOf<Pair<String, List<String>>>()
+    private var unreadBattleMessages = 0
 
     private fun loadBattleMessages() {
         try {
-            val saved = getSharedPreferences("corrode_battle_messages", MODE_PRIVATE)
-                .getString("reports", "[]") ?: "[]"
+            val prefs = getSharedPreferences("corrode_battle_messages", MODE_PRIVATE)
+            val saved = prefs.getString("reports", "[]") ?: "[]"
             val array = org.json.JSONArray(saved)
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
@@ -2515,9 +2517,13 @@ class MainActivity : Activity() {
                 val lines = (0 until linesJson.length()).map { linesJson.getString(it) }
                 battleMessages += item.optString("title", "БОЕВОЙ ОТЧЁТ") to lines
             }
+            while (battleMessages.size > 10) battleMessages.removeAt(battleMessages.lastIndex)
+            unreadBattleMessages = prefs.getInt("unread", 0).coerceIn(0, battleMessages.size)
+            saveBattleMessages()
         } catch (error: Exception) {
             android.util.Log.e("OxideOffline", "Could not load battle messages", error)
             battleMessages.clear()
+            unreadBattleMessages = 0
         }
     }
 
@@ -2529,10 +2535,34 @@ class MainActivity : Activity() {
             array.put(org.json.JSONObject().put("title", title).put("lines", linesJson))
         }
         getSharedPreferences("corrode_battle_messages", MODE_PRIVATE)
-            .edit().putString("reports", array.toString()).apply()
+            .edit()
+            .putString("reports", array.toString())
+            .putInt("unread", unreadBattleMessages)
+            .apply()
+    }
+
+    private fun updateBattleMessageNotice() {
+        val notice = messageNotice ?: return
+        val text = if (unreadBattleMessages > 0) {
+            android.text.SpannableString("✉ СООБЩЕНИЯ  ·  $unreadBattleMessages").apply {
+                val start = indexOf("·") + 2
+                setSpan(
+                    android.text.style.ForegroundColorSpan(0xFF8B263F.toInt()),
+                    start,
+                    length,
+                    android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+        } else {
+            "✉ СООБЩЕНИЯ"
+        }
+        notice.text = text
     }
 
     private fun showBattleMessages() {
+        unreadBattleMessages = 0
+        saveBattleMessages()
+        updateBattleMessageNotice()
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -2571,9 +2601,10 @@ class MainActivity : Activity() {
     ) {
         // Полный боевой журнал сохраняется в карточке сообщений; на экране боя остаётся только видео.
         battleMessages.add(0, title to battleLog.toList())
-        while (battleMessages.size > 50) battleMessages.removeAt(battleMessages.lastIndex)
+        while (battleMessages.size > 10) battleMessages.removeAt(battleMessages.lastIndex)
+        unreadBattleMessages = (unreadBattleMessages + 1).coerceAtMost(battleMessages.size)
         saveBattleMessages()
-        messageNotice?.text = "✉ СООБЩЕНИЯ  ·  ${battleMessages.size}"
+        updateBattleMessageNotice()
 
         val videoFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {
