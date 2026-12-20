@@ -38,9 +38,14 @@ sheets={
 }
 for skin,file in sheets.items():
     sheet=Image.open(root/file).convert("RGB")
-    if sheet.size!=(716,606):
-        raise SystemExit(f"{file}: expected 716x606 character sheet, got {sheet.size}")
-    profile=sheet.crop((480,0,716,255))
+    # The uploaded turnarounds can have different resolutions/aspect ratios.
+    # Keep the profile region proportional to the reference 716x606 layout.
+    ref_w,ref_h=716,606
+    if sheet.width < 200 or sheet.height < 200:
+        raise SystemExit(f"{file}: character sheet is unexpectedly small: {sheet.size}")
+    sx,sy=sheet.width/ref_w,sheet.height/ref_h
+    profile_box=(round(480*sx),round(0*sy),sheet.width,round(255*sy))
+    profile=sheet.crop(profile_box)
     px=profile.load()
     corners=[px[2,2],px[profile.width-3,2],px[2,profile.height-3],px[profile.width-3,profile.height-3]]
     bg=tuple(sum(p[i] for p in corners)//len(corners) for i in range(3))
