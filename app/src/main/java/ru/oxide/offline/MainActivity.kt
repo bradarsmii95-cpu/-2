@@ -2563,7 +2563,7 @@ class MainActivity : Activity() {
             isFillViewport = true
         }
         android.app.AlertDialog.Builder(this)
-            .setTitle("ИТОГ БОЯ")
+            .setTitle(if (lootLost.isNotEmpty()) "ПРОЁБАННЫЙ ЛУТ" else "ИТОГ БОЯ")
             .setView(scroll)
             .setPositiveButton("Закрыть", null)
             .show()
