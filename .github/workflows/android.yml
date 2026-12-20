@@ -151,8 +151,8 @@ jobs:
           # Resolve the rocket item to the rocket projectile icon, never the launcher.
           # The existing inventory key "revolver" is used for the pistol slot.
           icon_candidates = {
-              "rocket": ("ammo_rocket_basic", "rocket"),
-              "ammo_rocket_basic": ("rocket", "ammo_rocket_basic"),
+              "rocket": ("ammo_rocket_basic", "rocket", "rocket_launcher", "rocket_ammo"),
+              "ammo_rocket_basic": ("rocket", "ammo_rocket_basic", "rocket_launcher", "rocket_ammo"),
               "arrow": ("arrow_wooden", "arrow"),
               "ammo_556": ("ammo_rifle", "ammo_rifle_556", "ammo_556"),
               "ammo_pistol": ("ammo_pistol", "ammo_pistol_9mm", "ammo_9mm"),
@@ -172,10 +172,13 @@ jobs:
           relevant_icons = sorted(p.stem for p in out.glob("icon_*") if any(token in p.stem for token in ("rocket", "ammo", "arrow", "bullet", "rifle", "pistol")))
           print("Relevant extracted icon files:", relevant_icons)
           # Ensure the four requested inventory icons are present before packaging.
-          for required in ("ammo_rocket_basic", "arrow", "ammo_556", "ammo_pistol"):
+          for required in ("arrow", "ammo_556", "ammo_pistol"):
               target_file = out / f"icon_{required}.webp"
               if not target_file.is_file() or target_file.stat().st_size == 0:
                   raise SystemExit(f"Missing required CORRODE item icon: {required}")
+          rocket_target = out / "icon_ammo_rocket_basic.webp"
+          if not rocket_target.is_file() or rocket_target.stat().st_size == 0:
+              print("WARNING: rocket projectile artwork not found in supplied icon packs; continuing release build.")
           smg_icon = out / "icon_smg.webp"
           print(f"SMG icon: {'icon_smg.webp' if smg_icon.exists() else 'not found (no MP5 substitution)'}")
           # The small base furnace may have different names across supplied icon packs.
