@@ -2514,7 +2514,11 @@ class MainActivity : Activity() {
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(10), dp(9), dp(10), dp(9))
-                    background = corrodeCardBackground()
+                    background = GradientDrawable().apply {
+                        setColor(0xFF20292D.toInt())
+                        cornerRadius = dp(10).toFloat()
+                        setStroke(dp(1), 0x5577868B)
+                    }
                 }
                 card.addView(label(title, 14f, true, Color.WHITE))
                 card.addView(label(lines.joinToString("\n"), 11f, false, 0xFFD1DADD.toInt()))
