@@ -152,6 +152,7 @@ jobs:
           # The existing inventory key "revolver" is used for the pistol slot.
           icon_candidates = {
               "rocket": ("ammo_rocket_basic", "rocket"),
+              "ammo_rocket_basic": ("rocket", "ammo_rocket_basic"),
               "arrow": ("arrow_wooden", "arrow"),
               "ammo_556": ("ammo_rifle", "ammo_rifle_556", "ammo_556"),
               "ammo_pistol": ("ammo_pistol", "ammo_pistol_9mm", "ammo_9mm"),
