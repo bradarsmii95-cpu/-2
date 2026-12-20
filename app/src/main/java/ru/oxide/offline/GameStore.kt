@@ -465,10 +465,21 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val profile = db.rawQuery("SELECT equipped_weapon, armor_key, hp FROM profile WHERE id=1", null).use { c ->
                 if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "naked", c.getInt(2)) else Triple(null, "naked", 100)
             }
-            val hasBow = (carried["bow"] ?: 0) > 0 && (carried["arrow"] ?: 0) > 0
-            val player = Combatant("Ты", profile.third, if (hasBow) "bow" else null,
-                if (hasBow) (carried["arrow"] ?: 0) else 0, carried["bandage"] ?: 0,
-                carried["syringe"] ?: 0, profile.second)
+val selectedWeapon = CombatEngine.selectBestWeapon(carried)
+val weaponAmmoKey = when (selectedWeapon) {
+    "bow" -> "arrow"
+    "revolver" -> "ammo_pistol"
+    "semi_rifle", "smg", "ak47" -> "ammo_556"
+    else -> null
+}
+val selectedAmmo = weaponAmmoKey?.let { carried[it] ?: 0 } ?: 0
+db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(selectedWeapon))
+val player = Combatant(
+    "Ты", profile.third, selectedWeapon,
+    if (selectedWeapon == "bow") selectedAmmo else 0,
+    carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second,
+    if (selectedWeapon != null && selectedWeapon != "bow") selectedAmmo else 0
+)
             val npcBow = Random.nextBoolean()
             val npc = Combatant(if (npcBow) "Фармила с луком" else "Фармила без оружия",
                 Random.nextInt(75, 101), if (npcBow) "bow" else null,
@@ -477,7 +488,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val won = fight.winner == "player"
             val loot = linkedMapOf<String, Int>()
             if (won) {
-                if (hasBow) setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
+                if (selectedWeapon == "bow") setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
+                else if (weaponAmmoKey != null) setAmountIn(db, "inventory", weaponAmmoKey, fight.playerFinal.firearmAmmo)
                 setAmountIn(db, "inventory", "bandage", fight.playerFinal.bandages)
                 setAmountIn(db, "inventory", "syringe", fight.playerFinal.syringes)
                 val npcLoot = linkedMapOf("wood" to Random.nextInt(20, 101), "stone" to Random.nextInt(10, 81), "cloth" to Random.nextInt(1, 16))
@@ -588,11 +600,22 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "naked", c.getInt(2))
                     else Triple(null, "naked", 100)
                 }
-                val hasBow = (carried["bow"] ?: 0) > 0 && (carried["arrow"] ?: 0) > 0
-                val player = Combatant("Ты", profile.third, if (hasBow) "bow" else null,
-                    if (hasBow) (carried["arrow"] ?: 0) else 0,
-                    carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second)
-                val npcBow = Random.nextBoolean()
+        val selectedWeapon = CombatEngine.selectBestWeapon(carried)
+    val weaponAmmoKey = when (selectedWeapon) {
+        "bow" -> "arrow"
+        "revolver" -> "ammo_pistol"
+        "semi_rifle", "smg", "ak47" -> "ammo_556"
+        else -> null
+    }
+    val selectedAmmo = weaponAmmoKey?.let { carried[it] ?: 0 } ?: 0
+    db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(selectedWeapon))
+    val player = Combatant(
+        "Ты", profile.third, selectedWeapon,
+        if (selectedWeapon == "bow") selectedAmmo else 0,
+        carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second,
+        if (selectedWeapon != null && selectedWeapon != "bow") selectedAmmo else 0
+    )
+            val npcBow = Random.nextBoolean()
                 val npc = Combatant(if (npcBow) "Путник с луком" else "Путник без оружия",
                     Random.nextInt(75, 101), if (npcBow) "bow" else null,
                     if (npcBow) Random.nextInt(2, 7) else 0,
@@ -601,7 +624,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 battleStarted = true
                 val won = fight.winner == "player"
                 if (won) {
-                    if (hasBow) setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
+                    if (selectedWeapon == "bow") setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
+                    else if (weaponAmmoKey != null) setAmountIn(db, "inventory", weaponAmmoKey, fight.playerFinal.firearmAmmo)
                     setAmountIn(db, "inventory", "bandage", fight.playerFinal.bandages)
                     setAmountIn(db, "inventory", "syringe", fight.playerFinal.syringes)
                     roadLoot.forEach { (k,v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }

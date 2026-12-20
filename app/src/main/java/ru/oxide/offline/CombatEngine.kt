@@ -10,7 +10,8 @@ data class Combatant(
     var arrows: Int = 0,
     var bandages: Int = 0,
     var syringes: Int = 0,
-    val armorKey: String = "naked"
+    val armorKey: String = "naked",
+    var firearmAmmo: Int = 0
 )
 
 data class CombatResult(
@@ -31,6 +32,25 @@ data class FarmerSearchResult(
 )
 
 object CombatEngine {
+    private val weaponDamage = mapOf(
+        "bow" to 25,
+        "revolver" to 29,
+        "smg" to 31,
+        "ak47" to 38,
+        "semi_rifle" to 42
+    )
+
+    private fun ammoKey(weapon: String): String = when (weapon) {
+        "bow" -> "arrow"
+        "revolver" -> "ammo_pistol"
+        else -> "ammo_556"
+    }
+
+    fun selectBestWeapon(inventory: Map<String, Int>): String? =
+        weaponDamage.keys
+            .filter { (inventory[it] ?: 0) > 0 && (inventory[ammoKey(it)] ?: 0) > 0 }
+            .maxByOrNull { weaponDamage[it] ?: 0 }
+
     fun resolve(playerInput: Combatant, opponentInput: Combatant, context: String): CombatResult {
         val player = playerInput.copy()
         val opponent = opponentInput.copy()
@@ -83,27 +103,55 @@ object CombatEngine {
         }
 
         fun attack(attacker: Combatant, target: Combatant) {
-            if (attacker.weapon != "bow") {
+            val weapon = attacker.weapon
+            if (weapon == null) {
                 melee(attacker, target)
                 return
             }
-            if (attacker.arrows <= 0) {
-                attacker.weapon = null
-                val owner = if (attacker.name == "Ты") "тебя" else attacker.name
-                log += "⚠️ У $owner закончились стрелы. Дальше он сражается кулаками."
-                melee(attacker, target)
+            if (weapon == "bow") {
+                if (attacker.arrows <= 0) {
+                    attacker.weapon = null
+                    log += "⚠️ У ${attacker.name} закончились стрелы. Дальше он сражается кулаками."
+                    melee(attacker, target)
+                    return
+                }
+                attacker.arrows--
+            } else {
+                if (attacker.firearmAmmo <= 0) {
+                    attacker.weapon = null
+                    log += "⚠️ У ${attacker.name} закончились патроны. Дальше он сражается кулаками."
+                    melee(attacker, target)
+                    return
+                }
+                attacker.firearmAmmo--
+            }
+            val accuracy = when (weapon) {
+                "bow" -> 0.65
+                "revolver" -> 0.62
+                "smg" -> 0.70
+                "ak47" -> 0.74
+                "semi_rifle" -> 0.72
+                else -> 0.55
+            }
+            val weaponName = when (weapon) {
+                "bow" -> "из лука"
+                "revolver" -> "из револьвера"
+                "smg" -> "из СМГ"
+                "ak47" -> "из АК-47"
+                "semi_rifle" -> "из ПЭшки"
+                else -> "из оружия"
+            }
+            if (Random.nextDouble() >= accuracy) {
+                log += "💨 ${attacker.name} выстрелил $weaponName, но промахнулся. У ${targetAddress(target)} осталось ${target.hp} HP."
                 return
             }
-            attacker.arrows--
-            if (Random.nextDouble() >= 0.65) {
-                log += "🏹 ${attacker.name} выпустил стрелу, но промахнулся. У ${targetAddress(target)} осталось ${target.hp} HP."
-                return
-            }
-            val headshot = Random.nextDouble() < 0.15
-            val damage = (25.0 * (if (headshot) 1.5 else 1.0) * (1.0 - protection(target.armorKey))).roundToInt()
+            val headshot = Random.nextDouble() < 0.10
+            val baseDamage = weaponDamage[weapon] ?: 15
+            val damage = (baseDamage.toDouble() * (if (headshot) 1.5 else 1.0) *
+                (1.0 - protection(target.armorKey))).roundToInt().coerceAtLeast(1)
             target.hp = (target.hp - damage).coerceAtLeast(0)
-            log += if (headshot) "🏹 ${attacker.name} попал из лука в голову: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
-                else "🏹 ${attacker.name} попал из лука: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+            log += if (headshot) "🎯 ${attacker.name} попал $weaponName в голову: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+                else "🔫 ${attacker.name} попал $weaponName: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
             if (target.hp > 0) heal(target)
         }
 

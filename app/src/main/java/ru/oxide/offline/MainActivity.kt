@@ -2080,7 +2080,7 @@ class MainActivity : Activity() {
             })
             return
         }
-        if (expanded && isResource) {
+        if (expanded && available > 1) {
             val selectedAmount = storageTransferAmount.coerceIn(1, available)
             val amountLabel = label("Количество: $selectedAmount", 9f, true, 0xFFE9C78E.toInt()).apply {
                 gravity = Gravity.CENTER
@@ -2088,10 +2088,10 @@ class MainActivity : Activity() {
             }
             tile.addView(amountLabel, LinearLayout.LayoutParams(-1, dp(17)))
             val slider = SeekBar(this).apply {
-                max = (available - 1).coerceAtLeast(1)
+                max = (available - 1).coerceAtMost(9999).coerceAtLeast(1)
                 progress = (selectedAmount - 1).coerceIn(0, max)
-                isEnabled = !outing && available > 1
-                contentDescription = "Количество ресурса для получения"
+                isEnabled = !outing
+                contentDescription = "Количество предметов для получения"
             }
             slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -2106,7 +2106,7 @@ class MainActivity : Activity() {
         }
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
         }
         val takeButton = button("⬇ Забрать") {
             if (outing) {
@@ -2116,7 +2116,7 @@ class MainActivity : Activity() {
                 storageTransferAmount = 1
                 render()
             } else {
-                val amount = if (isResource) storageTransferAmount.coerceIn(1, available) else 1
+                val amount = storageTransferAmount.coerceIn(1, available)
                 if (store.moveItem(id, amount, false)) {
                     toast("Забрано: $name ×$amount")
                     expandedStorageTransferItem = null
@@ -2135,8 +2135,8 @@ class MainActivity : Activity() {
             setPadding(dp(2), 0, dp(2), 0)
             isEnabled = !outing
         }
-        actionRow.addView(takeButton, LinearLayout.LayoutParams(0, dp(30), 1f).apply {
-            rightMargin = if (expanded) dp(3) else 0
+        actionRow.addView(takeButton, LinearLayout.LayoutParams(if (expanded) dp(68) else -1, dp(30)).apply {
+            if (expanded) rightMargin = dp(4)
         })
         if (expanded) {
             fun addRoundChoice(text: String, amount: Int) {
@@ -2162,12 +2162,12 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                actionRow.addView(choice, LinearLayout.LayoutParams(dp(30), dp(30)).apply {
-                    leftMargin = dp(3)
+                actionRow.addView(choice, LinearLayout.LayoutParams(if (text == "ВСЁ") dp(38) else dp(34), dp(30)).apply {
+                    leftMargin = dp(4)
                 })
             }
             addRoundChoice("×1", 1)
-            addRoundChoice("Всё", available)
+            addRoundChoice("ВСЁ", available)
         }
         tile.addView(actionRow, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
         val tileHeight = if (expanded && isResource) 176 else if (expanded) 146 else 132
