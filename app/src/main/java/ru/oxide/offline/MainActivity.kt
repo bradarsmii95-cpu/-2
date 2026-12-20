@@ -1298,7 +1298,7 @@ class MainActivity : Activity() {
         val row = tileRow()
         cells.forEach { it(row) }
         repeat((5 - cells.size).coerceAtLeast(0)) {
-            row.addView(View(this), LinearLayout.LayoutParams(0, dp(if (expandedStorageTransferItem != null) 174 else 132), 1f).apply {
+            row.addView(View(this), LinearLayout.LayoutParams(0, dp(132), 1f).apply {
                 setMargins(dp(2), dp(2), dp(2), dp(3))
             })
         }
@@ -2065,13 +2065,16 @@ class MainActivity : Activity() {
         outing: Boolean
     ) {
         val expanded = expandedStorageTransferItem == id
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+        val tile = FrameLayout(this).apply {
             setPadding(dp(4), dp(3), dp(4), dp(4))
             background = corrodeTileBackground()
             isSelected = expanded
         }
+        val tileContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        tile.addView(tileContent, FrameLayout.LayoutParams(-1, -1))
         // Выбор можно снять повторным нажатием по самой карточке,
         // не затрагивая кнопки действий внутри неё.
         tile.isClickable = true
@@ -2082,18 +2085,18 @@ class MainActivity : Activity() {
             render()
         }
         val iconId = itemIconDrawable(iconName)
-        tile.addView(ImageView(this).apply {
+        tileContent.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = name
         }, LinearLayout.LayoutParams(-1, dp(42)))
-        tile.addView(label(name, 10f, true).apply {
+        tileContent.addView(label(name, 10f, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
             setPadding(0, 0, 0, 0)
         })
-        tile.addView(label("×$available", 8f, false, 0xFF9FB2B8.toInt()).apply {
+        tileContent.addView(label("×$available", 8f, false, 0xFF9FB2B8.toInt()).apply {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
         })
@@ -2114,7 +2117,7 @@ class MainActivity : Activity() {
                 setPadding(dp(2), 0, dp(2), 0)
                 isEnabled = !outing && !store.furnaceSnapshot(true).built
             }
-            tile.addView(placeButton, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
+            tileContent.addView(placeButton, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
             target.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply {
                 setMargins(dp(2), dp(2), dp(2), dp(3))
             })
@@ -2157,7 +2160,7 @@ class MainActivity : Activity() {
                 setPadding(dp(2), 0, dp(2), 0)
                 isEnabled = !outing
             }
-            tile.addView(takeButton, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
+            tileContent.addView(takeButton, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
         } else {
             // Два крупных круглых действия стоят вертикально: ×1 сверху, ВСЁ снизу.
             fun addRoundChoice(text: String, amount: Int) {
@@ -2175,16 +2178,16 @@ class MainActivity : Activity() {
                     }
                     setOnClickListener { transfer(amount) }
                 }
-                tile.addView(choice, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    topMargin = dp(3)
+                tile.addView(choice, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                    rightMargin = dp(3)
+                    topMargin = if (text == "×1") -dp(19) else dp(19)
                 })
             }
             addRoundChoice("×1", 1)
             addRoundChoice("ВСЁ", available)
         }
 
-        val tileHeight = if (expanded) 174 else 132
+        val tileHeight = 132
         target.addView(tile, LinearLayout.LayoutParams(0, dp(tileHeight), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
@@ -2194,11 +2197,12 @@ class MainActivity : Activity() {
         if (expanded && available > 1) {
             tile.post {
                 if (!tile.isAttachedToWindow || expandedStorageTransferItem != id) return@post
+                // Прозрачный язычок без отдельной карточки/окна-подложки.
                 val popupContent = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    setPadding(dp(9), dp(6), dp(9), dp(6))
-                    background = corrodeTileBackground(idleOpacity = 240, selectedOpacity = 250)
+                    setPadding(0, 0, 0, 0)
+                    setBackgroundColor(Color.TRANSPARENT)
                 }
                 val amountLabel = label("Количество: ${storageTransferAmount.coerceIn(1, available)}", 10f, true, 0xFFE9C78E.toInt()).apply {
                     gravity = Gravity.CENTER
@@ -2223,8 +2227,8 @@ class MainActivity : Activity() {
                         false
                     }
                 }
-                controls.addView(slider, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                    rightMargin = dp(8)
+                controls.addView(slider, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                    rightMargin = dp(5)
                 })
                 val confirm = TextView(this).apply {
                     text = "ВЗЯТЬ"
@@ -2240,8 +2244,8 @@ class MainActivity : Activity() {
                     }
                     setOnClickListener { transfer(storageTransferAmount) }
                 }
-                controls.addView(confirm, LinearLayout.LayoutParams(dp(54), dp(54)))
-                popupContent.addView(controls, LinearLayout.LayoutParams(-1, dp(56)))
+                controls.addView(confirm, LinearLayout.LayoutParams(dp(32), dp(32)))
+                popupContent.addView(controls, LinearLayout.LayoutParams(-1, dp(36)))
                 slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                         if (!fromUser) return
@@ -2256,7 +2260,7 @@ class MainActivity : Activity() {
                     }
                 })
                 val popup = android.widget.PopupWindow(
-                    popupContent, tile.width * 2 + dp(8), dp(88), false
+                    popupContent, tile.width * 2 + dp(8), dp(56), false
                 ).apply {
                     isOutsideTouchable = false
                     isTouchable = true
@@ -2272,7 +2276,7 @@ class MainActivity : Activity() {
                 val desiredLeft = (location[0] + tile.width / 2 - popupWidth / 2)
                     .coerceIn(dp(6), (screenWidth - popupWidth - dp(6)).coerceAtLeast(dp(6)))
                 val xOffset = desiredLeft - location[0]
-                popup.showAsDropDown(tile, xOffset, -tile.height - dp(94))
+                popup.showAsDropDown(tile, xOffset, -tile.height - dp(60))
             }
         }
     }
