@@ -465,21 +465,21 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val profile = db.rawQuery("SELECT equipped_weapon, armor_key, hp FROM profile WHERE id=1", null).use { c ->
                 if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "naked", c.getInt(2)) else Triple(null, "naked", 100)
             }
-val selectedWeapon = CombatEngine.selectBestWeapon(carried)
-val weaponAmmoKey = when (selectedWeapon) {
-    "bow" -> "arrow"
-    "revolver" -> "ammo_pistol"
-    "semi_rifle", "smg", "ak47" -> "ammo_556"
-    else -> null
-}
-val selectedAmmo = weaponAmmoKey?.let { carried[it] ?: 0 } ?: 0
-db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(selectedWeapon))
-val player = Combatant(
-    "Ты", profile.third, selectedWeapon,
-    if (selectedWeapon == "bow") selectedAmmo else 0,
-    carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second,
-    if (selectedWeapon != null && selectedWeapon != "bow") selectedAmmo else 0
-)
+            val selectedWeapon = CombatEngine.selectBestWeapon(carried)
+            val weaponAmmoKey = when (selectedWeapon) {
+                "bow" -> "arrow"
+                "revolver" -> "ammo_pistol"
+                "semi_rifle", "smg", "ak47" -> "ammo_556"
+                else -> null
+            }
+            val selectedAmmo = weaponAmmoKey?.let { carried[it] ?: 0 } ?: 0
+            db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(selectedWeapon))
+            val player = Combatant(
+                "Ты", profile.third, selectedWeapon,
+                if (selectedWeapon == "bow") selectedAmmo else 0,
+                carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second,
+                if (selectedWeapon != null && selectedWeapon != "bow") selectedAmmo else 0
+            )
             val npcBow = Random.nextBoolean()
             val npc = Combatant(if (npcBow) "Фармила с луком" else "Фармила без оружия",
                 Random.nextInt(75, 101), if (npcBow) "bow" else null,
@@ -600,21 +600,21 @@ val player = Combatant(
                     if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "naked", c.getInt(2))
                     else Triple(null, "naked", 100)
                 }
-        val selectedWeapon = CombatEngine.selectBestWeapon(carried)
-    val weaponAmmoKey = when (selectedWeapon) {
-        "bow" -> "arrow"
-        "revolver" -> "ammo_pistol"
-        "semi_rifle", "smg", "ak47" -> "ammo_556"
-        else -> null
-    }
-    val selectedAmmo = weaponAmmoKey?.let { carried[it] ?: 0 } ?: 0
-    db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(selectedWeapon))
-    val player = Combatant(
-        "Ты", profile.third, selectedWeapon,
-        if (selectedWeapon == "bow") selectedAmmo else 0,
-        carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second,
-        if (selectedWeapon != null && selectedWeapon != "bow") selectedAmmo else 0
-    )
+                val selectedWeapon = CombatEngine.selectBestWeapon(carried)
+                val weaponAmmoKey = when (selectedWeapon) {
+                    "bow" -> "arrow"
+                    "revolver" -> "ammo_pistol"
+                    "semi_rifle", "smg", "ak47" -> "ammo_556"
+                    else -> null
+                }
+                val selectedAmmo = weaponAmmoKey?.let { carried[it] ?: 0 } ?: 0
+                db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(selectedWeapon))
+                val player = Combatant(
+                    "Ты", profile.third, selectedWeapon,
+                    if (selectedWeapon == "bow") selectedAmmo else 0,
+                    carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second,
+                    if (selectedWeapon != null && selectedWeapon != "bow") selectedAmmo else 0
+                )
             val npcBow = Random.nextBoolean()
                 val npc = Combatant(if (npcBow) "Путник с луком" else "Путник без оружия",
                     Random.nextInt(75, 101), if (npcBow) "bow" else null,
