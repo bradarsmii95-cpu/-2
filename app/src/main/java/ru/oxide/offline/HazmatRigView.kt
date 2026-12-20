@@ -137,9 +137,9 @@ class HazmatRigView(
         val wx = lerp(wristX, idleWristX, recover)
         val wy = lerp(wristY, idleWristY, recover)
 
-        val upperWidth = (w * 0.105f).coerceAtLeast(8f)
-        val foreWidth = (w * 0.088f).coerceAtLeast(7f)
-        val edgeWidth = (w * 0.022f).coerceAtLeast(1.8f)
+        val upperWidth = (w * 0.145f).coerceAtLeast(11f)
+        val foreWidth = (w * 0.122f).coerceAtLeast(9f)
+        val edgeWidth = (w * 0.026f).coerceAtLeast(2.2f)
 
         // Broad dark sleeve with a second inset stroke gives the arm volume.
         limbPaint.color = 0xFF20231F.toInt()
@@ -162,8 +162,8 @@ class HazmatRigView(
             wx + cuffW * 0.48f, wy + foreWidth * 0.58f)
         canvas.drawRoundRect(cuff, foreWidth * 0.28f, foreWidth * 0.28f, fistPaint)
 
-        val fistW = (w * 0.205f).coerceAtLeast(16f)
-        val fistH = (w * 0.155f).coerceAtLeast(12f)
+        val fistW = (w * 0.235f).coerceAtLeast(19f)
+        val fistH = (w * 0.178f).coerceAtLeast(14f)
         val fist = RectF(wx - fistW * 0.20f, wy - fistH * 0.52f,
             wx + fistW * 0.80f, wy + fistH * 0.52f)
         fistPaint.color = 0xFF20231F.toInt()
