@@ -1,9 +1,12 @@
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageChops
+from PIL import Image, ImageDraw, ImageChops, ImageFilter
+import math
 
 root=Path("assets/characters/hazmat")
 out=Path("app/src/main/res/drawable-nodpi")
 out.mkdir(parents=True,exist_ok=True)
+
+# Legacy layer output is kept so older app builds remain reproducible.
 polygons={
 "head":[(438,24),(600,24),(642,90),(646,190),(620,258),(570,278),(470,270),(430,220),(425,100)],
 "torso":[(390,218),(438,205),(480,235),(590,230),(650,205),(690,250),(710,420),(704,570),(670,665),(600,665),(470,650),(400,625),(380,500)],
@@ -18,7 +21,7 @@ polygons={
 skins={"blue":"hazmatsuit_scientist.png","arctic":"hazmatsuit_scientist_arctic.png"}
 for skin,file in skins.items():
     src=Image.open(root/file).convert("RGBA")
-    if src.size!=(1080,1080): raise SystemExit(f"Unexpected image size: {src.size}")
+    if src.size!=(1080,1080): raise SystemExit(f"Unexpected legacy image size: {src.size}")
     alpha=src.getchannel("A")
     for part,points in polygons.items():
         mask=Image.new("L",src.size,0)
@@ -26,4 +29,43 @@ for skin,file in skins.items():
         layer=src.copy()
         layer.putalpha(ImageChops.multiply(alpha,mask))
         layer.save(out/f"hazmat_{skin}_{part}.png",optimize=True)
-    print(f"{skin}: generated {len(polygons)} registered rig layers")
+
+# Extract the complete right-facing side-profile from each newly uploaded character sheet.
+# It is then isolated from the neutral studio background and normalized to a 1080x1080 canvas.
+sheets={
+    "blue":"IMG_20261220_205618_124.png",
+    "arctic":"IMG_20261220_205645_710.png",
+}
+for skin,file in sheets.items():
+    sheet=Image.open(root/file).convert("RGB")
+    if sheet.size!=(716,606):
+        raise SystemExit(f"{file}: expected 716x606 character sheet, got {sheet.size}")
+    profile=sheet.crop((480,0,716,255))
+    px=profile.load()
+    corners=[px[2,2],px[profile.width-3,2],px[2,profile.height-3],px[profile.width-3,profile.height-3]]
+    bg=tuple(sum(p[i] for p in corners)//len(corners) for i in range(3))
+    mask=Image.new("L",profile.size,0)
+    mp=mask.load()
+    for y in range(profile.height):
+        for x in range(profile.width):
+            p=px[x,y]
+            distance=math.sqrt(sum((p[i]-bg[i])**2 for i in range(3)))
+            mp[x,y]=255 if distance>27 else 0
+    mask=mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(3))
+    bbox=mask.getbbox()
+    if not bbox:
+        raise SystemExit(f"{file}: could not isolate side profile")
+    left,top,right,bottom=bbox
+    pad=5
+    left=max(0,left-pad); top=max(0,top-pad)
+    right=min(profile.width,right+pad); bottom=min(profile.height,bottom+pad)
+    character=profile.crop((left,top,right,bottom)).convert("RGBA")
+    character.putalpha(mask.crop((left,top,right,bottom)).filter(ImageFilter.GaussianBlur(0.45)))
+    target_h=1000
+    target_w=max(1,round(character.width*target_h/character.height))
+    character=character.resize((target_w,target_h),Image.Resampling.LANCZOS)
+    canvas=Image.new("RGBA",(1080,1080),(0,0,0,0))
+    x=(1080-target_w)//2
+    canvas.alpha_composite(character,(x,40))
+    canvas.save(out/f"hazmat_{skin}_full.png",optimize=True)
+    print(f"{skin}: extracted side profile {character.size} -> hazmat_{skin}_full.png")
