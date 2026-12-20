@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.view.View
 import android.view.animation.LinearInterpolator
@@ -15,22 +16,39 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Full-body combatant sprite renderer.
+ * Lightweight 2D paper-doll rig for the side-view combatants.
  *
- * The source PNGs are transparent side-view cutouts. We keep each source intact
- * and animate the complete silhouette with pivoted transforms; no body parts
- * are fabricated or stretched independently.
+ * The supplied character art is a single photographic plate, not a set of
+ * transparent body-part cutouts. The plate remains the body/back arm layer;
+ * the near arm is driven by a small shoulder -> elbow -> wrist -> fist bone
+ * chain drawn as a separate articulated layer. This gives the punch a visible
+ * arm extension instead of translating the whole character as a single sprite.
  */
 class HazmatRigView(
     context: Context,
     private val skin: String,
     private val mirrored: Boolean
 ) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val sprite: Bitmap? = run {
         val name = if (skin == "blue") "combatant_01_side" else "combatant_02_side"
         val id = resources.getIdentifier(name, "drawable", context.packageName)
         if (id == 0) null else BitmapFactory.decodeResource(resources, id)
+    }
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val limbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val fistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xFF252724.toInt()
+    }
+    private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = 0xFF77766A.toInt()
     }
     private val destination = RectF()
     private var idle: ValueAnimator? = null
@@ -42,6 +60,8 @@ class HazmatRigView(
     private var scalePulse = 1f
     private var defeat = 0f
     private var healPulse = 0f
+    private var punchProgress = 0f
+    private var armVisible = false
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -56,20 +76,82 @@ class HazmatRigView(
         destination.set(left, top, left + drawW, top + drawH)
 
         val save = canvas.save()
-        if (mirrored) {
-            canvas.scale(-1f, 1f, width * 0.5f, height.toFloat())
-        }
-        // Both characters face the arena center in their local coordinate system.
+        if (mirrored) canvas.scale(-1f, 1f, width * 0.5f, height.toFloat())
         canvas.translate(lunge + recoil, bob)
         val pivotX = width * 0.5f
         val pivotY = height.toFloat()
         canvas.rotate(lean + defeat * 72f, pivotX, pivotY)
         canvas.scale(scalePulse, 1f - defeat * 0.16f, pivotX, pivotY)
-        val alpha = (255f * (1f - healPulse * 0.12f)).toInt().coerceIn(0, 255)
-        paint.alpha = alpha
-        canvas.drawBitmap(bitmap, null, destination, paint)
-        paint.alpha = 255
+
+        bitmapPaint.alpha = (255f * (1f - healPulse * 0.12f)).toInt().coerceIn(0, 255)
+        canvas.drawBitmap(bitmap, null, destination, bitmapPaint)
+        bitmapPaint.alpha = 255
+        if (armVisible) drawNearArm(canvas, left, top, drawW, drawH, fit, punchProgress)
         canvas.restoreToCount(save)
+    }
+
+    /**
+     * Articulated near arm. Joint coordinates are normalized to the source
+     * character plate, so both combatants share the same rig and scale.
+     */
+    private fun drawNearArm(
+        canvas: Canvas, left: Float, top: Float, w: Float, h: Float,
+        fit: Float, progress: Float
+    ) {
+        val shoulderX = left + w * 0.565f
+        val shoulderY = top + h * 0.405f
+        val wind = ease(progress / 0.24f)
+        val strike = ease((progress - 0.24f) / 0.18f)
+        val recover = ease((progress - 0.58f) / 0.42f)
+
+        val idleElbowX = left + w * 0.665f
+        val idleElbowY = top + h * 0.475f
+        val idleWristX = left + w * 0.675f
+        val idleWristY = top + h * 0.555f
+
+        val windElbowX = left + w * 0.665f
+        val windElbowY = top + h * 0.435f
+        val windWristX = left + w * 0.585f
+        val windWristY = top + h * 0.465f
+
+        val hitElbowX = left + w * 0.735f
+        val hitElbowY = top + h * 0.405f
+        val hitWristX = left + w * 0.915f
+        val hitWristY = top + h * 0.405f
+
+        val elbowX = lerp(lerp(idleElbowX, windElbowX, wind), hitElbowX, strike)
+        val elbowY = lerp(lerp(idleElbowY, windElbowY, wind), hitElbowY, strike)
+        val wristX = lerp(lerp(idleWristX, windWristX, wind), hitWristX, strike)
+        val wristY = lerp(lerp(idleWristY, windWristY, wind), hitWristY, strike)
+        val finalElbowX = lerp(elbowX, idleElbowX, recover)
+        val finalElbowY = lerp(elbowY, idleElbowY, recover)
+        val finalWristX = lerp(wristX, idleWristX, recover)
+        val finalWristY = lerp(wristY, idleWristY, recover)
+
+        val upperWidth = 13f * fit
+        val foreWidth = 10.5f * fit
+        // Dark sleeve silhouette, then a restrained fabric highlight.
+        limbPaint.color = 0xFF343630.toInt()
+        limbPaint.strokeWidth = upperWidth
+        canvas.drawLine(shoulderX, shoulderY, finalElbowX, finalElbowY, limbPaint)
+        limbPaint.strokeWidth = foreWidth
+        canvas.drawLine(finalElbowX, finalElbowY, finalWristX, finalWristY, limbPaint)
+        highlightPaint.strokeWidth = 2.0f * fit
+        canvas.drawLine(shoulderX, shoulderY - 2f * fit, finalElbowX, finalElbowY - 2f * fit, highlightPaint)
+        canvas.drawLine(finalElbowX, finalElbowY - 1.5f * fit, finalWristX, finalWristY - 1.5f * fit, highlightPaint)
+
+        // Joint and closed glove/fist are independent end effectors.
+        fistPaint.color = 0xFF252724.toInt()
+        val jointR = 5.2f * fit
+        canvas.drawCircle(finalElbowX, finalElbowY, jointR, fistPaint)
+        val fistW = 17f * fit
+        val fistH = 12f * fit
+        val fist = RectF(finalWristX - fistW * 0.28f, finalWristY - fistH * 0.5f,
+            finalWristX + fistW * 0.72f, finalWristY + fistH * 0.5f)
+        canvas.drawRoundRect(fist, fistH * 0.45f, fistH * 0.45f, fistPaint)
+        highlightPaint.strokeWidth = 1.5f * fit
+        canvas.drawLine(fist.left + 3f * fit, fist.top + 3f * fit,
+            fist.left + 9f * fit, fist.top + 3f * fit, highlightPaint)
     }
 
     fun startIdle() {
@@ -108,6 +190,8 @@ class HazmatRigView(
         scalePulse = 1f
         defeat = 0f
         healPulse = 0f
+        punchProgress = 0f
+        armVisible = false
         invalidate()
     }
 
@@ -118,20 +202,23 @@ class HazmatRigView(
         target.action?.cancel()
         resetPose()
         target.resetPose()
+        armVisible = true
+        punchProgress = 0f
 
-        val reach = if (miss) 9f else if (critical) 20f else 15f
+        val reach = if (miss) 7f else if (critical) 13f else 10f
         action = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = if (critical) 980L else 850L
+            duration = if (critical) 900L else 790L
             interpolator = LinearInterpolator()
             addUpdateListener {
                 val t = it.animatedValue as Float
+                punchProgress = t
                 val wind = ease(t / 0.24f)
                 val strike = ease((t - 0.24f) / 0.18f)
                 val recover = ease((t - 0.58f) / 0.42f)
-                lunge = -5f * wind + reach * strike - (reach - 5f) * recover
-                lean = 5f * wind - (if (critical) 12f else 8f) * strike + 3f * recover
-                bob = -2f * strike
-                scalePulse = 1f + (if (critical) 0.035f else 0.02f) * strike
+                lunge = -3f * wind + reach * strike - (reach - 3f) * recover
+                lean = 2.5f * wind - (if (critical) 5f else 3.5f) * strike + 1.5f * recover
+                bob = -1.5f * strike
+                scalePulse = 1f + (if (critical) 0.022f else 0.012f) * strike
                 target.applyReaction(t, miss, critical)
                 invalidate()
             }
@@ -150,14 +237,14 @@ class HazmatRigView(
     private fun applyReaction(t: Float, miss: Boolean, critical: Boolean) {
         val impact = ease((t - 0.39f) / 0.08f) * (1f - ease((t - 0.66f) / 0.24f))
         val strength = when {
-            miss -> 0.18f
-            critical -> 1.45f
+            miss -> 0.12f
+            critical -> 1.35f
             else -> 1f
         }
-        recoil = -if (miss) 1.5f else 7f * impact * strength
-        lean = if (miss) 0f else 9f * impact * strength
+        recoil = -if (miss) 1f else 6f * impact * strength
+        lean = if (miss) 0f else 7f * impact * strength
         bob = if (miss) 0f else 2f * impact
-        scalePulse = 1f - 0.025f * impact * strength
+        scalePulse = 1f - 0.02f * impact * strength
         invalidate()
     }
 
@@ -199,6 +286,8 @@ class HazmatRigView(
             start()
         }
     }
+
+    private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
     private fun ease(value: Float): Float {
         val x = value.coerceIn(0f, 1f)
