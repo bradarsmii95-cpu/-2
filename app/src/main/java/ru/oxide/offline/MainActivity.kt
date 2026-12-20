@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     @Volatile private var updateCheckInProgress = false
     private var screenOverlay: FrameLayout? = null
     private var dropNotice: TextView? = null
+    private var messageNotice: TextView? = null
     private var backgroundMusic: MediaPlayer? = null
     private var uiSoundPlayer: MediaPlayer? = null
     private var storageCategory: String? = null
@@ -666,6 +667,25 @@ class MainActivity : Activity() {
         val screen = SwipeFrameLayout(this) { direction -> switchPageBySwipe(direction) }
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
+        messageNotice = null
+        if (page == "island") {
+            messageNotice = label("✉ СООБЩЕНИЯ  ·  ${battleMessages.size}", 10f, true, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                background = GradientDrawable().apply {
+                    setColor(0xE620292D.toInt())
+                    cornerRadius = dp(9).toFloat()
+                    setStroke(dp(1), 0xCC77868B.toInt())
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showBattleMessages() }
+            }
+            screen.addView(messageNotice, FrameLayout.LayoutParams(-2, dp(34), Gravity.TOP or Gravity.LEFT).apply {
+                leftMargin = dp(8)
+                topMargin = dp(8)
+            })
+        }
         dropNotice = null
         val eventStateForNotice = store.eventsSnapshot()
         if (eventStateForNotice.airdropJoined && eventStateForNotice.airdropActiveUntil > System.currentTimeMillis() / 1000L) {
@@ -2479,236 +2499,130 @@ class MainActivity : Activity() {
             .firstOrNull { it != 0 } ?: 0
     }
 
+    private val battleMessages = mutableListOf<Pair<String, List<String>>>()
+
+    private fun showBattleMessages() {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        if (battleMessages.isEmpty()) {
+            body.addView(label("Боевых сообщений пока нет.", 13f, false, 0xFFB8C3C7.toInt()))
+        } else {
+            battleMessages.forEachIndexed { index, entry ->
+                val (title, lines) = entry
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), dp(9), dp(10), dp(9))
+                    background = corrodeCardBackground()
+                }
+                card.addView(label(title, 14f, true, Color.WHITE))
+                card.addView(label(lines.joinToString("\\n"), 11f, false, 0xFFD1DADD.toInt()))
+                body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(8)
+                })
+            }
+        }
+        val scroll = ScrollView(this).apply { addView(body) }
+        AlertDialog.Builder(this).setTitle("СООБЩЕНИЯ · БОЕВЫЕ ОТЧЁТЫ")
+            .setView(scroll).setPositiveButton("ЗАКРЫТЬ", null).show()
+    }
+
     private fun showBattleReport(
         title: String,
         battleLog: List<String>,
         lootGained: Map<String, Int> = emptyMap(),
         lootLost: Map<String, Int> = emptyMap()
     ) {
-        // Собираем единый сценарий боя: сообщения показываются по очереди,
-        // строго в порядке ходов, только под стороной действующего бойца.
-        val sequence = mutableListOf<Pair<Boolean, String>>()
-        var firstSideIsPlayer = true
-        var currentSideIsPlayer = true
-        var turnIndex = 0
+        // Полный боевой журнал сохраняется в карточке сообщений; на экране боя остаётся только видео.
+        battleMessages.add(0, title to battleLog.toList())
+        while (battleMessages.size > 50) battleMessages.removeAt(battleMessages.lastIndex)
+        messageNotice?.text = "✉ СООБЩЕНИЯ  ·  ${battleMessages.size}"
 
-        battleLog.forEach { line ->
-            when {
-                line.contains("Ты первым заметил") -> {
-                    firstSideIsPlayer = true
-                    currentSideIsPlayer = true
-                    sequence += true to line
-                }
-                line.contains("Противник заметил тебя первым") -> {
-                    firstSideIsPlayer = false
-                    currentSideIsPlayer = false
-                    sequence += false to line
-                }
-                line.startsWith("— Ход") -> {
-                    currentSideIsPlayer = if (turnIndex % 2 == 0) firstSideIsPlayer else !firstSideIsPlayer
-                    turnIndex++
-                }
-                line.contains("Победил игрок") || line.startsWith("🏆 Победа!") -> sequence += true to line
-                line.contains("Победил противник") || line.startsWith("☠️ Поражение.") -> sequence += false to line
-                line.startsWith("⏱") -> Unit
-                else -> {
-                    // Сторона определяется по имени действующего бойца в самой строке,
-                    // а не по названию конкретной вылазки (фарм, дорога/бочки и т.д.).
-                    val actor = when {
-                        line.startsWith("⚠️ У ") -> line.removePrefix("⚠️ У ").substringBefore(' ')
-                        line.startsWith("💉 ") || line.startsWith("🩹 ") ||
-                            line.startsWith("💨 ") || line.startsWith("👊 ") ||
-                            line.startsWith("💥 ") || line.startsWith("🏹 ") ->
-                            line.substringAfter(' ').substringBefore(' ')
-                        else -> ""
-                    }
-                    val messageSideIsPlayer = when {
-                        actor == "Ты" -> true
-                        actor.startsWith("Путник") || actor.startsWith("Фармила") ||
-                            actor.startsWith("Противник") -> false
-                        else -> currentSideIsPlayer
-                    }
-                    sequence += messageSideIsPlayer to line
-                }
-            }
-        }
-
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(6), dp(10), dp(4))
+        val videoFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {
-                setColor(0xFF20292D.toInt())
+                setColor(Color.BLACK)
                 cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), 0xFF718087.toInt())
-            }
-        }
-        // Арена синхронизируется с теми же событиями, что и боевой журнал.
-        val arena = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                setColor(0xFF11191D.toInt())
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), 0x665F747B)
+                setStroke(dp(1), 0x6677868B)
             }
             clipToOutline = true
         }
-        val ground = View(this).apply {
-            background = GradientDrawable().apply {
-                setColor(0xFF29383D.toInt())
-                cornerRadius = dp(2).toFloat()
+        val texture = android.view.TextureView(this)
+        videoFrame.addView(texture, FrameLayout.LayoutParams(-1, -1))
+        val player = MediaPlayer()
+        var surfaceReady = false
+        var prepared = false
+        fun startVideoIfReady() {
+            if (surfaceReady && prepared) {
+                try { player.start() } catch (error: Exception) {
+                    android.util.Log.e("OxideOffline", "Battle video start failed", error)
+                }
             }
         }
-        arena.addView(ground, FrameLayout.LayoutParams(-1, dp(2), Gravity.BOTTOM).apply {
-            leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(22)
-        })
-        // Общий skeletal paper-doll rig: одна система костей, две текстуры хазмата.
-        val leftFighter = HazmatRigView(this, "blue", false).apply {
-            contentDescription = "Игрок в синем костюме хазмата"
-        }
-        val rightFighter = HazmatRigView(this, "arctic", true).apply {
-            contentDescription = "Противник в белом костюме хазмата"
-        }
-        val leftName = label("ТЫ", 10f, true, 0xFF9BCDBB.toInt()).apply { gravity = Gravity.CENTER }
-        val rightName = label("ПРОТИВНИК", 10f, true, 0xFFE0A78D.toInt()).apply { gravity = Gravity.CENTER }
-        arena.addView(leftName, FrameLayout.LayoutParams(dp(100), dp(20), Gravity.TOP or Gravity.LEFT).apply { leftMargin = dp(10); topMargin = dp(8) })
-        arena.addView(rightName, FrameLayout.LayoutParams(dp(110), dp(20), Gravity.TOP or Gravity.RIGHT).apply { rightMargin = dp(4); topMargin = dp(8) })
-        // Ставим бойцов почти вплотную к центру арены: между краями спрайтов остаётся небольшой зазор.
-        // На очень узком экране смещение ограничивается шириной арены, чтобы бойцы не обрезались.
-        arena.addView(leftFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = dp(22)
-        })
-        arena.addView(rightFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = dp(22)
-        })
-        arena.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
-            val maxOffset = ((right - left - dp(92)) / 2).coerceAtLeast(dp(46))
-            val fighterOffset = minOf(dp(52), maxOffset).toFloat()
-            leftFighter.translationX = -fighterOffset
-            rightFighter.translationX = fighterOffset
-        }
-        layout.addView(arena, LinearLayout.LayoutParams(-1, dp(174)).apply {
-            bottomMargin = dp(8)
-        })
-
-        val idleHandler = Handler(Looper.getMainLooper())
-        var arenaActive = false
-        fun startIdle() {
-            if (arenaActive) { leftFighter.startIdle(); rightFighter.startIdle() }
-        }
-        val resumeIdle = Runnable { startIdle() }
-        fun animateArena(playerSide: Boolean, message: String) {
-            val actor = if (playerSide) leftFighter else rightFighter
-            val target = if (playerSide) rightFighter else leftFighter
-            idleHandler.removeCallbacks(resumeIdle)
-            leftFighter.stopAnimations()
-            rightFighter.stopAnimations()
-            when {
-                message.contains("Победил игрок") || message.startsWith("🏆 Победа!") -> {
-                    leftFighter.startIdle(); rightFighter.playDefeat()
+        texture.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                surfaceReady = true
+                try {
+                    player.setSurface(android.view.Surface(surface))
+                    startVideoIfReady()
+                } catch (error: Exception) {
+                    android.util.Log.e("OxideOffline", "Battle video surface failed", error)
                 }
-                message.contains("Победил противник") || message.startsWith("☠️ Поражение.") -> {
-                    rightFighter.startIdle(); leftFighter.playDefeat()
-                }
-                message.contains("использовал медшприц") || message.contains("использовал бинт") -> {
-                    actor.playHeal(); target.startIdle()
-                }
-                message.contains("промахнулся") -> actor.playPunch(target, true, false)
-                message.contains("попал") || message.contains("нанёс критический удар") ->
-                    actor.playPunch(target, false, message.contains("критический"))
-                message.contains("заметил") -> { actor.startIdle(); target.startIdle() }
-                else -> { actor.startIdle(); target.startIdle() }
             }
-            val terminalResult = message.contains("Победил игрок") ||
-                message.startsWith("🏆 Победа!") ||
-                message.contains("Победил противник") ||
-                message.startsWith("☠️ Поражение.")
-            // Побеждённый остаётся лежать до закрытия/следующего боя.
-            if (!terminalResult) idleHandler.postDelayed(resumeIdle, 1100L)
+            override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) = Unit
+            override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
+                surfaceReady = false
+                return true
+            }
+            override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) = Unit
+        }
+        player.setOnPreparedListener { mp ->
+            prepared = true
+            mp.isLooping = false
+            val videoWidth = mp.videoWidth.toFloat().coerceAtLeast(1f)
+            val videoHeight = mp.videoHeight.toFloat().coerceAtLeast(1f)
+            texture.post {
+                val viewWidth = texture.width.toFloat().coerceAtLeast(1f)
+                val viewHeight = texture.height.toFloat().coerceAtLeast(1f)
+                val scale = maxOf(viewWidth / videoWidth, viewHeight / videoHeight)
+                val scaledWidth = videoWidth * scale
+                val scaledHeight = videoHeight * scale
+                val matrix = android.graphics.Matrix()
+                matrix.setScale(scaledWidth / viewWidth, scaledHeight / viewHeight, viewWidth / 2f, viewHeight / 2f)
+                texture.setTransform(matrix)
+                startVideoIfReady()
+            }
+        }
+        player.setOnErrorListener { _, what, extra ->
+            android.util.Log.e("OxideOffline", "Battle video error: $what/$extra")
+            true
+        }
+        try {
+            player.setDataSource(this, Uri.parse("android.resource://$packageName/${R.raw.battle_video}"))
+            player.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC)
+            player.prepareAsync()
+        } catch (error: Exception) {
+            android.util.Log.e("OxideOffline", "Battle video load failed", error)
         }
 
-        val columns = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
-        }
-        fun actionColumn(caption: String, color: Int): Pair<LinearLayout, TextView> {
-            val column = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.TOP
-                setPadding(dp(7), dp(4), dp(7), dp(4))
-            }
-            column.addView(label(caption, 11f, true, color).apply {
-                gravity = Gravity.CENTER
-                maxLines = 1
-            }, LinearLayout.LayoutParams(-1, -2))
-            val action = label("", 12f, false, 0xFFEAF0F2.toInt()).apply {
-                gravity = Gravity.CENTER
-                textAlignment = View.TEXT_ALIGNMENT_CENTER
-                minHeight = dp(48)
-                maxLines = 3
-                alpha = 0f
-            }
-            column.addView(action, LinearLayout.LayoutParams(-1, -2))
-            return column to action
-        }
-        val (leftColumn, leftText) = actionColumn("ТВОИ ДЕЙСТВИЯ", 0xFF8FC7B5.toInt())
-        val (rightColumn, rightText) = actionColumn("ДЕЙСТВИЯ ПРОТИВНИКА", 0xFFD5A28A.toInt())
-        columns.addView(leftColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        columns.addView(rightColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        layout.addView(columns, LinearLayout.LayoutParams(-1, -2))
-        val tickerHandlers = mutableListOf<Handler>()
-
-        val dialog = android.app.AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(title)
-            .setView(layout)
-            .setPositiveButton("Понятно", null)
+            .setView(videoFrame)
+            .setPositiveButton("ЗАКРЫТЬ", null)
             .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.setOnDismissListener {
-            arenaActive = false
-            idleHandler.removeCallbacksAndMessages(null)
-            leftFighter.stopAnimations()
-            rightFighter.stopAnimations()
-            tickerHandlers.forEach { it.removeCallbacksAndMessages(null) }
-            leftText.animate().cancel()
-            rightText.animate().cancel()
+            try { if (player.isPlaying) player.stop() } catch (_: Exception) {}
+            player.release()
             if (lootGained.isNotEmpty() || lootLost.isNotEmpty()) {
                 showBattleLootCard(lootGained, lootLost)
             }
         }
         dialog.setOnShowListener {
-            arenaActive = true
-            startIdle()
             dialog.window?.setLayout(
                 (resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(280)),
-                -2
+                dp(112) + dp(74)
             )
-            if (sequence.isNotEmpty()) {
-                val handler = Handler(Looper.getMainLooper())
-                tickerHandlers += handler
-                var index = 0
-                val tick = object : Runnable {
-                    override fun run() {
-                        if (!dialog.isShowing || index >= sequence.size) return
-                        val (playerSide, message) = sequence[index]
-                        animateArena(playerSide, message)
-                        leftText.animate().cancel()
-                        rightText.animate().cancel()
-                        leftText.animate().alpha(0f).setDuration(130).withEndAction {
-                            if (!dialog.isShowing) return@withEndAction
-                            rightText.animate().alpha(0f).setDuration(130).withEndAction {
-                                if (!dialog.isShowing) return@withEndAction
-                                leftText.text = ""
-                                rightText.text = ""
-                                val activeText = if (playerSide) leftText else rightText
-                                activeText.text = message
-                                activeText.alpha = 0f
-                                activeText.animate().alpha(1f).setDuration(240).start()
-                                index++
-                                handler.postDelayed(this, 1850L)
-                            }.start()
-                        }.start()
-                    }
-                }
-                handler.postDelayed(tick, 350L)
-            }
         }
         dialog.show()
     }
