@@ -52,6 +52,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install trimmed battle video
         run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           git fetch --no-tags origin main
           mkdir -p app/src/main/res/raw
           git show origin/main:20261221_012043.mp4 > /tmp/corrode-battle-source.mp4
