@@ -2517,7 +2517,7 @@ class MainActivity : Activity() {
                     background = corrodeCardBackground()
                 }
                 card.addView(label(title, 14f, true, Color.WHITE))
-                card.addView(label(lines.joinToString("\\n"), 11f, false, 0xFFD1DADD.toInt()))
+                card.addView(label(lines.joinToString("\n"), 11f, false, 0xFFD1DADD.toInt()))
                 body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(8)
                 })
@@ -2546,6 +2546,8 @@ class MainActivity : Activity() {
                 setStroke(dp(1), 0x6677868B)
             }
             clipToOutline = true
+            minimumHeight = dp(112)
+            minimumWidth = dp(280)
         }
         val texture = android.view.TextureView(this)
         videoFrame.addView(texture, FrameLayout.LayoutParams(-1, -1))
