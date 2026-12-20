@@ -169,6 +169,8 @@ jobs:
                       count += 1
                       print(f"Mapped {alias} icon from {candidate}")
                       break
+          relevant_icons = sorted(p.stem for p in out.glob("icon_*") if any(token in p.stem for token in ("rocket", "ammo", "arrow", "bullet", "rifle", "pistol")))
+          print("Relevant extracted icon files:", relevant_icons)
           # Ensure the four requested inventory icons are present before packaging.
           for required in ("ammo_rocket_basic", "arrow", "ammo_556", "ammo_pistol"):
               target_file = out / f"icon_{required}.webp"
