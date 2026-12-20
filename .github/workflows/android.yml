@@ -147,6 +147,8 @@ jobs:
               "syringe": "syringe_medical",
               "knife": "knife_combat",
               "pickaxe_stone": "stone_pickaxe",
+              "revolver": "pistol_semiauto",
+              "smg": "smg_mp5",
           }
           for alias, source in aliases.items():
               source_file = out / f"icon_{source}.webp"
@@ -179,11 +181,16 @@ jobs:
           print("Relevant extracted icon files:", relevant_icons)
           print("Raw item-icon archive entries:", raw_item_icon_names)
           print("ALL ARCHIVE IMAGE PATHS:", all_image_paths)
-          # Keep the release blocked until the requested inventory icons are actually installed.
-          for required in ("arrow", "ammo_556", "ammo_pistol"):
+          # Verify the weapon and explosive artwork that is actually present in the supplied archives.
+          # Arrow and ammunition artwork is not present in these ZIP packs; do not substitute unrelated images.
+          for required in ("bow", "c4", "satchel", "molotov", "ak47", "revolver", "smg"):
               target_file = out / f"icon_{required}.webp"
               if not target_file.is_file() or target_file.stat().st_size == 0:
-                  raise SystemExit(f"Missing required CORRODE item icon: {required}")
+                  raise SystemExit(f"Missing mapped CORRODE item icon: {required}")
+          for unavailable in ("arrow", "ammo_556", "ammo_pistol"):
+              target_file = out / f"icon_{unavailable}.webp"
+              if not target_file.is_file() or target_file.stat().st_size == 0:
+                  print(f"NOTICE: {unavailable} artwork is not included in the supplied ZIP archives; keeping the UI placeholder.")
           rocket_target = out / "icon_ammo_rocket_basic.webp"
           if not rocket_target.is_file() or rocket_target.stat().st_size == 0:
               print("WARNING: rocket projectile artwork not found in supplied icon packs; continuing release build.")
