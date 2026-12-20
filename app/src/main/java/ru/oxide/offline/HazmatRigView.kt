@@ -46,14 +46,35 @@ class HazmatRigView(context: Context, private val skin: String, private val mirr
         if(fallback!=null) c.drawBitmap(fallback,0f,0f,paint) else {
             draw(c,"leg_l_upper",legL,475f,600f); draw(c,"leg_l_lower",-legL*.4f,455f,825f)
             draw(c,"leg_r_upper",legR,590f,600f); draw(c,"leg_r_lower",-legR*.4f,625f,825f)
-            draw(c,"arm_l_upper",armL,420f,285f); draw(c,"arm_r_upper",armR,650f,285f)
-            draw(c,"torso",torso,540f,500f); draw(c,"head",head,540f,215f)
-            draw(c,"arm_l_forearm",foreL,315f,485f); draw(c,"arm_r_forearm",foreR,785f,475f)
+
+            // Upper arms sit behind the torso; forearms are drawn later with the
+            // same parent transform so the elbow follows the shoulder naturally.
+            drawArmUpper(c,"arm_l_upper",armL,420f,285f)
+            drawArmUpper(c,"arm_r_upper",armR,650f,285f)
+            draw(c,"torso",torso,540f,500f)
+            drawArmForearm(c,"arm_l_forearm",armL,foreL,420f,285f,315f,485f)
+            drawArmForearm(c,"arm_r_forearm",armR,foreR,650f,285f,785f,475f)
+            draw(c,"head",head,540f,215f)
         }
         c.restoreToCount(save)
     }
     private fun draw(c:Canvas,n:String,a:Float,x:Float,y:Float){
         val b=parts[n]?:return; val s=c.save(); c.rotate(a,x,y); c.drawBitmap(b,0f,0f,paint); c.restoreToCount(s)
+    }
+    private fun drawArmUpper(c:Canvas,n:String,angle:Float,sx:Float,sy:Float){
+        val s=c.save()
+        c.rotate(angle,sx,sy)
+        draw(c,n,0f,sx,sy)
+        c.restoreToCount(s)
+    }
+    private fun drawArmForearm(c:Canvas,n:String,upperAngle:Float,forearmAngle:Float,sx:Float,sy:Float,ex:Float,ey:Float){
+        val s=c.save()
+        // The elbow is transformed by the shoulder rotation first. The forearm
+        // then rotates around that transformed elbow instead of a fixed screen point.
+        c.rotate(upperAngle,sx,sy)
+        c.rotate(forearmAngle,ex,ey)
+        draw(c,n,0f,ex,ey)
+        c.restoreToCount(s)
     }
     fun startIdle(){
         action?.cancel(); idle?.cancel()
@@ -73,7 +94,8 @@ class HazmatRigView(context: Context, private val skin: String, private val mirr
                 val t=it.animatedValue as Float
                 val wind=ease(t/.22f);val strike=ease((t-.22f)/.20f);val back=ease((t-.55f)/.45f)
                 armR=24f*wind+reach*strike-(reach+24f)*back
-                foreR=18f*wind-48f*strike+30f*back
+                // Relative elbow bend: the forearm inherits the shoulder rotation.
+                foreR=18f*wind-14f*strike-4f*back
                 armL=-8f*strike;foreL=5f*strike
                 torso=5f*strike-5f*back;head=-3f*strike+3f*back;bob=-5f*strike+5f*back
                 target.reaction(t,miss,critical);invalidate()
