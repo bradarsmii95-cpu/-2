@@ -152,6 +152,9 @@ jobs:
           # The existing inventory key "revolver" is used for the pistol slot.
           icon_candidates = {
               "rocket": ("ammo_rocket_basic", "rocket"),
+              "arrow": ("arrow_wooden", "arrow"),
+              "ammo_556": ("ammo_rifle", "ammo_rifle_556", "ammo_556"),
+              "ammo_pistol": ("ammo_pistol", "ammo_pistol_9mm", "ammo_9mm"),
               "revolver": ("pistol_beretta", "pistol_deagle", "pistol_revolver", "revolver"),
           }
           for alias, candidates in icon_candidates.items():
@@ -165,6 +168,11 @@ jobs:
                       count += 1
                       print(f"Mapped {alias} icon from {candidate}")
                       break
+          # Ensure the four requested inventory icons are present before packaging.
+          for required in ("ammo_rocket_basic", "arrow", "ammo_556", "ammo_pistol"):
+              target_file = out / f"icon_{required}.webp"
+              if not target_file.is_file() or target_file.stat().st_size == 0:
+                  raise SystemExit(f"Missing required CORRODE item icon: {required}")
           smg_icon = out / "icon_smg.webp"
           print(f"SMG icon: {'icon_smg.webp' if smg_icon.exists() else 'not found (no MP5 substitution)'}")
           # The small base furnace may have different names across supplied icon packs.
