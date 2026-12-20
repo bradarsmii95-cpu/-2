@@ -2521,27 +2521,26 @@ class MainActivity : Activity() {
         arena.addView(ground, FrameLayout.LayoutParams(-1, dp(2), Gravity.BOTTOM).apply {
             leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(22)
         })
-        val leftFighter = TextView(this).apply {
-            text = "🧍"
-            textSize = 50f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF9BCDBB.toInt())
-            contentDescription = "Игрок"
+        // Два разных, ранее не использовавшихся скина хазмата из шмот.zip.
+        val leftFighter = ImageView(this).apply {
+            setImageResource(R.drawable.icon_hazmatsuit_scientist)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "Игрок в синем костюме хазмата"
         }
-        val rightFighter = TextView(this).apply {
-            text = "🧍"
-            textSize =  50f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFE0A78D.toInt())
+        val rightFighter = ImageView(this).apply {
+            setImageResource(R.drawable.icon_hazmatsuit_scientist_arctic)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
             scaleX = -1f
-            contentDescription = "Противник"
+            contentDescription = "Противник в белом костюме хазмата"
         }
         val leftName = label("ТЫ", 10f, true, 0xFF9BCDBB.toInt()).apply { gravity = Gravity.CENTER }
         val rightName = label("ПРОТИВНИК", 10f, true, 0xFFE0A78D.toInt()).apply { gravity = Gravity.CENTER }
         arena.addView(leftName, FrameLayout.LayoutParams(dp(100), dp(20), Gravity.TOP or Gravity.LEFT).apply { leftMargin = dp(10); topMargin = dp(8) })
         arena.addView(rightName, FrameLayout.LayoutParams(dp(110), dp(20), Gravity.TOP or Gravity.RIGHT).apply { rightMargin = dp(4); topMargin = dp(8) })
-        arena.addView(leftFighter, FrameLayout.LayoutParams(dp(76), dp(112), Gravity.BOTTOM or Gravity.LEFT).apply { leftMargin = dp(28); bottomMargin = dp(22) })
-        arena.addView(rightFighter, FrameLayout.LayoutParams(dp(76), dp(112), Gravity.BOTTOM or Gravity.RIGHT).apply { rightMargin = dp(28); bottomMargin = dp(22) })
+        arena.addView(leftFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.LEFT).apply { leftMargin = dp(28); bottomMargin = dp(22) })
+        arena.addView(rightFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.RIGHT).apply { rightMargin = dp(28); bottomMargin = dp(22) })
         val vs = label("VS", 12f, true, 0xFF82949A.toInt()).apply { gravity = Gravity.CENTER }
         arena.addView(vs, FrameLayout.LayoutParams(dp(40), dp(28), Gravity.CENTER))
         layout.addView(arena, LinearLayout.LayoutParams(-1, dp(174)).apply {
