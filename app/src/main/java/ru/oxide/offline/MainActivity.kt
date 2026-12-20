@@ -2571,16 +2571,20 @@ class MainActivity : Activity() {
         val rightName = label("ПРОТИВНИК", 10f, true, 0xFFE0A78D.toInt()).apply { gravity = Gravity.CENTER }
         arena.addView(leftName, FrameLayout.LayoutParams(dp(100), dp(20), Gravity.TOP or Gravity.LEFT).apply { leftMargin = dp(10); topMargin = dp(8) })
         arena.addView(rightName, FrameLayout.LayoutParams(dp(110), dp(20), Gravity.TOP or Gravity.RIGHT).apply { rightMargin = dp(4); topMargin = dp(8) })
-        // Рукопашная дистанция: центры спрайтов фиксированы близко к середине
-        // арены, между силуэтами остаётся небольшой зазор независимо от ширины экрана.
+        // Дистанция для рукопашного боя: зазор между силуэтами около 1.5 ширины бойца.
+        // Смещение ограничивается шириной арены, чтобы персонажи не обрезались на узких экранах.
         arena.addView(leftFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(22)
         })
         arena.addView(rightFighter, FrameLayout.LayoutParams(dp(92), dp(128), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(22)
         })
-        leftFighter.translationX = -dp(52).toFloat()
-        rightFighter.translationX = dp(52).toFloat()
+        arena.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val maxOffset = ((right - left - dp(92)) / 2).coerceAtLeast(dp(46))
+            val fighterOffset = minOf(dp(115), maxOffset).toFloat()
+            leftFighter.translationX = -fighterOffset
+            rightFighter.translationX = fighterOffset
+        }
         layout.addView(arena, LinearLayout.LayoutParams(-1, dp(174)).apply {
             bottomMargin = dp(8)
         })
