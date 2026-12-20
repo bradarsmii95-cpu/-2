@@ -550,8 +550,43 @@ class MainActivity : Activity() {
         }
         titleRow.addView(settingsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
         header.addView(titleRow, LinearLayout.LayoutParams(-1, dp(44)))
-        // Единая высота верхнего HUD на всех вкладках.
-        header.addView(label(if (page == "island") "❤️  Здоровье: ${store.hp()} / 100" else "Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()))
+        // Одинаковая компактная полоса HUD на всех вкладках.
+        if (page == "base") {
+            val statsRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, 0)
+            }
+            fun compactStat(value: String): TextView = label(value, 10.5f, true, 0xFFB8D5D0.toInt()).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                maxLines = 1
+                isSingleLine = true
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(dp(2), 0, dp(2), 0)
+            }
+            statsRow.addView(compactStat("Здоровье: ${store.hp()}/100"), LinearLayout.LayoutParams(0, dp(30), 1f))
+            statsRow.addView(compactStat("База: ${baseName(store.baseLevel())}"), LinearLayout.LayoutParams(0, dp(30), 1f))
+            val benchLevel = store.workbenchLevel()
+            val benchCell = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val benchIcon = workbenchIconDrawable(benchLevel.coerceIn(1, 3))
+            benchCell.addView(ImageView(this).apply {
+                setImageResource(if (benchLevel > 0 && benchIcon != 0) benchIcon else R.drawable.ic_item_placeholder)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = if (benchLevel > 0) "Верстак Т$benchLevel" else "Верстак не установлен"
+            }, LinearLayout.LayoutParams(dp(18), dp(18)))
+            benchCell.addView(compactStat(if (benchLevel == 0) "Верстак: —" else "Т$benchLevel"), LinearLayout.LayoutParams(0, dp(30), 1f))
+            statsRow.addView(benchCell, LinearLayout.LayoutParams(0, dp(30), 1f))
+            header.addView(statsRow, LinearLayout.LayoutParams(-1, dp(30)))
+        } else {
+            val healthHud = label(if (page == "island") "❤️  Здоровье: ${store.hp()} / 100" else "Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()).apply {
+                setPadding(dp(2), dp(5), dp(2), dp(5))
+                maxLines = 1
+            }
+            header.addView(healthHud, LinearLayout.LayoutParams(-1, dp(30)))
+        }
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
             visibility = View.GONE
             setPadding(0, dp(3), 0, dp(1))
