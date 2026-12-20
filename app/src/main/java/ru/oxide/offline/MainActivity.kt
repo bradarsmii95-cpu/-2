@@ -2521,18 +2521,11 @@ class MainActivity : Activity() {
         arena.addView(ground, FrameLayout.LayoutParams(-1, dp(2), Gravity.BOTTOM).apply {
             leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(22)
         })
-        // Два разных, ранее не использовавшихся скина хазмата из шмот.zip.
-        val leftFighter = ImageView(this).apply {
-            setImageResource(R.drawable.icon_hazmatsuit_scientist)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            adjustViewBounds = true
+        // Общий skeletal paper-doll rig: одна система костей, две текстуры хазмата.
+        val leftFighter = HazmatRigView(this, "blue", false).apply {
             contentDescription = "Игрок в синем костюме хазмата"
         }
-        val rightFighter = ImageView(this).apply {
-            setImageResource(R.drawable.icon_hazmatsuit_scientist_arctic)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            adjustViewBounds = true
-            scaleX = -1f
+        val rightFighter = HazmatRigView(this, "arctic", true).apply {
             contentDescription = "Противник в белом костюме хазмата"
         }
         val leftName = label("ТЫ", 10f, true, 0xFF9BCDBB.toInt()).apply { gravity = Gravity.CENTER }
@@ -2547,90 +2540,35 @@ class MainActivity : Activity() {
             bottomMargin = dp(8)
         })
 
-        // Ненавязчивый цикл дыхания/переноса веса для бойцов в ожидании события.
         val idleHandler = Handler(Looper.getMainLooper())
         var arenaActive = false
-        fun startIdle(view: View) {
-            view.animate().cancel()
-            view.animate()
-                .translationY(-dp(2).toFloat())
-                .scaleY(1.018f)
-                .setDuration(760L)
-                .withEndAction {
-                    if (!arenaActive) return@withEndAction
-                    view.animate()
-                        .translationY(0f)
-                        .scaleY(1f)
-                        .setDuration(760L)
-                        .withEndAction {
-                            if (arenaActive) startIdle(view)
-                        }
-                        .start()
-                }
-                .start()
+        fun startIdle() {
+            if (arenaActive) { leftFighter.startIdle(); rightFighter.startIdle() }
         }
-        val resumeIdle = Runnable {
-            if (arenaActive) {
-                startIdle(leftFighter)
-                startIdle(rightFighter)
-            }
-        }
-
+        val resumeIdle = Runnable { startIdle() }
         fun animateArena(playerSide: Boolean, message: String) {
             val actor = if (playerSide) leftFighter else rightFighter
             val target = if (playerSide) rightFighter else leftFighter
-            val direction = if (playerSide) 1f else -1f
             idleHandler.removeCallbacks(resumeIdle)
-            actor.animate().cancel()
-            target.animate().cancel()
-            leftFighter.alpha = 1f
-            rightFighter.alpha = 1f
-            leftFighter.scaleX = 1f
-            leftFighter.scaleY = 1f
-            rightFighter.scaleX = -1f
-            rightFighter.scaleY = 1f
-            actor.translationX = 0f
-            actor.translationY = 0f
-            actor.rotation = 0f
-            target.translationX = 0f
-            target.translationY = 0f
-            target.rotation = 0f
+            leftFighter.stopAnimations()
+            rightFighter.stopAnimations()
             when {
                 message.contains("Победил игрок") || message.startsWith("🏆 Победа!") -> {
-                    leftFighter.animate().alpha(1f).scaleX(1.12f).scaleY(1.12f).setDuration(320).start()
-                    rightFighter.animate().alpha(0.35f).translationY(dp(12).toFloat()).setDuration(320).start()
+                    leftFighter.startIdle(); rightFighter.playDefeat()
                 }
                 message.contains("Победил противник") || message.startsWith("☠️ Поражение.") -> {
-                    rightFighter.animate().alpha(1f).scaleX(-1.12f).scaleY(1.12f).setDuration(320).start()
-                    leftFighter.animate().alpha(0.35f).translationY(dp(12).toFloat()).setDuration(320).start()
+                    rightFighter.startIdle(); leftFighter.playDefeat()
                 }
                 message.contains("использовал медшприц") || message.contains("использовал бинт") -> {
-                    actor.animate().scaleX(1.12f).scaleY(1.12f).alpha(1f).setDuration(180)
-                        .withEndAction { actor.animate().scaleX(1f).scaleY(1f).setDuration(180).start() }.start()
+                    actor.playHeal(); target.startIdle()
                 }
-                message.contains("промахнулся") -> {
-                    actor.animate().translationX(direction * dp(12)).setDuration(170)
-                        .withEndAction { actor.animate().translationX(0f).setDuration(180).start() }.start()
-                    target.animate().translationX(-direction * dp(8)).setDuration(150)
-                        .withEndAction { target.animate().translationX(0f).setDuration(180).start() }.start()
-                }
-                message.contains("попал") || message.contains("нанёс критический удар") -> {
-                    actor.animate().translationX(direction * dp(30)).setDuration(190)
-                        .withEndAction { actor.animate().translationX(0f).setDuration(220).start() }.start()
-                    target.animate().translationX(-direction * dp(18)).rotation(-direction * 9f).setDuration(130)
-                        .withEndAction {
-                            target.animate().translationX(0f).rotation(0f).setDuration(220).start()
-                        }.start()
-                }
-                message.contains("заметил") -> {
-                    actor.animate().translationX(direction * dp(7)).setDuration(240)
-                        .withEndAction { actor.animate().translationX(0f).setDuration(240).start() }.start()
-                }
-                else -> {
-                    actor.animate().alpha(1f).setDuration(120).start()
-                }
+                message.contains("промахнулся") -> actor.playPunch(target, true, false)
+                message.contains("попал") || message.contains("нанёс критический удар") ->
+                    actor.playPunch(target, false, message.contains("критический"))
+                message.contains("заметил") -> { actor.startIdle(); target.startIdle() }
+                else -> { actor.startIdle(); target.startIdle() }
             }
-            idleHandler.postDelayed(resumeIdle, 620L)
+            idleHandler.postDelayed(resumeIdle, 1100L)
         }
 
         val columns = LinearLayout(this).apply {
@@ -2672,8 +2610,8 @@ class MainActivity : Activity() {
         dialog.setOnDismissListener {
             arenaActive = false
             idleHandler.removeCallbacksAndMessages(null)
-            leftFighter.animate().cancel()
-            rightFighter.animate().cancel()
+            leftFighter.stopAnimations()
+            rightFighter.stopAnimations()
             tickerHandlers.forEach { it.removeCallbacksAndMessages(null) }
             leftText.animate().cancel()
             rightText.animate().cancel()
@@ -2683,8 +2621,7 @@ class MainActivity : Activity() {
         }
         dialog.setOnShowListener {
             arenaActive = true
-            startIdle(leftFighter)
-            startIdle(rightFighter)
+            startIdle()
             dialog.window?.setLayout(
                 (resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(280)),
                 -2
