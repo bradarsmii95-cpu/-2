@@ -1554,7 +1554,7 @@ class MainActivity : Activity() {
                 tile.addView(button(actionFor(recipe)) { onAction(recipe) }.apply {
                     textSize = 7f; minWidth = 0; minimumWidth = 0; minHeight = dp(26); minimumHeight = dp(26)
                     setPadding(dp(1), 0, dp(1), 0)
-                }, LinearLayout.LayoutParams(-1, dp(28)).apply { bottomMargin = dp(17) })
+                }, LinearLayout.LayoutParams(-1, dp(28)).apply { bottomMargin = dp(1) })
                 row.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(3)) })
             }
             repeat(5 - group.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(132), 1f)) }
