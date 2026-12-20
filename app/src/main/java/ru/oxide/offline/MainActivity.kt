@@ -2087,7 +2087,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = name
-        }, LinearLayout.LayoutParams(-1, dp(54)))
+        }, LinearLayout.LayoutParams(-1, dp(42)))
         tile.addView(label(name, 10f, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
@@ -2175,7 +2175,7 @@ class MainActivity : Activity() {
                     }
                     setOnClickListener { transfer(amount) }
                 }
-                tile.addView(choice, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                tile.addView(choice, LinearLayout.LayoutParams(dp(40), dp(40)).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
                     topMargin = dp(3)
                 })
