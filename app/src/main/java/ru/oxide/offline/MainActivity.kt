@@ -2484,17 +2484,99 @@ class MainActivity : Activity() {
                 setStroke(dp(1), 0xFF718087.toInt())
             }
         }
-        // Пустая площадка — место под будущую анимацию боя.
+        // Арена синхронизируется с теми же событиями, что и боевой журнал.
         val arena = FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(0xFF11191D.toInt())
                 cornerRadius = dp(8).toFloat()
                 setStroke(dp(1), 0x665F747B)
             }
+            clipToOutline = true
         }
+        val ground = View(this).apply {
+            background = GradientDrawable().apply {
+                setColor(0xFF29383D.toInt())
+                cornerRadius = dp(2).toFloat()
+            }
+        }
+        arena.addView(ground, FrameLayout.LayoutParams(-1, dp(2), Gravity.BOTTOM).apply {
+            leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(22)
+        })
+        val leftFighter = TextView(this).apply {
+            text = "🧍"
+            textSize = 50f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF9BCDBB.toInt())
+            contentDescription = "Игрок"
+        }
+        val rightFighter = TextView(this).apply {
+            text = "🧍"
+            textSize =  fiftySp()
+            gravity = Gravity.CENTER
+            setTextColor(0xFFE0A78D.toInt())
+            scaleX = -1f
+            contentDescription = "Противник"
+        }
+        val leftName = label("ТЫ", 10f, true, 0xFF9BCDBB.toInt()).apply { gravity = Gravity.CENTER }
+        val rightName = label("ПРОТИВНИК", 10f, true, 0xFFE0A78D.toInt()).apply { gravity = Gravity.CENTER }
+        arena.addView(leftName, FrameLayout.LayoutParams(dp(100), dp(20), Gravity.TOP or Gravity.LEFT).apply { leftMargin = dp(10); topMargin = dp(8) })
+        arena.addView(rightName, FrameLayout.LayoutParams(dp(110), dp(20), Gravity.TOP or Gravity.RIGHT).apply { rightMargin = dp(4); topMargin = dp(8) })
+        arena.addView(leftFighter, FrameLayout.LayoutParams(dp(76), dp(112), Gravity.BOTTOM or Gravity.LEFT).apply { leftMargin = dp(28); bottomMargin = dp(22) })
+        arena.addView(rightFighter, FrameLayout.LayoutParams(dp(76), dp(112), Gravity.BOTTOM or Gravity.RIGHT).apply { rightMargin = dp(28); bottomMargin = dp(22) })
+        val vs = label("VS", 12f, true, 0xFF82949A.toInt()).apply { gravity = Gravity.CENTER }
+        arena.addView(vs, FrameLayout.LayoutParams(dp(40), dp(28), Gravity.CENTER))
         layout.addView(arena, LinearLayout.LayoutParams(-1, dp(174)).apply {
             bottomMargin = dp(8)
         })
+
+        fun animateArena(playerSide: Boolean, message: String) {
+            val actor = if (playerSide) leftFighter else rightFighter
+            val target = if (playerSide) rightFighter else leftFighter
+            val direction = if (playerSide) 1f else -1f
+            actor.animate().cancel()
+            target.animate().cancel()
+            actor.translationX = 0f
+            actor.translationY = 0f
+            actor.rotation = 0f
+            target.translationX = 0f
+            target.translationY = 0f
+            target.rotation = 0f
+            when {
+                message.contains("Победил игрок") || message.startsWith("🏆 Победа!") -> {
+                    leftFighter.animate().alpha(1f).scaleX(1.12f).scaleY(1.12f).setDuration(320).start()
+                    rightFighter.animate().alpha(0.35f).translationY(dp(12).toFloat()).setDuration(320).start()
+                }
+                message.contains("Победил противник") || message.startsWith("☠️ Поражение.") -> {
+                    rightFighter.animate().alpha(1f).scaleX(-1.12f).scaleY(1.12f).setDuration(320).start()
+                    leftFighter.animate().alpha(0.35f).translationY(dp(12).toFloat()).setDuration(320).start()
+                }
+                message.contains("использовал медшприц") || message.contains("использовал бинт") -> {
+                    actor.animate().scaleX(1.12f).scaleY(1.12f).alpha(1f).setDuration(180)
+                        .withEndAction { actor.animate().scaleX(1f).scaleY(1f).setDuration(180).start() }.start()
+                }
+                message.contains("промахнулся") -> {
+                    actor.animate().translationX(direction * dp(12)).setDuration(170)
+                        .withEndAction { actor.animate().translationX(0f).setDuration(180).start() }.start()
+                    target.animate().translationX(-direction * dp(8)).setDuration(150)
+                        .withEndAction { target.animate().translationX(0f).setDuration(180).start() }.start()
+                }
+                message.contains("попал") || message.contains("нанёс критический удар") -> {
+                    actor.animate().translationX(direction * dp(30)).setDuration(190)
+                        .withEndAction { actor.animate().translationX(0f).setDuration(220).start() }.start()
+                    target.animate().translationX(-direction * dp(18)).rotation(-direction * 9f).setDuration(130)
+                        .withEndAction {
+                            target.animate().translationX(0f).rotation(0f).setDuration(220).start()
+                        }.start()
+                }
+                message.contains("заметил") -> {
+                    actor.animate().translationX(direction * dp(7)).setDuration(240)
+                        .withEndAction { actor.animate().translationX(0f).setDuration(240).start() }.start()
+                }
+                else -> {
+                    actor.animate().alpha(1f).setDuration(120).start()
+                }
+            }
+        }
 
         val columns = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2553,6 +2635,7 @@ class MainActivity : Activity() {
                     override fun run() {
                         if (!dialog.isShowing || index >= sequence.size) return
                         val (playerSide, message) = sequence[index]
+                        animateArena(playerSide, message)
                         leftText.animate().cancel()
                         rightText.animate().cancel()
                         leftText.animate().alpha(0f).setDuration(130).withEndAction {
