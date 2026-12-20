@@ -2305,22 +2305,30 @@ class MainActivity : Activity() {
         Thread {
             var connection: HttpURLConnection? = null
             try {
-                connection = (URL("https://raw.githubusercontent.com/bradarsmii95-cpu/-2/android-offline-mvp/update.json").openConnection() as HttpURLConnection).apply {
+                // A unique query string prevents stale update.json responses from CDN/device caches.
+                val manifestUrl = "https://raw.githubusercontent.com/bradarsmii95-cpu/-2/android-offline-mvp/update.json?check=${System.currentTimeMillis()}"
+                connection = (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = 12000
-                    readTimeout = 12000
-                    setRequestProperty("Cache-Control", "no-cache")
-                    setRequestProperty("User-Agent", "Mini-RUST-Android")
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    useCaches = false
+                    setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                    setRequestProperty("Pragma", "no-cache")
+                    setRequestProperty("User-Agent", "CORRODE-Android-Updater")
                 }
                 if (connection.responseCode !in 200..299) {
-                    if (!silent) setUpdateStatus("Не удалось проверить обновления (${connection.responseCode}).")
+                    if (!silent) setUpdateStatus("Не удалось проверить обновления (HTTP ${connection.responseCode}).")
                     return@Thread
                 }
                 val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                 val latest = release.optString("version").trim()
                 val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
-                if (latest.isBlank() || compareVersions(latest, current) <= 0) {
-                    if (!silent) setUpdateStatus("У тебя последняя версия: $current")
+                if (latest.isBlank()) {
+                    if (!silent) setUpdateStatus("Сервер обновлений вернул пустой номер версии.")
+                    return@Thread
+                }
+                if (compareVersions(latest, current) <= 0) {
+                    if (!silent) setUpdateStatus("Последняя версия: $current (сервер: $latest)")
                     return@Thread
                 }
                 val apkUrl = release.optString("apk_url").trim()
@@ -2340,8 +2348,8 @@ class MainActivity : Activity() {
                     }
                     builder.show()
                 }
-            } catch (_: Exception) {
-                if (!silent) setUpdateStatus("Ошибка проверки: проверь интернет и попробуй ещё раз.")
+            } catch (error: Exception) {
+                if (!silent) setUpdateStatus("Ошибка проверки: ${error.javaClass.simpleName}: ${error.message ?: "нет подробностей"}")
             } finally {
                 connection?.disconnect()
                 updateCheckInProgress = false
