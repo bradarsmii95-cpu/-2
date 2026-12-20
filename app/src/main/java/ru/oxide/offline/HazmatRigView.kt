@@ -86,7 +86,11 @@ class HazmatRigView(
         bitmapPaint.alpha = (255f * (1f - healPulse * 0.12f)).toInt().coerceIn(0, 255)
         canvas.drawBitmap(bitmap, null, destination, bitmapPaint)
         bitmapPaint.alpha = 255
-        // Punch is animated through the character's own silhouette; no detached stick limb.
+        // The arm is a separate, rounded game-sprite layer, drawn over the body plate.
+        if (punchProgress > 0.015f) {
+            drawNearArm(canvas, destination.left, destination.top,
+                destination.width(), destination.height(), punchProgress)
+        }
         canvas.restoreToCount(save)
     }
 
@@ -94,9 +98,14 @@ class HazmatRigView(
      * Articulated near arm. Joint coordinates are normalized to the source
      * character plate, so both combatants share the same rig and scale.
      */
+    /**
+     * Rounded, stylized sleeve-and-glove layer for the 2D combat animation.
+     * Coordinates are relative to the fitted character plate so it scales cleanly
+     * on different phone sizes. The limb is deliberately drawn as broad capsules,
+     * not thin bone lines.
+     */
     private fun drawNearArm(
-        canvas: Canvas, left: Float, top: Float, w: Float, h: Float,
-        fit: Float, progress: Float
+        canvas: Canvas, left: Float, top: Float, w: Float, h: Float, progress: Float
     ) {
         val shoulderX = left + w * 0.565f
         val shoulderY = top + h * 0.405f
@@ -109,10 +118,10 @@ class HazmatRigView(
         val idleWristX = left + w * 0.675f
         val idleWristY = top + h * 0.555f
 
-        val windElbowX = left + w * 0.665f
-        val windElbowY = top + h * 0.435f
-        val windWristX = left + w * 0.585f
-        val windWristY = top + h * 0.465f
+        val windElbowX = left + w * 0.635f
+        val windElbowY = top + h * 0.425f
+        val windWristX = left + w * 0.575f
+        val windWristY = top + h * 0.455f
 
         val hitElbowX = left + w * 0.735f
         val hitElbowY = top + h * 0.405f
@@ -123,35 +132,47 @@ class HazmatRigView(
         val elbowY = lerp(lerp(idleElbowY, windElbowY, wind), hitElbowY, strike)
         val wristX = lerp(lerp(idleWristX, windWristX, wind), hitWristX, strike)
         val wristY = lerp(lerp(idleWristY, windWristY, wind), hitWristY, strike)
-        val finalElbowX = lerp(elbowX, idleElbowX, recover)
-        val finalElbowY = lerp(elbowY, idleElbowY, recover)
-        val finalWristX = lerp(wristX, idleWristX, recover)
-        val finalWristY = lerp(wristY, idleWristY, recover)
+        val ex = lerp(elbowX, idleElbowX, recover)
+        val ey = lerp(elbowY, idleElbowY, recover)
+        val wx = lerp(wristX, idleWristX, recover)
+        val wy = lerp(wristY, idleWristY, recover)
 
-        val upperWidth = 13f * fit
-        val foreWidth = 10.5f * fit
-        // Dark sleeve silhouette, then a restrained fabric highlight.
-        limbPaint.color = 0xFF343630.toInt()
+        val upperWidth = (w * 0.105f).coerceAtLeast(8f)
+        val foreWidth = (w * 0.088f).coerceAtLeast(7f)
+        val edgeWidth = (w * 0.022f).coerceAtLeast(1.8f)
+
+        // Broad dark sleeve with a second inset stroke gives the arm volume.
+        limbPaint.color = 0xFF20231F.toInt()
         limbPaint.strokeWidth = upperWidth
-        canvas.drawLine(shoulderX, shoulderY, finalElbowX, finalElbowY, limbPaint)
+        canvas.drawLine(shoulderX, shoulderY, ex, ey, limbPaint)
         limbPaint.strokeWidth = foreWidth
-        canvas.drawLine(finalElbowX, finalElbowY, finalWristX, finalWristY, limbPaint)
-        highlightPaint.strokeWidth = 2.0f * fit
-        canvas.drawLine(shoulderX, shoulderY - 2f * fit, finalElbowX, finalElbowY - 2f * fit, highlightPaint)
-        canvas.drawLine(finalElbowX, finalElbowY - 1.5f * fit, finalWristX, finalWristY - 1.5f * fit, highlightPaint)
+        canvas.drawLine(ex, ey, wx, wy, limbPaint)
 
-        // Joint and closed glove/fist are independent end effectors.
-        fistPaint.color = 0xFF252724.toInt()
-        val jointR = 5.2f * fit
-        canvas.drawCircle(finalElbowX, finalElbowY, jointR, fistPaint)
-        val fistW = 17f * fit
-        val fistH = 12f * fit
-        val fist = RectF(finalWristX - fistW * 0.28f, finalWristY - fistH * 0.5f,
-            finalWristX + fistW * 0.72f, finalWristY + fistH * 0.5f)
-        canvas.drawRoundRect(fist, fistH * 0.45f, fistH * 0.45f, fistPaint)
-        highlightPaint.strokeWidth = 1.5f * fit
-        canvas.drawLine(fist.left + 3f * fit, fist.top + 3f * fit,
-            fist.left + 9f * fit, fist.top + 3f * fit, highlightPaint)
+        limbPaint.color = 0xFF454940.toInt()
+        limbPaint.strokeWidth = upperWidth * 0.48f
+        canvas.drawLine(shoulderX + 1f, shoulderY - 1f, ex + 1f, ey - 1f, limbPaint)
+        limbPaint.strokeWidth = foreWidth * 0.42f
+        canvas.drawLine(ex + 1f, ey - 1f, wx + 1f, wy - 1f, limbPaint)
+
+        // Reinforced elbow and glove cuff.
+        fistPaint.color = 0xFF292C27.toInt()
+        canvas.drawCircle(ex, ey, upperWidth * 0.48f, fistPaint)
+        val cuffW = foreWidth * 1.18f
+        val cuff = RectF(wx - cuffW * 0.48f, wy - foreWidth * 0.58f,
+            wx + cuffW * 0.48f, wy + foreWidth * 0.58f)
+        canvas.drawRoundRect(cuff, foreWidth * 0.28f, foreWidth * 0.28f, fistPaint)
+
+        val fistW = (w * 0.205f).coerceAtLeast(16f)
+        val fistH = (w * 0.155f).coerceAtLeast(12f)
+        val fist = RectF(wx - fistW * 0.20f, wy - fistH * 0.52f,
+            wx + fistW * 0.80f, wy + fistH * 0.52f)
+        fistPaint.color = 0xFF20231F.toInt()
+        canvas.drawRoundRect(fist, fistH * 0.42f, fistH * 0.42f, fistPaint)
+
+        highlightPaint.color = 0xFF777B6E.toInt()
+        highlightPaint.strokeWidth = edgeWidth
+        canvas.drawLine(fist.left + fistW * 0.22f, fist.top + fistH * 0.28f,
+            fist.left + fistW * 0.60f, fist.top + fistH * 0.28f, highlightPaint)
     }
 
     fun startIdle() {
@@ -191,7 +212,6 @@ class HazmatRigView(
         defeat = 0f
         healPulse = 0f
         punchProgress = 0f
-        armVisible = false
         invalidate()
     }
 
@@ -202,7 +222,6 @@ class HazmatRigView(
         target.action?.cancel()
         resetPose()
         target.resetPose()
-        armVisible = false
         punchProgress = 0f
 
         val reach = if (miss) 10f else if (critical) 31f else 25f
