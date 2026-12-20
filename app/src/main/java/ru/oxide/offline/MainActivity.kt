@@ -2048,7 +2048,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(4), dp(3), dp(4), dp(4))
             background = corrodeTileBackground()
-            // Раскрытая карточка склада остаётся выбранной и сохраняет оранжевую подсветку.
             isSelected = expanded
         }
         val iconId = itemIconDrawable(iconName)
@@ -2090,30 +2089,8 @@ class MainActivity : Activity() {
             })
             return
         }
-        if (expanded && available > 1) {
-            val selectedAmount = storageTransferAmount.coerceIn(1, available)
-            val amountLabel = label("Количество: $selectedAmount", 9f, true, 0xFFE9C78E.toInt()).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(1), 0, 0)
-            }
-            tile.addView(amountLabel, LinearLayout.LayoutParams(-1, dp(17)))
-            val slider = SeekBar(this).apply {
-                max = (available - 1).coerceAtMost(9999).coerceAtLeast(1)
-                progress = (selectedAmount - 1).coerceIn(0, max)
-                isEnabled = !outing
-                contentDescription = "Количество предметов для получения"
-            }
-            slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (!fromUser) return
-                    storageTransferAmount = (progress + 1).coerceIn(1, available)
-                    amountLabel.text = "Количество: $storageTransferAmount"
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
-            tile.addView(slider, LinearLayout.LayoutParams(-1, dp(30)))
-        }
+
+        var sliderPopup: android.widget.PopupWindow? = null
         val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -2127,6 +2104,7 @@ class MainActivity : Activity() {
                 render()
             } else {
                 val amount = storageTransferAmount.coerceIn(1, available)
+                sliderPopup?.dismiss()
                 if (store.moveItem(id, amount, false)) {
                     toast("Забрано: $name ×$amount")
                     expandedStorageTransferItem = null
@@ -2145,7 +2123,8 @@ class MainActivity : Activity() {
             setPadding(dp(2), 0, dp(2), 0)
             isEnabled = !outing
         }
-        actionRow.addView(takeButton, LinearLayout.LayoutParams(if (expanded) dp(68) else -1, dp(30)).apply {
+        actionRow.addView(takeButton, LinearLayout.LayoutParams(0, dp(30), if (expanded) 1f else 0f).apply {
+            if (!expanded) width = -1
             if (expanded) rightMargin = dp(4)
         })
         if (expanded) {
@@ -2156,13 +2135,13 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER
                     setTextColor(Color.WHITE)
                     isEnabled = !outing
-                    // Кнопки выбора количества в складе используют ту же текстуру,
-                    // что и остальные действия раздела «База».
                     background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
                     setOnClickListener {
                         if (!outing) {
-                            if (store.moveItem(id, amount.coerceIn(1, available), false)) {
-                                toast("Забрано: $name ×${amount.coerceIn(1, available)}")
+                            val count = amount.coerceIn(1, available)
+                            sliderPopup?.dismiss()
+                            if (store.moveItem(id, count, false)) {
+                                toast("Забрано: $name ×$count")
                                 expandedStorageTransferItem = null
                                 render()
                             } else {
@@ -2180,10 +2159,74 @@ class MainActivity : Activity() {
             addRoundChoice("ВСЁ", available)
         }
         tile.addView(actionRow, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
-        val tileHeight = if (expanded && available > 1) 176 else if (expanded) 146 else 132
+        val tileHeight = if (expanded) 146 else 132
         target.addView(tile, LinearLayout.LayoutParams(0, dp(tileHeight), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
+
+        // Ползунок вынесен из сетки во всплывающую панель над выбранной карточкой:
+        // он не раздвигает ряд и получает жесты вместо горизонтального свайпа экрана.
+        if (expanded && available > 1) {
+            tile.post {
+                if (!tile.isAttachedToWindow || expandedStorageTransferItem != id) return@post
+                val popupContent = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(10), dp(5), dp(10), dp(5))
+                    background = corrodeTileBackground(idleOpacity = 235, selectedOpacity = 245)
+                }
+                val amountLabel = label("Количество: ${storageTransferAmount.coerceIn(1, available)}", 10f, true, 0xFFE9C78E.toInt()).apply {
+                    gravity = Gravity.CENTER
+                }
+                popupContent.addView(amountLabel, LinearLayout.LayoutParams(-1, dp(19)))
+                val slider = SeekBar(this).apply {
+                    max = (available - 1).coerceAtMost(9999).coerceAtLeast(1)
+                    progress = (storageTransferAmount.coerceIn(1, available) - 1).coerceIn(0, max)
+                    isEnabled = !outing
+                    contentDescription = "Количество предметов для получения"
+                    setOnTouchListener { view, event ->
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                                view.parent?.requestDisallowInterceptTouchEvent(true)
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                                view.parent?.requestDisallowInterceptTouchEvent(false)
+                        }
+                        false
+                    }
+                }
+                slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        if (!fromUser) return
+                        storageTransferAmount = (progress + 1).coerceIn(1, available)
+                        amountLabel.text = "Количество: $storageTransferAmount"
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                        seekBar?.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                        seekBar?.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                })
+                popupContent.addView(slider, LinearLayout.LayoutParams(-1, dp(38)))
+                val popup = android.widget.PopupWindow(
+                    popupContent, tile.width * 2 + dp(8), dp(62), false
+                ).apply {
+                    isOutsideTouchable = false
+                    isTouchable = true
+                    setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                    elevation = dp(8).toFloat()
+                }
+                sliderPopup = popup
+                val location = IntArray(2)
+                tile.getLocationOnScreen(location)
+                val screenWidth = resources.displayMetrics.widthPixels
+                val popupWidth = tile.width * 2 + dp(8)
+                val desiredLeft = (location[0] + tile.width / 2 - popupWidth / 2)
+                    .coerceIn(dp(6), (screenWidth - popupWidth - dp(6)).coerceAtLeast(dp(6)))
+                val xOffset = desiredLeft - location[0]
+                popup.showAsDropDown(tile, xOffset, -tile.height - dp(68))
+            }
+        }
     }
 
     private fun compareVersions(first: String, second: String): Int {
