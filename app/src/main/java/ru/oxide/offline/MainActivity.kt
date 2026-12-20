@@ -138,6 +138,7 @@ class MainActivity : Activity() {
         try {
             hideSystemBars()
             store = GameStore(this)
+            loadBattleMessages()
             render()
             checkForUpdates(silent = true)
         } catch (error: Throwable) {
@@ -2501,6 +2502,34 @@ class MainActivity : Activity() {
 
     private val battleMessages = mutableListOf<Pair<String, List<String>>>()
 
+    private fun loadBattleMessages() {
+        try {
+            val saved = getSharedPreferences("corrode_battle_messages", MODE_PRIVATE)
+                .getString("reports", "[]") ?: "[]"
+            val array = org.json.JSONArray(saved)
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                val linesJson = item.getJSONArray("lines")
+                val lines = (0 until linesJson.length()).map { linesJson.getString(it) }
+                battleMessages += item.optString("title", "БОЕВОЙ ОТЧЁТ") to lines
+            }
+        } catch (error: Exception) {
+            android.util.Log.e("OxideOffline", "Could not load battle messages", error)
+            battleMessages.clear()
+        }
+    }
+
+    private fun saveBattleMessages() {
+        val array = org.json.JSONArray()
+        battleMessages.forEach { (title, lines) ->
+            val linesJson = org.json.JSONArray()
+            lines.forEach { linesJson.put(it) }
+            array.put(org.json.JSONObject().put("title", title).put("lines", linesJson))
+        }
+        getSharedPreferences("corrode_battle_messages", MODE_PRIVATE)
+            .edit().putString("reports", array.toString()).apply()
+    }
+
     private fun showBattleMessages() {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2541,6 +2570,7 @@ class MainActivity : Activity() {
         // Полный боевой журнал сохраняется в карточке сообщений; на экране боя остаётся только видео.
         battleMessages.add(0, title to battleLog.toList())
         while (battleMessages.size > 50) battleMessages.removeAt(battleMessages.lastIndex)
+        saveBattleMessages()
         messageNotice?.text = "✉ СООБЩЕНИЯ  ·  ${battleMessages.size}"
 
         val videoFrame = FrameLayout(this).apply {
