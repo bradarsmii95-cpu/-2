@@ -2588,9 +2588,21 @@ class MainActivity : Activity() {
                 })
             }
         }
-        val scroll = ScrollView(this).apply { addView(body) }
-        AlertDialog.Builder(this).setTitle("СООБЩЕНИЯ · БОЕВЫЕ ОТЧЁТЫ")
-            .setView(scroll).setPositiveButton("ЗАКРЫТЬ", null).show()
+        val scroll = ScrollView(this).apply {
+            addView(body)
+            isFillViewport = true
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("СООБЩЕНИЯ · БОЕВЫЕ ОТЧЁТЫ")
+            .setView(scroll)
+            .setPositiveButton("ЗАКРЫТЬ", null)
+            .create()
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(0xFF20292D.toInt())
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), 0x6677868B)
+        })
     }
 
     private fun showBattleReport(
