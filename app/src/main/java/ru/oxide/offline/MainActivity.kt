@@ -2655,10 +2655,11 @@ class MainActivity : Activity() {
             }
         }
         dialog.setOnShowListener {
-            dialog.window?.setLayout(
-                (resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(280)),
-                dp(112) + dp(74)
-            )
+            val windowWidth = (resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(280))
+            val addedHeight = windowWidth / 2
+            val expandedHeight = (dp(112) + dp(74) + addedHeight)
+                .coerceAtMost(resources.displayMetrics.heightPixels - dp(120))
+            dialog.window?.setLayout(windowWidth, expandedHeight)
         }
         dialog.show()
     }
