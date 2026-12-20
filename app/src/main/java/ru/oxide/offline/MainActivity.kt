@@ -2547,10 +2547,40 @@ class MainActivity : Activity() {
             bottomMargin = dp(8)
         })
 
+        // Ненавязчивый цикл дыхания/переноса веса для бойцов в ожидании события.
+        val idleHandler = Handler(Looper.getMainLooper())
+        var arenaActive = false
+        fun startIdle(view: View) {
+            view.animate().cancel()
+            view.animate()
+                .translationY(-dp(2).toFloat())
+                .scaleY(1.018f)
+                .setDuration(760L)
+                .withEndAction {
+                    if (!arenaActive) return@withEndAction
+                    view.animate()
+                        .translationY(0f)
+                        .scaleY(1f)
+                        .setDuration(760L)
+                        .withEndAction {
+                            if (arenaActive) startIdle(view)
+                        }
+                        .start()
+                }
+                .start()
+        }
+        val resumeIdle = Runnable {
+            if (arenaActive) {
+                startIdle(leftFighter)
+                startIdle(rightFighter)
+            }
+        }
+
         fun animateArena(playerSide: Boolean, message: String) {
             val actor = if (playerSide) leftFighter else rightFighter
             val target = if (playerSide) rightFighter else leftFighter
             val direction = if (playerSide) 1f else -1f
+            idleHandler.removeCallbacks(resumeIdle)
             actor.animate().cancel()
             target.animate().cancel()
             leftFighter.alpha = 1f
@@ -2600,6 +2630,7 @@ class MainActivity : Activity() {
                     actor.animate().alpha(1f).setDuration(120).start()
                 }
             }
+            idleHandler.postDelayed(resumeIdle, 620L)
         }
 
         val columns = LinearLayout(this).apply {
@@ -2639,6 +2670,10 @@ class MainActivity : Activity() {
             .setPositiveButton("Понятно", null)
             .create()
         dialog.setOnDismissListener {
+            arenaActive = false
+            idleHandler.removeCallbacksAndMessages(null)
+            leftFighter.animate().cancel()
+            rightFighter.animate().cancel()
             tickerHandlers.forEach { it.removeCallbacksAndMessages(null) }
             leftText.animate().cancel()
             rightText.animate().cancel()
@@ -2647,6 +2682,9 @@ class MainActivity : Activity() {
             }
         }
         dialog.setOnShowListener {
+            arenaActive = true
+            startIdle(leftFighter)
+            startIdle(rightFighter)
             dialog.window?.setLayout(
                 (resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(280)),
                 -2
