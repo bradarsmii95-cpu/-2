@@ -145,13 +145,19 @@ object CombatEngine {
                 log += "💨 ${attacker.name} выстрелил $weaponName, но промахнулся. У ${targetAddress(target)} осталось ${target.hp} HP."
                 return
             }
-            val headshot = Random.nextDouble() < 0.10
+            val headshot = Random.nextDouble() < if (weapon == "bow") 0.15 else 0.10
             val baseDamage = weaponDamage[weapon] ?: 15
             val damage = (baseDamage.toDouble() * (if (headshot) 1.5 else 1.0) *
                 (1.0 - protection(target.armorKey))).roundToInt().coerceAtLeast(1)
             target.hp = (target.hp - damage).coerceAtLeast(0)
-            log += if (headshot) "🎯 ${attacker.name} попал $weaponName в голову: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
-                else "🔫 ${attacker.name} попал $weaponName: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+            log += if (weapon == "bow") {
+                if (headshot) "🏹 ${attacker.name} попал из лука в голову: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+                else "🏹 ${attacker.name} попал из лука: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+            } else if (headshot) {
+                "🎯 ${attacker.name} попал $weaponName в голову: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+            } else {
+                "🔫 ${attacker.name} попал $weaponName: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+            }
             if (target.hp > 0) heal(target)
         }
 

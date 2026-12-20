@@ -2170,7 +2170,7 @@ class MainActivity : Activity() {
             addRoundChoice("ВСЁ", available)
         }
         tile.addView(actionRow, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
-        val tileHeight = if (expanded && isResource) 176 else if (expanded) 146 else 132
+        val tileHeight = if (expanded && available > 1) 176 else if (expanded) 146 else 132
         target.addView(tile, LinearLayout.LayoutParams(0, dp(tileHeight), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
