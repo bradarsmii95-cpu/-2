@@ -639,6 +639,7 @@ class MainActivity : Activity() {
                 storageCategory = "all"
                 render()
             }
+            addAdminMenuTile(backpackShortcutRow)
             root.addView(backpackShortcutRow, LinearLayout.LayoutParams(-1, dp(110)).apply {
                 topMargin = dp(2)
                 bottomMargin = dp(2)
@@ -1024,6 +1025,72 @@ class MainActivity : Activity() {
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
             setMargins(dp(4), dp(4), dp(4), dp(6))
         })
+    }
+
+    private fun addAdminMenuTile(target: LinearLayout) {
+        val outline = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(13).toFloat()
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), 0xDD000000.toInt())
+        }
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = android.graphics.drawable.LayerDrawable(arrayOf(corrodeTileBackground(), outline))
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Админ-меню"
+            setOnClickListener { showAdminMenu() }
+        }
+        tile.addView(TextView(this).apply {
+            text = "⚙"
+            textSize = 34f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFF8738.toInt())
+        }, LinearLayout.LayoutParams(-1, dp(54)))
+        tile.addView(label("АДМИН", 11f, true).apply { gravity = Gravity.CENTER })
+        target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(3))
+        })
+    }
+
+    private fun showAdminMenu() {
+        lateinit var dialog: AlertDialog
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(4))
+        }
+        fun addAdminAction(title: String, action: () -> Unit) {
+            actions.addView(button(title) { dialog.dismiss(); action() }.apply {
+                textSize = 12f
+                minHeight = dp(48)
+            }, LinearLayout.LayoutParams(-1, dp(50)).apply {
+                bottomMargin = dp(8)
+            })
+        }
+        addAdminAction("ВЫЗВАТЬ ДРОП") {
+            val loot = store.adminAirdrop()
+            render()
+            toast("Дроп получен: " + loot.entries.joinToString { "${resourceName(it.key)} ×${it.value}" })
+        }
+        addAdminAction("ВЫЗВАТЬ ВЕРТОЛЁТ") {
+            val loot = store.adminHelicopter()
+            render()
+            toast("Лут с вертолёта получен: " + loot.entries.joinToString { "${resourceName(it.key)} ×${it.value}" })
+        }
+        addAdminAction("ВЫДАТЬ БОЛЬШУЮ ПЕЧЬ") {
+            store.add("large_furnace", 1)
+            render()
+            toast("Большая печь добавлена в рюкзак")
+        }
+        dialog = AlertDialog.Builder(this)
+            .setTitle("АДМИН-МЕНЮ")
+            .setView(actions)
+            .setNegativeButton("ЗАКРЫТЬ", null)
+            .create()
+        dialog.show()
     }
 
     private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String, action: (() -> Unit)? = null) {

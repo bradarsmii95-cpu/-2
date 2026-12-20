@@ -677,6 +677,34 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         return loot
     }
 
+    private fun awardAdminLoot(loot: Map<String, Int>): Map<String, Int> {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            loot.forEach { (item, count) ->
+                setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
+            }
+            db.setTransactionSuccessful()
+            return loot
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    // Админ-вызовы выдают награду сразу: без запуска таймера, ожидания события и кулдауна.
+    fun adminAirdrop(): Map<String, Int> = awardAdminLoot(rollAirdropLoot())
+
+    fun adminHelicopter(): Map<String, Int> {
+        val loot = linkedMapOf(
+            "scrap" to Random.nextInt(300, 601),
+            "hqm" to Random.nextInt(150, 251),
+            "ammo_556" to Random.nextInt(100, 201),
+            (if (Random.nextBoolean()) "rocket" else "c4") to 1
+        )
+        if (Random.nextBoolean()) loot["turret"] = 1
+        return awardAdminLoot(loot)
+    }
+
     private fun refreshEventState(db: SQLiteDatabase, now: Long) {
         val state = eventRow(db)
         var aNext = state[0]; var aUntil = state[1]; var joined = state[2]
