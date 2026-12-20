@@ -9,6 +9,7 @@ name: Build Android APK
 # Release 0.1.41: replace complete legacy XML backgrounds with the supplied gray CORRODE PNG texture.
 # Release 0.1.44: apply the denser 2K oxidised-iron texture to all interactive buttons.
 # Release 0.1.45: use the new orange 2K oxidised-iron texture for selected tiles.
+# CORRODE 2D rig: articulated shoulder, elbow, wrist and fist animation.
 # Every qualifying push builds, verifies, and publishes a new signed CORRODE release automatically.
 
 on:
