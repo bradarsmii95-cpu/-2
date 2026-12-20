@@ -1907,7 +1907,8 @@ class MainActivity : Activity() {
         val sourceItems = if (category == "all") categoryItems.values.flatten().distinct() else (categoryItems[category] ?: emptyList()).distinct()
         val items = sourceItems.map { it to amountForSide(it, storageSide) }.filter { it.second > 0 }
         if (items.isEmpty()) { card("Пока пусто") { addView(label("В этой категории пока нет предметов.")) }; return }
-        items.chunked(3).forEach { group ->
+        // Единая сетка для всех окон склада и инвентаря: пять карточек в каждом ряду.
+        items.chunked(5).forEach { group ->
             val row = tileRow()
             group.forEach { (id,count) ->
                 val name = itemNames[id] ?: id
@@ -1931,7 +1932,11 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            repeat(3-group.size) { row.addView(View(this),LinearLayout.LayoutParams(0,dp(104),1f).apply { setMargins(dp(2),dp(2),dp(2),dp(3)) }) }
+            repeat(5-group.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(132), 1f).apply {
+                    setMargins(dp(2), dp(2), dp(2), dp(3))
+                })
+            }
             content.addView(row,LinearLayout.LayoutParams(-1,-2))
         }
     }
