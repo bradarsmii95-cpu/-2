@@ -333,6 +333,18 @@ class MainActivity : Activity() {
     private var corrodeGrayTileBitmap: Bitmap? = null
     private var corrodeOrangeTileBitmap: Bitmap? = null
     private var corrodeLightButtonBitmap: Bitmap? = null
+    private var corrodeDarkCardBitmap: Bitmap? = null
+
+    // Карточки используют отдельную тёмную фактуру; она не зависит от текущей вкладки.
+    private fun corrodeCardTexture(): Bitmap? {
+        corrodeDarkCardBitmap?.let { return it }
+        val options = BitmapFactory.Options().apply {
+            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+        }
+        return BitmapFactory.decodeResource(resources, R.drawable.corrode_gray_texture, options)?.also {
+            corrodeDarkCardBitmap = it
+        }
+    }
 
     private fun corrodeTileTexture(selected: Boolean): Bitmap? {
         if (selected) {
@@ -736,10 +748,12 @@ class MainActivity : Activity() {
         val tones = intArrayOf(0xFF353D43.toInt(), 0xFF39413F.toInt(), 0xFF414044.toInt(), 0xFF45413D.toInt(), 0xFF3B4148.toInt())
         val box = panel(tones[cardTone++ % tones.size])
         if (textured) {
-            corrodeTileTexture(false)?.let { bitmap ->
+            // Карточки всегда тёмные. Светлая текстура остаётся только на кнопках;
+            // иконки и содержимое карточки не затрагиваются.
+            corrodeCardTexture()?.let { bitmap ->
                 box.background = android.graphics.drawable.LayerDrawable(arrayOf(
                     resources.getDrawable(R.drawable.panel_texture, theme),
-                    tileTextureDrawable(bitmap, 175)
+                    tileTextureDrawable(bitmap, 190)
                 ))
             }
         }
