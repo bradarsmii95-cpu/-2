@@ -19,17 +19,19 @@ data class FurnaceSnapshot(
     val secondsLeft: Long get() = (finishAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)
 }
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 12) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 13) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE blueprints (item TEXT PRIMARY KEY, unlocked_at INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("INSERT INTO furnace_state (id) VALUES (1)")
+        db.execSQL("CREATE TABLE large_furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("INSERT INTO large_furnace_state (id) VALUES (1)")
         db.execSQL("CREATE TABLE event_state (id INTEGER PRIMARY KEY CHECK(id=1), airdrop_next_at INTEGER NOT NULL, airdrop_active_until INTEGER NOT NULL DEFAULT 0, airdrop_joined INTEGER NOT NULL DEFAULT 0, heli_next_at INTEGER NOT NULL, heli_active_until INTEGER NOT NULL DEFAULT 0, heli_hp INTEGER NOT NULL DEFAULT 300, heli_shooting INTEGER NOT NULL DEFAULT 0, heli_last_shot_at INTEGER NOT NULL DEFAULT 0)")
         val eventNow = System.currentTimeMillis() / 1000L
         db.execSQL("INSERT INTO event_state (id, airdrop_next_at, heli_next_at) VALUES (1, ?, ?)", arrayOf(eventNow + 5 * 3600L, eventNow + 6 * 3600L))
-        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, has_furnace INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT, underwater_started_at INTEGER NOT NULL DEFAULT 0, underwater_ready_at INTEGER NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, has_furnace INTEGER NOT NULL DEFAULT 0, has_large_furnace INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT, underwater_started_at INTEGER NOT NULL DEFAULT 0, underwater_ready_at INTEGER NOT NULL DEFAULT 0)");
         db.insert("profile", null, ContentValues().apply {
             put("id", 1); put("hp", 100); put("base_level", "twig")
             put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
@@ -91,6 +93,11 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 db.execSQL("INSERT OR IGNORE INTO $table (item, amount) SELECT 'diving_tank', amount FROM $table WHERE item='diving_suit'")
                 db.execSQL("DELETE FROM $table WHERE item='diving_suit'")
             }
+        }
+        if (oldVersion < 13) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN has_large_furnace INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("CREATE TABLE large_furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("INSERT INTO large_furnace_state (id) VALUES (1)")
         }
     }
 
@@ -211,15 +218,29 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
     }
 
 
-    fun furnaceSnapshot(): FurnaceSnapshot {
+    fun furnaceSnapshot(large: Boolean = false): FurnaceSnapshot {
         val db = readableDatabase
-        val built = db.rawQuery("SELECT has_furnace FROM profile WHERE id=1", null).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
-        return db.rawQuery("SELECT wood_in, ore_type, ore_in, start_time, duration_seconds, is_burning FROM furnace_state WHERE id=1", null).use { c ->
+        val builtColumn = if (large) "has_large_furnace" else "has_furnace"
+        val table = if (large) "large_furnace_state" else "furnace_state"
+        val built = db.rawQuery("SELECT $builtColumn FROM profile WHERE id=1", null).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
+        return db.rawQuery("SELECT wood_in, ore_type, ore_in, start_time, duration_seconds, is_burning FROM $table WHERE id=1", null).use { c ->
             if (c.moveToFirst()) FurnaceSnapshot(built, c.getInt(5) == 1, c.getString(1), c.getInt(2), c.getInt(0), c.getLong(3), c.getInt(4))
             else FurnaceSnapshot(built, false, null, 0, 0, 0L, 0)
         }
     }
 
+    fun placeLargeFurnace(): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val alreadyPlaced = db.rawQuery("SELECT has_large_furnace FROM profile WHERE id=1", null).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
+            if (alreadyPlaced || readAmountFrom(db, "base_storage", "large_furnace") < 1) return false
+            setAmountIn(db, "base_storage", "large_furnace", readAmountFrom(db, "base_storage", "large_furnace") - 1)
+            db.execSQL("UPDATE profile SET has_large_furnace=1 WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
+    }
     fun buildFurnace(): Boolean {
         val db = writableDatabase
         db.beginTransaction()
@@ -235,13 +256,15 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         } finally { db.endTransaction() }
     }
 
-    fun startFurnaceSmelt(mode: String, requested: Int): Int {
+    fun startFurnaceSmelt(mode: String, requested: Int, large: Boolean = false): Int {
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val built = db.rawQuery("SELECT has_furnace FROM profile WHERE id=1", null).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
+            val table = if (large) "large_furnace_state" else "furnace_state"
+            val builtColumn = if (large) "has_large_furnace" else "has_furnace"
+            val built = db.rawQuery("SELECT $builtColumn FROM profile WHERE id=1", null).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
             if (!built) return 0
-            val active = db.rawQuery("SELECT is_burning FROM furnace_state WHERE id=1", null).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
+            val active = db.rawQuery("SELECT is_burning FROM $table WHERE id=1", null).use { c -> c.moveToFirst() && c.getInt(0) == 1 }
             if (active) return 0
             val woodAvailable = readAmountFrom(db, "base_storage", "wood")
             val oreKey: String?
@@ -250,10 +273,11 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val woodNeeded: Int
             val oreNeeded: Int
             val duration: Int
+            val capacity = if (large) 1000 else 200
             when (mode) {
                 "metal" -> {
                     oreKey = "ore_metal"; oreType = "Металл"
-                    actual = minOf(200, requested.coerceAtLeast(0), readAmountFrom(db, "base_storage", oreKey), woodAvailable)
+                    actual = minOf(capacity, requested.coerceAtLeast(0), readAmountFrom(db, "base_storage", oreKey), woodAvailable)
                     woodNeeded = actual; oreNeeded = actual; duration = (actual * 1.2).roundToInt()
                 }
                 "sulfur" -> {
@@ -263,12 +287,12 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 }
                 "hqm" -> {
                     oreKey = "ore_hqm"; oreType = "МВК"
-                    actual = minOf(20, requested.coerceAtLeast(0), readAmountFrom(db, "base_storage", oreKey), woodAvailable / 10)
+                    actual = minOf(if (large) 100 else 20, requested.coerceAtLeast(0), readAmountFrom(db, "base_storage", oreKey), woodAvailable / 10)
                     woodNeeded = actual * 10; oreNeeded = actual; duration = (actual * 12.0).roundToInt()
                 }
                 "coal" -> {
                     oreKey = null; oreType = "Чистый уголь"
-                    actual = minOf(200, requested.coerceAtLeast(0), woodAvailable)
+                    actual = minOf(capacity, requested.coerceAtLeast(0), woodAvailable)
                     woodNeeded = actual; oreNeeded = 0; duration = (actual * 1.2).roundToInt()
                 }
                 else -> return 0
@@ -279,18 +303,19 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 val oreAvailable = readAmountFrom(db, "base_storage", oreKey)
                 setAmountIn(db, "base_storage", oreKey, oreAvailable - oreNeeded)
             }
-            db.execSQL("UPDATE furnace_state SET wood_in=?, ore_type=?, ore_in=?, start_time=?, duration_seconds=?, is_burning=1 WHERE id=1",
+            db.execSQL("UPDATE $table SET wood_in=?, ore_type=?, ore_in=?, start_time=?, duration_seconds=?, is_burning=1 WHERE id=1",
                 arrayOf(woodNeeded, oreType, oreNeeded, System.currentTimeMillis() / 1000L, duration.coerceAtLeast(1)))
             db.setTransactionSuccessful()
             return actual
         } finally { db.endTransaction() }
     }
 
-    fun collectFurnace(): Map<String, Int> {
+    fun collectFurnace(large: Boolean = false): Map<String, Int> {
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val state = db.rawQuery("SELECT wood_in, ore_type, ore_in, start_time, duration_seconds, is_burning FROM furnace_state WHERE id=1", null).use { c ->
+            val table = if (large) "large_furnace_state" else "furnace_state"
+            val state = db.rawQuery("SELECT wood_in, ore_type, ore_in, start_time, duration_seconds, is_burning FROM $table WHERE id=1", null).use { c ->
                 if (c.moveToFirst()) FurnaceSnapshot(true, c.getInt(5) == 1, c.getString(1), c.getInt(2), c.getInt(0), c.getLong(3), c.getInt(4))
                 else FurnaceSnapshot(true, false, null, 0, 0, 0L, 0)
             }
@@ -304,7 +329,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             output.forEach { (item, amount) ->
                 if (amount > 0) setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + amount)
             }
-            db.execSQL("UPDATE furnace_state SET wood_in=0, ore_type=NULL, ore_in=0, start_time=0, duration_seconds=0, is_burning=0 WHERE id=1")
+            db.execSQL("UPDATE $table SET wood_in=0, ore_type=NULL, ore_in=0, start_time=0, duration_seconds=0, is_burning=0 WHERE id=1")
             db.setTransactionSuccessful()
             return output
         } finally { db.endTransaction() }

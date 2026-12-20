@@ -98,7 +98,12 @@ class MainActivity : Activity() {
             }
             if (::store.isInitialized && page == "base") {
                 val furnace = store.furnaceSnapshot()
-                val furnaceKey = if (furnace.ready) "furnace:${furnace.startedAt}" else null
+                val largeFurnace = store.furnaceSnapshot(true)
+                val furnaceKey = when {
+                    furnace.ready -> "furnace:${furnace.startedAt}"
+                    largeFurnace.ready -> "large-furnace:${largeFurnace.startedAt}"
+                    else -> null
+                }
                 if (furnaceKey != null && furnaceKey != lastTimerRefreshKey) {
                     lastTimerRefreshKey = furnaceKey
                     render()
@@ -118,7 +123,7 @@ class MainActivity : Activity() {
             liveTimers.toList().forEach { (view, textProvider) ->
                 if (view.isAttachedToWindow) view.text = textProvider()
             }
-            if (liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || (::store.isInitialized && page == "base" && store.furnaceSnapshot().burning)) {
+            if (liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || (::store.isInitialized && page == "base" && (store.furnaceSnapshot().burning || store.furnaceSnapshot(true).burning))) {
                 timerHandler.postDelayed(this, 1000L)
             } else {
                 timerScheduled = false
@@ -696,7 +701,7 @@ class MainActivity : Activity() {
     }
 
     private fun startLiveTimers() {
-        val furnaceActive = ::store.isInitialized && page == "base" && store.furnaceSnapshot().burning
+        val furnaceActive = ::store.isInitialized && page == "base" && (store.furnaceSnapshot().burning || store.furnaceSnapshot(true).burning)
         if ((liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || furnaceActive) && !timerScheduled) {
             timerScheduled = true
             timerHandler.post(timerTick)
@@ -1658,22 +1663,26 @@ class MainActivity : Activity() {
         return if (minutes > 0L) "${minutes} мин. ${rest} сек." else "${rest} сек."
     }
 
-    private fun showFurnace() {
-        val state = store.furnaceSnapshot()
-        card("ПЕЧЬ ДЛЯ ПЛАВКИ") {
+    private fun showFurnace(large: Boolean = false) {
+        val state = store.furnaceSnapshot(large)
+        val capacity = if (large) 1000 else 200
+        card(if (large) "БОЛЬШАЯ ПЕЧЬ" else "ПЕЧЬ ДЛЯ ПЛАВКИ") {
             addCompactButton(this, "← Назад к разделам базы") { baseSection = null; render() }
             if (!state.built) {
-                val stone = store.storageAmount("stone")
-                val wood = store.storageAmount("wood")
-                val fuel = store.storageAmount("fuel")
-                addView(label("Для постройки печи требуется:", 13f, true))
-                addView(label("Камень: $stone / 200\nДерево: $wood / 100\nТопливо: $fuel / 50", 13f))
-                if (stone >= 200 && wood >= 100 && fuel >= 50) {
-                    addCompactButton(this, "Построить печь") {
-                        toast(if (store.buildFurnace()) "Печь построена" else "Не удалось построить печь")
-                        render()
-                    }
-                } else addView(label("Не хватает ресурсов на складе базы.", 12f, false, 0xFFFFC46B.toInt()))
+                if (large) addView(label("Большая печь ещё не установлена. Найди её в луте и поставь со склада базы.", 13f, true))
+                else {
+                    val stone = store.storageAmount("stone")
+                    val wood = store.storageAmount("wood")
+                    val fuel = store.storageAmount("fuel")
+                    addView(label("Для постройки печи требуется:", 13f, true))
+                    addView(label("Камень: $stone / 200\nДерево: $wood / 100\nТопливо: $fuel / 50", 13f))
+                    if (stone >= 200 && wood >= 100 && fuel >= 50) {
+                        addCompactButton(this, "Построить печь") {
+                            toast(if (store.buildFurnace()) "Печь построена" else "Не удалось построить печь")
+                            render()
+                        }
+                    } else addView(label("Не хватает ресурсов на складе базы.", 12f, false, 0xFFFFC46B.toInt()))
+                }
                 return@card
             }
             if (state.burning) {
@@ -1681,7 +1690,7 @@ class MainActivity : Activity() {
                 if (state.ready) {
                     addView(label("Плавка завершена. Результат готов к выгрузке на склад.", 13f, true, 0xFFB8D5D0.toInt()))
                     addView(claimButton {
-                        val result = store.collectFurnace()
+                        val result = store.collectFurnace(large)
                         toast(if (result.isEmpty()) "Плавка ещё не готова" else "Ресурсы выгружены на склад")
                         render()
                     }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
@@ -1692,10 +1701,10 @@ class MainActivity : Activity() {
                 }
                 return@card
             }
-            val metalLoad = minOf(200, store.storageAmount("ore_metal"), store.storageAmount("wood"))
-            val sulfurLoad = minOf(200, store.storageAmount("ore_sulfur"), store.storageAmount("wood"))
-            val hqmLoad = minOf(20, store.storageAmount("ore_hqm"), store.storageAmount("wood") / 10)
-            val coalLoad = minOf(200, store.storageAmount("wood"))
+            val metalLoad = minOf(capacity, store.storageAmount("ore_metal"), store.storageAmount("wood"))
+            val sulfurLoad = minOf(capacity, store.storageAmount("ore_sulfur"), store.storageAmount("wood"))
+            val hqmLoad = minOf(if (large) 100 else 20, store.storageAmount("ore_hqm"), store.storageAmount("wood") / 10)
+            val coalLoad = minOf(capacity, store.storageAmount("wood"))
             val tiles = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
             fun furnaceTile(title: String, iconKey: String, topText: String, topMode: String, topAmount: Int, bottomText: String, bottomMode: String, bottomAmount: Int) {
                 val tile = LinearLayout(this@MainActivity).apply {
@@ -1710,7 +1719,7 @@ class MainActivity : Activity() {
                 fun actionButton(text: String, mode: String, amount: Int) {
                     tile.addView(button(text) {
                         if (amount <= 0) { toast("Недостаточно ресурсов на складе базы"); return@button }
-                        val started = store.startFurnaceSmelt(mode, amount)
+                        val started = store.startFurnaceSmelt(mode, amount, large)
                         toast(if (started > 0) "Печь загружена: $started" else "Не удалось загрузить печь")
                         render()
                     }.apply {
@@ -1775,9 +1784,10 @@ class MainActivity : Activity() {
                     contentDescription = title
                 }, LinearLayout.LayoutParams(-1, dp(48)))
                 tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-                if (title == "Обычная печь" && store.furnaceSnapshot().ready) {
+                val furnaceReady = if (title == "Обычная печь") store.furnaceSnapshot().ready else store.furnaceSnapshot(true).ready
+                if (furnaceReady) {
                     tile.addView(claimButton {
-                        val result = store.collectFurnace()
+                        val result = store.collectFurnace(title == "Большая печь")
                         toast(if (result.isEmpty()) "Плавка ещё не готова" else "Ресурсы выгружены на склад")
                         render()
                     }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(4) })
@@ -1792,12 +1802,17 @@ class MainActivity : Activity() {
                 baseSection = "furnace"
                 render()
             }
-            addFurnaceMiniTile("Большая печь", largeFurnaceIcon, "Пока недоступна", false) {}
+            val largeFurnaceBuilt = store.furnaceSnapshot(true).built
+            addFurnaceMiniTile("Большая печь", largeFurnaceIcon, if (largeFurnaceBuilt) "Плавка руды" else "Не установлена", largeFurnaceBuilt) {
+                baseSection = "large_furnace"
+                render()
+            }
             row.addView(furnacePair, LinearLayout.LayoutParams(0, -2, 1f))
             content.addView(row,LinearLayout.LayoutParams(-1,-2))
             return
         }
-        if (selected=="furnace") { showFurnace(); return }
+        if (selected=="furnace") { showFurnace(false); return }
+        if (selected=="large_furnace") { showFurnace(true); return }
         val storage=selected=="storage"
         val side=if(storage) "storage" else "inventory"
         val entries=if(storage) store.storageInventory() else store.inventory()
@@ -2042,6 +2057,29 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
         })
+        if (id == "large_furnace") {
+            val placeButton = button("ПОСТАВИТЬ") {
+                if (outing) toast("Во время вылазки склад недоступен")
+                else if (store.placeLargeFurnace()) {
+                    toast("Большая печь установлена на базе")
+                    expandedStorageTransferItem = null
+                    storageCategory = null
+                    baseSection = "large_furnace"
+                    render()
+                } else toast("Не удалось поставить печь")
+            }.apply {
+                textSize = 9f
+                minWidth = 0; minimumWidth = 0
+                minHeight = dp(30); minimumHeight = dp(30)
+                setPadding(dp(2), 0, dp(2), 0)
+                isEnabled = !outing && !store.furnaceSnapshot(true).built
+            }
+            tile.addView(placeButton, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
+            target.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(3))
+            })
+            return
+        }
         if (expanded && isResource) {
             val selectedAmount = storageTransferAmount.coerceIn(1, available)
             val amountLabel = label("Количество: $selectedAmount", 9f, true, 0xFFE9C78E.toInt()).apply {
