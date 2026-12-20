@@ -1093,6 +1093,25 @@ class MainActivity : Activity() {
             render()
             toast("Большая печь добавлена в рюкзак")
         }
+        addAdminAction("ПРОВЕРИТЬ АНИМАЦИЮ БОЯ") {
+            val demoLog = listOf(
+                "🎯 Ты первым заметил противника и начал бой.",
+                "— Ход 1 —",
+                "🔫 Ты попал из оружия: -31 HP. У Противника осталось 69 HP.",
+                "— Ход 2 —",
+                "💨 Противник промахнулся кулаком. У тебя осталось 100 HP.",
+                "— Ход 3 —",
+                "🏹 Ты попал из лука в голову: -38 HP. У Противника осталось 31 HP.",
+                "— Ход 4 —",
+                "👊 Противник попал кулаком: -16 HP. У тебя осталось 84 HP.",
+                "— Ход 5 —",
+                "💉 Ты использовал медшприц: +16 HP (теперь 100).",
+                "— Ход 6 —",
+                "💥 Ты нанёс критический удар кулаком: -31 HP. У Противника осталось 0 HP.",
+                "🏆 Победил игрок. Осталось 100 HP."
+            )
+            showBattleReport("ТЕСТ АНИМАЦИИ БОЯ", demoLog)
+        }
         addAdminAction("БОЙ С БОТОМ — ПОБЕДА") {
             val result = store.adminBotFight(forceWin = true)
             render()
@@ -2535,6 +2554,12 @@ class MainActivity : Activity() {
             val direction = if (playerSide) 1f else -1f
             actor.animate().cancel()
             target.animate().cancel()
+            leftFighter.alpha = 1f
+            rightFighter.alpha = 1f
+            leftFighter.scaleX = 1f
+            leftFighter.scaleY = 1f
+            rightFighter.scaleX = -1f
+            rightFighter.scaleY = 1f
             actor.translationX = 0f
             actor.translationY = 0f
             actor.rotation = 0f
