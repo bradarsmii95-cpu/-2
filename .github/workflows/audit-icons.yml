@@ -110,11 +110,11 @@ jobs:
               'bow':'bow_hunting', 'large_furnace':'furnace_large', 'c4':'explosive_timed',
               'satchel':'explosive_satchel', 'molotov':'grenade_molotov', 'ak47':'rifle_ak',
               'medkit':'largemedkit', 'syringe':'syringe_medical', 'knife':'knife_combat',
-              'pickaxe_stone':'stone_pickaxe', 'revolver':'pistol_semiauto', 'smg':'smg_mp5'
+              'pickaxe_stone':'stone_pickaxe', 'revolver':'pistol_revolver', 'semi_rifle':'rifle_semiauto', 'smg':'smg_mp5'
           }
           candidate_aliases = {
-              'rocket':['ammo_rocket_basic','rocket','rocket_launcher','rocket_ammo'],
-              'ammo_rocket_basic':['rocket','ammo_rocket_basic','rocket_launcher','rocket_ammo'],
+              'rocket':['ammo_rocket_basic','rocket','rocket_ammo'],
+              'ammo_rocket_basic':['rocket','ammo_rocket_basic','rocket_ammo'],
               'arrow':['arrow_wooden','arrow'],
               'ammo_556':['ammo_rifle','ammo_rifle_556','ammo_556'],
               'ammo_pistol':['ammo_pistol','ammo_pistol_9mm','ammo_9mm'],
