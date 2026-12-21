@@ -130,6 +130,7 @@ class MainActivity : Activity() {
                 val heliActive = event.heliActiveUntil > now
                 if (dropActive != (dropNotice?.isAttachedToWindow == true) ||
                     heliActive != (heliNotice?.isAttachedToWindow == true)) {
+                    timerScheduled = false
                     render()
                     return
                 }
