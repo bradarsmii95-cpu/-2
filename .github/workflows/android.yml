@@ -225,6 +225,23 @@ jobs:
                       break
           print(f"Installed {count} game icons")
           PY
+      - name: Apply gas mask to the existing inventory item
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          source = Path("app/src/main/assets/gas_mask.png")
+          target = Path("app/src/main/res/drawable-nodpi/icon_hazmatsuit.webp")
+          if not source.is_file():
+              raise SystemExit(f"Missing project gas-mask artwork: {source}")
+          image = Image.open(source).convert("RGBA")
+          image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+          target.parent.mkdir(parents=True, exist_ok=True)
+          image.save(target, "WEBP", quality=88, method=4)
+          if not target.is_file() or target.stat().st_size == 0:
+              raise SystemExit("Failed to prepare the existing inventory icon")
+          print(f"Applied gas-mask artwork to {target}")
+          PY
       - name: Cut full-resolution hazmat artwork into registered rig layers
         run: |
           python -m pip install --quiet Pillow
