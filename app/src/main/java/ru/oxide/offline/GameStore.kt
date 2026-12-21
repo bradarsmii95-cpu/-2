@@ -231,9 +231,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
             val sightings = oldSightings + 1
             val message = when (sightings) {
-                1 -> "🔭 Обнаружена новая база: \${npc.first}. Ты отметил её на карте, но пока не определил материал стен."
-                2 -> "🔭 Ты снова нашёл базу \${npc.first}. Теперь удалось определить материал стен: \${npc.second}."
-                else -> "🔭 Пока фармил, снова видел хату \${npc.first}, он вроде ещё жив. Разведданные обновлены."
+                1 -> "🔭 Обнаружена новая база: ${npc.first}. Ты отметил её на карте, но пока не определил материал стен."
+                2 -> "🔭 Ты снова нашёл базу ${npc.first}. Теперь удалось определить материал стен: ${npc.second}."
+                else -> "🔭 Пока фармил, снова видел хату ${npc.first}, он вроде ещё жив. Разведданные обновлены."
             }
             db.setTransactionSuccessful()
             return FarmScoutNotice(
