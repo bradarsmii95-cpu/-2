@@ -1,0 +1,21 @@
+CORRODE FONT ATTRIBUTIONS
+
+USSR STENCIL
+Authors: Anastasia Mihaleva & Jovanny Lemonad.
+Font file: app/src/main/assets/fonts/ussr_stencil.ttf
+The font is distributed on DaFont under the Public domain / GPL / OFL category.
+Original listing: https://www.dafont.com/ussr-stencil.font
+
+Sofia Sans Extra Condensed
+Designers: Lettersoup, Botio Nikoltchev, Ani Petrova.
+Font file: app/src/main/assets/fonts/sofia_sans_extra_condensed.ttf
+Source: https://github.com/lettersoup/Sofia-Sans
+License: SIL Open Font License 1.1.
+
+Luculent
+Designer: Andrew Kensler.
+Font file: app/src/main/assets/fonts/luculent.ttf
+Source: https://github.com/chrissimpkins/codeface/tree/master/fonts/luculent
+License: SIL Open Font License 1.1.
+
+The full SIL Open Font License 1.1 text is provided in OFL-1.1.txt.

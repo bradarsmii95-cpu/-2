@@ -44,6 +44,10 @@ import kotlin.math.roundToInt
 class MainActivity : Activity() {
     private lateinit var store: GameStore
     private lateinit var content: LinearLayout
+    // CORRODE typography: primary UI, readable descriptions, and technical battle logs.
+    private val primaryUiTypeface: Typeface by lazy { Typeface.createFromAsset(assets, "fonts/ussr_stencil.ttf") }
+    private val descriptionTypeface: Typeface by lazy { Typeface.createFromAsset(assets, "fonts/sofia_sans_extra_condensed.ttf") }
+    private val technicalTypeface: Typeface by lazy { Typeface.createFromAsset(assets, "fonts/luculent.ttf") }
     private var page = "island"
     private var cardTone = 0
     private var updateStatus: TextView? = null
@@ -490,8 +494,19 @@ class MainActivity : Activity() {
             this.text = cleanDisplayText(text)
             textSize = size
             setTextColor(color)
-            if (bold) setTypeface(null, Typeface.BOLD)
+            typeface = primaryUiTypeface
+            if (bold) setTypeface(primaryUiTypeface, Typeface.BOLD)
             setPadding(dp(2), dp(5), dp(2), dp(5))
+        }
+
+    private fun descriptionLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFB8C6CB.toInt()): TextView =
+        label(text, size, bold, color).apply {
+            setTypeface(descriptionTypeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        }
+
+    private fun technicalLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFD1DADD.toInt()): TextView =
+        label(text, size, bold, color).apply {
+            setTypeface(technicalTypeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
         }
 
     private fun cleanDisplayText(value: String): String =
@@ -503,6 +518,7 @@ class MainActivity : Activity() {
             isAllCaps = false
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
+            typeface = primaryUiTypeface
             // Кнопки используют ту же 2K-текстуру, но плотнее, чем обычные плитки.
             background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
             setOnClickListener { action() }
@@ -773,7 +789,7 @@ class MainActivity : Activity() {
             }
         }
         box.addView(label(title, 16f, true))
-        if (subtitle != null) box.addView(label(subtitle, 11f, false, 0xFF9FB2B8.toInt()))
+        if (subtitle != null) box.addView(descriptionLabel(subtitle, 11f, false, 0xFF9FB2B8.toInt()))
         box.body()
         content.addView(box, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(5), 0, dp(7))
@@ -1023,7 +1039,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, dp(80)))
         }
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        if (detail.isNotBlank()) tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
             setMargins(dp(4), dp(4), dp(4), dp(6))
         })
@@ -1044,7 +1060,7 @@ class MainActivity : Activity() {
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(76)))
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        if (detail.isNotBlank()) tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(6)) })
     }
 
@@ -1064,7 +1080,7 @@ class MainActivity : Activity() {
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(80)))
         tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        if (detail.isNotBlank()) tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
             setMargins(dp(4), dp(4), dp(4), dp(6))
         })
@@ -1189,7 +1205,7 @@ class MainActivity : Activity() {
             maxLines = 2
             setPadding(0, dp(1), 0, 0)
         })
-        tile.addView(label(detail, 10f, false, 0xFF9FB2B8.toInt()).apply {
+        tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply {
             gravity = Gravity.CENTER
             maxLines = 1
             setPadding(0, 0, 0, 0)
@@ -1266,7 +1282,7 @@ class MainActivity : Activity() {
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(52)))
         tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(label(detail, 9f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(descriptionLabel(detail, 9f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
@@ -1300,7 +1316,7 @@ class MainActivity : Activity() {
             maxLines = 2
             setPadding(0, 0, 0, 0)
         })
-        tile.addView(label(detail, 8f, false, 0xFF9FB2B8.toInt()).apply {
+        tile.addView(descriptionLabel(detail, 8f, false, 0xFF9FB2B8.toInt()).apply {
             gravity = Gravity.CENTER
             maxLines = 2
             setPadding(0, 0, 0, 0)
@@ -1812,7 +1828,7 @@ class MainActivity : Activity() {
         content.addView(label("БАЗА", 15f, true, 0xFFEAF0F2.toInt()).apply {
             setPadding(dp(2), dp(7), dp(2), 0)
         })
-        content.addView(label("Управление убежищем, складом и производством. Уровень: ${baseName(store.baseLevel())}.", 11f, false, 0xFFB8C6CB.toInt()).apply {
+        content.addView(descriptionLabel("Управление убежищем, складом и производством. Уровень: ${baseName(store.baseLevel())}.", 11f, false, 0xFFB8C6CB.toInt()).apply {
             setPadding(dp(2), 0, dp(2), dp(9))
             maxLines = 2
         })
@@ -2568,7 +2584,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }
         if (battleMessages.isEmpty()) {
-            body.addView(label("Боевых сообщений пока нет.", 13f, false, 0xFFB8C3C7.toInt()))
+            body.addView(technicalLabel("Боевых сообщений пока нет.", 13f, false, 0xFFB8C3C7.toInt()))
         } else {
             battleMessages.forEachIndexed { index, entry ->
                 val (title, lines) = entry
@@ -2581,7 +2597,7 @@ class MainActivity : Activity() {
                         setStroke(dp(1), 0x5577868B)
                     }
                 }
-                card.addView(label(title, 14f, true, Color.WHITE))
+                card.addView(technicalLabel(title, 14f, true, Color.WHITE))
                 card.addView(label(lines.joinToString("\n"), 11f, false, 0xFFD1DADD.toInt()))
                 body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(8)
@@ -2598,6 +2614,8 @@ class MainActivity : Activity() {
             .setPositiveButton("ЗАКРЫТЬ", null)
             .create()
         dialog.show()
+        dialog.findViewById<TextView>(android.R.id.alertTitle)?.typeface = technicalTypeface
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.typeface = primaryUiTypeface
         dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
             setColor(0xFF20292D.toInt())
             cornerRadius = dp(18).toFloat()
