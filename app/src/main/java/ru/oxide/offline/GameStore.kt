@@ -20,6 +20,17 @@ data class FurnaceSnapshot(
 }
 
 class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 16) {
+    companion object {
+        // Base wall HP and the minimum dedicated explosive raid requirement.
+        // Twig is exactly half the wooden base and costs two Molotovs.
+        val RAID_BASE_RULES = listOf(
+            RaidBaseRule("twig", "Соломенная", 125, "molotov", 2),
+            RaidBaseRule("wood", "Деревянная", 250, "molotov", 3),
+            RaidBaseRule("stone", "Каменная", 500, "satchel", 14),
+            RaidBaseRule("metal", "Железная", 1000, "rocket", 8),
+            RaidBaseRule("hqm", "МВК", 2000, "c4", 8)
+        )
+    }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
@@ -124,7 +135,15 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val bases = listOf(Triple(1, "Антон", "wood"), Triple(2, "Беркут", "stone"), Triple(3, "Седой", "metal"), Triple(4, "Клык", "hqm"), Triple(5, "Шаман", "twig"), Triple(6, "Грач", "stone"))
         bases.forEach { (id, name, tier) -> db.execSQL("INSERT OR IGNORE INTO raid_npc_bases (npc_id, nickname, base_tier, is_alive) VALUES (?, ?, ?, 1)", arrayOf(id, name, tier)) }
     }
-    data class RaidTarget(val nickname: String, val baseTier: String?, val sightings: Int, val isAlive: Boolean)
+    data class RaidBaseRule(
+    val tier: String,
+    val name: String,
+    val hp: Int,
+    val raidItem: String,
+    val raidCount: Int
+)
+
+data class RaidTarget(val nickname: String, val baseTier: String?, val sightings: Int, val isAlive: Boolean)
     data class FarmScoutNotice(val checkpoint: Int, val chancePercent: Int, val message: String, val target: RaidTarget?)
     fun raidTargets(): List<RaidTarget> {
         val rows = mutableListOf<RaidTarget>()
