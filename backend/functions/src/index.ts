@@ -96,37 +96,56 @@ export const sendPlayerEvent = onCall(async (request) => {
     .map((doc) => doc.get("token"))
     .filter((token): token is string => typeof token === "string");
 
-  const response = await messaging.sendEachForMulticast({
-    tokens,
-    notification: { title, body },
-    data: {
-      category,
-      eventId,
-      playerId,
-    },
-    android: {
-      priority: "high",
-      notification: {
-        channelId: "corrode_events",
-        sound: "default",
+  // FCM multicast accepts at most 500 registration tokens per request.
+  // Keep the document reference beside each token so stale registrations can
+  // be removed from the correct player/device record after every chunk.
+  let sent = 0;
+  let failed = 0;
+  const staleDeviceRefs: FirebaseFirestore.DocumentReference[] = [];
+
+  for (let offset = 0; offset < devices.docs.length; offset += 500) {
+    const deviceChunk = devices.docs.slice(offset, offset + 500);
+    const tokenChunk = deviceChunk
+      .map((doc) => doc.get("token"))
+      .filter((token): token is string => typeof token === "string");
+
+    if (tokenChunk.length === 0) continue;
+
+    const response = await messaging.sendEachForMulticast({
+      tokens: tokenChunk,
+      notification: { title, body },
+      data: {
+        category,
+        eventId,
+        playerId,
       },
-    },
-  });
+      android: {
+        priority: "high",
+        notification: {
+          channelId: "corrode_events",
+          sound: "default",
+        },
+      },
+    });
 
-  const batch = db.batch();
-  response.responses.forEach((result, index) => {
-    if (
-      !result.success &&
-      result.error?.code === "messaging/registration-token-not-registered"
-    ) {
-      batch.delete(devices.docs[index].ref);
-    }
-  });
-  await batch.commit();
+    sent += response.successCount;
+    failed += response.failureCount;
 
-  return {
-    ok: true,
-    sent: response.successCount,
-    failed: response.failureCount,
-  };
+    response.responses.forEach((result, index) => {
+      if (
+        !result.success &&
+        result.error?.code === "messaging/registration-token-not-registered"
+      ) {
+        staleDeviceRefs.push(deviceChunk[index].ref);
+      }
+    });
+  }
+
+  if (staleDeviceRefs.length > 0) {
+    const batch = db.batch();
+    staleDeviceRefs.forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+
+  return { ok: true, sent, failed };
 });
