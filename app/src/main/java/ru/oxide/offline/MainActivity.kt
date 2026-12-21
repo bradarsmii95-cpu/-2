@@ -731,9 +731,9 @@ class MainActivity : Activity() {
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
         messageNotice = null
         if (page == "island") {
-            messageNotice = label("✉ СООБЩЕНИЯ", 10f, true, Color.WHITE).apply {
+            messageNotice = label("✉", 26f, true, Color.WHITE).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(10), dp(7), dp(10), dp(7))
+                includeFontPadding = false
                 background = GradientDrawable().apply {
                     setColor(0xE620292D.toInt())
                     cornerRadius = dp(9).toFloat()
@@ -744,9 +744,8 @@ class MainActivity : Activity() {
                 setOnClickListener { showBattleMessages() }
             }
             updateBattleMessageNotice()
-            // Плашка сообщений располагается внутри верхнего левого угла хаба,
-            // с отступом 2dp от внешней рамки панели (root padding: 14dp слева, 12dp сверху).
-            screen.addView(messageNotice, FrameLayout.LayoutParams(-2, dp(34), Gravity.TOP or Gravity.LEFT).apply {
+            // Компактная кнопка сообщений в левом верхнем углу хаба.
+            screen.addView(messageNotice, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.LEFT).apply {
                 leftMargin = dp(16)
                 topMargin = dp(14)
             })
@@ -2653,20 +2652,14 @@ class MainActivity : Activity() {
 
     private fun updateBattleMessageNotice() {
         val notice = messageNotice ?: return
-        val text = if (unreadBattleMessages > 0) {
-            android.text.SpannableString("✉ СООБЩЕНИЯ  ·  $unreadBattleMessages").apply {
-                val start = indexOf("·") + 2
-                setSpan(
-                    android.text.style.ForegroundColorSpan(0xFF8B263F.toInt()),
-                    start,
-                    length,
-                    android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-            }
+        notice.text = "✉"
+        if (unreadBattleMessages > 0) {
+            notice.setTextColor(0xFFFF7777.toInt())
+            notice.setShadowLayer(dp(9).toFloat(), 0f, 0f, 0xFFFF3030.toInt())
         } else {
-            "✉ СООБЩЕНИЯ"
+            notice.setTextColor(Color.WHITE)
+            notice.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
         }
-        notice.text = text
     }
 
     private fun showBattleMessages() {
