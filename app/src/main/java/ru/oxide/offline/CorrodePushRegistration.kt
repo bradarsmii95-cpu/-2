@@ -47,6 +47,8 @@ object CorrodePushRegistration {
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, false)) return
 
+        CorrodeRuStorePushRegistration.sync(appContext)
+
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token ->
                 prefs.edit()
