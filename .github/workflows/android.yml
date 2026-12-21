@@ -20,7 +20,7 @@ on:
         required: false
         type: string
   push:
-    branches: [ android-offline-mvp ]
+    branches: [ android-offline-mvp, push-infrastructure ]
     paths:
       - "app/**"
       - "*.gradle.kts"
@@ -50,6 +50,12 @@ jobs:
       APP_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Firebase has been removed from Android
+        run: |
+          if grep -R -n -E 'com\\.google\\.firebase|firebase-bom|google-services|FirebaseMessaging|FirebaseAuth|FirebaseFunctions' app/src/main app/build.gradle.kts build.gradle.kts; then
+            echo "Firebase reference found in Android source or Gradle configuration"
+            exit 1
+          fi
       # Исходник 20261221_012043.mp4: сцена боя на кулаках (рукопашный бой, без оружия).
       - name: Set up FFmpeg
         uses: FedericoCarboni/setup-ffmpeg@v3
