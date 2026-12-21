@@ -146,7 +146,7 @@ class MainActivity : Activity() {
             store = GameStore(this)
             loadBattleMessages()
             render()
-            CorrodePushRegistration.sync(this)
+            CorrodeRuStorePushRegistration.sync(this)
             checkForUpdates(silent = true)
         } catch (error: Throwable) {
             android.util.Log.e("OxideOffline", "Startup crash", error)
@@ -176,7 +176,7 @@ class MainActivity : Activity() {
         if (requestCode == pushNotificationPermissionRequest) {
             val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
             pushNotificationsCheckbox?.isChecked = granted
-            CorrodePushRegistration.setEnabled(this, granted)
+            CorrodeRuStorePushRegistration.setEnabled(this, granted)
             if (!granted) toast("Разрешение на push-уведомления не выдано")
         }
     }
@@ -3123,7 +3123,7 @@ class MainActivity : Activity() {
         }
 
         val savedPushEnabled = getSharedPreferences("corrode_push", MODE_PRIVATE)
-            .getBoolean(CorrodePushRegistration.KEY_NOTIFICATIONS_ENABLED, false)
+            .getBoolean(CorrodeRuStorePushRegistration.KEY_NOTIFICATIONS_ENABLED, false)
         val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -3135,7 +3135,7 @@ class MainActivity : Activity() {
         }
         pushNotificationsCheckbox = pushCheckbox
         if (savedPushEnabled && !notificationPermissionGranted) {
-            CorrodePushRegistration.setEnabled(this, false)
+            CorrodeRuStorePushRegistration.setEnabled(this, false)
         }
         pushCheckbox.setOnCheckedChangeListener { _, checked ->
             if (
@@ -3149,7 +3149,7 @@ class MainActivity : Activity() {
                     pushNotificationPermissionRequest
                 )
             } else {
-                CorrodePushRegistration.setEnabled(this, checked)
+                CorrodeRuStorePushRegistration.setEnabled(this, checked)
             }
         }
         layout.addView(pushCheckbox, LinearLayout.LayoutParams(-1, dp(44)))
