@@ -28,6 +28,7 @@ class CorrodeMessagingService : FirebaseMessagingService() {
             .putLong(KEY_TOKEN_UPDATED_AT, System.currentTimeMillis())
             .apply()
         Log.i(TAG, "FCM registration token refreshed")
+        CorrodePushRegistration.sync(this)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
