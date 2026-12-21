@@ -92,10 +92,6 @@ export const sendPlayerEvent = onCall(async (request) => {
     return { ok: true, sent: 0 };
   }
 
-  const tokens = devices.docs
-    .map((doc) => doc.get("token"))
-    .filter((token): token is string => typeof token === "string");
-
   // FCM multicast accepts at most 500 registration tokens per request.
   // Keep the document reference beside each token so stale registrations can
   // be removed from the correct player/device record after every chunk.
