@@ -1233,6 +1233,17 @@ class MainActivity : Activity() {
             render()
             showBattleReport("БОЙ С БОТОМ", result.log, result.lootGained, result.lootLost)
         }
+        addAdminAction("СКОПИРОВАТЬ PUSH-ТОКЕН") {
+            val token = getSharedPreferences("corrode_push", MODE_PRIVATE)
+                .getString("registered_rustore_token", null)
+            if (token.isNullOrBlank()) {
+                toast("Push-токен пока не получен. Проверь включение push-уведомлений и открой игру ещё раз.")
+            } else {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CORRODE RuStore Push token", token))
+                toast("Push-токен скопирован")
+            }
+        }
         dialog = AlertDialog.Builder(this)
             .setTitle("АДМИН-МЕНЮ")
             .setView(actions)
