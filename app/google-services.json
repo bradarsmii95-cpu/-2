@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1049318153515",
+    "project_id": "corrode-7483f",
+    "storage_bucket": "corrode-7483f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1049318153515:android:8bee18e0b0cea71b3c396e",
+        "android_client_info": {
+          "package_name": "ru.oxide.offline"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA8sLGOTeAVmv1XI55RW0azlE57qLLWXzc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
