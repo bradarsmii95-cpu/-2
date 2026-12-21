@@ -87,17 +87,17 @@ jobs:
           source, store = main_path.read_text(), store_path.read_text()
 
           def block(text, name):
-              match = re.search(r'private val ' + re.escape(name) + r'\\s*=\\s*(?:mapOf|listOf)\\(([\\s\\S]*?)\\n    \\)', text)
+              match = re.search(r'private val ' + re.escape(name) + r'\s*=\s*(?:mapOf|listOf)\(([\s\S]*?)\n    \)', text)
               return match.group(1) if match else ''
 
           categories = block(source, 'categoryItems')
           names_block = block(source, 'itemNames')
           icons_block = block(source, 'itemIcons')
           category_keys = set(re.findall(r'"([a-z][a-z0-9_]+)"', categories))
-          item_names = dict(re.findall(r'"([a-z][a-z0-9_]+)"\\s+to\\s+"([^"]+)"', names_block))
-          item_icons = dict(re.findall(r'"([a-z][a-z0-9_]+)"\\s+to\\s+"([a-z][a-z0-9_]+)"', icons_block))
+          item_names = dict(re.findall(r'"([a-z][a-z0-9_]+)"\s+to\s+"([^"]+)"', names_block))
+          item_icons = dict(re.findall(r'"([a-z][a-z0-9_]+)"\s+to\s+"([a-z][a-z0-9_]+)"', icons_block))
           recipes_block = source[source.find('private val craftRecipes'):source.find('private val storageCategories')]
-          recipe_keys = set(re.findall(r'CraftRecipe\\("([a-z][a-z0-9_]+)"', recipes_block))
+          recipe_keys = set(re.findall(r'CraftRecipe\("([a-z][a-z0-9_]+)"', recipes_block))
 
           # Keep the source-derived categories distinct so non-item status strings do not pollute the report.
           store_candidates = set(re.findall(r'"([a-z][a-z0-9_]{2,})"', store))
@@ -165,9 +165,9 @@ jobs:
           (out/'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
           (out/'image-stems.json').write_text(json.dumps(images, ensure_ascii=False, indent=2))
           (out/'item-icon-map.json').write_text(json.dumps(mapping, ensure_ascii=False, indent=2))
-          (out/'manifest.txt').write_text('\\n'.join(report))
+          (out/'manifest.txt').write_text('\n'.join(report))
           print(f'ZIP entries: {len(manifest)}; images: {sum(len(v) for v in images.values())}; item keys: {len(item_keys)}; missing: {sum(x["status"]=="MISSING" for x in mapping)}; collisions: {len(duplicates)}; invalid images: {len(bad_images)}')
-          print('\\n'.join(report))
+          print('\n'.join(report))
           PY
       - uses: actions/upload-artifact@v4
         with:
