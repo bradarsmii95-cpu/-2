@@ -59,7 +59,10 @@ jobs:
           fi
       # Исходник 20261221_012043.mp4: сцена боя на кулаках (рукопашный бой, без оружия).
       - name: Set up FFmpeg
-        uses: FedericoCarboni/setup-ffmpeg@v3
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+          ffmpeg -version
       - name: Install trimmed battle video
         run: |
           git fetch --no-tags origin main
