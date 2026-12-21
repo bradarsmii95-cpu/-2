@@ -2163,7 +2163,7 @@ class MainActivity : Activity() {
         "ore_metal" to "metal_ore", "ore_sulfur" to "sulfur_ore", "sulfur" to "sulfur", "charcoal" to "charcoal", "metal_ore" to "metal_ore",
         "ore_hqm" to "hq_metal_ore",
         "bandage" to "bandage", "pickaxe_stone" to "stone_pickaxe", "pickaxe" to "pickaxe",
-        "bow" to "bow_hunting", "arrow" to "arrow", "keycard_green" to "keycard_green", "keycard_blue" to "keycard_blue", "keycard_red" to "keycard_red", "hazmat" to "hazmatsuit",
+        "bow" to "bow_hunting", "arrow" to "arrow", "harpoon" to "harpoon", "ammo_harpoon" to "ammo_harpoon", "keycard_green" to "keycard_green", "keycard_blue" to "keycard_blue", "keycard_red" to "keycard_red", "hazmat" to "hazmatsuit",
         "pipe" to "metalpipe", "roadsign" to "roadsigns", "gears" to "gears",
         "metal_blade" to "metalblade", "metal_spring" to "metalspring",
         "propanetank" to "propanetank", "rifle_body" to "riflebody",

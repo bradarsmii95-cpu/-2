@@ -162,6 +162,8 @@ jobs:
               ("pistol.revolver.png", "icon_pistol_revolver.webp"),
               ("ammo.rocket.basic.png", "icon_ammo_rocket_basic.webp"),
               ("smg.2.png", "icon_smg.webp"),
+              ("speargun.png", "icon_harpoon.webp"),
+              ("speargun.spear.png", "icon_ammo_harpoon.webp"),
           ):
               source = Path("app/src/main/assets/item_icons") / source_name
               if not source.is_file():
