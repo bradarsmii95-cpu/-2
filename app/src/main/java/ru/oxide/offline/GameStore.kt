@@ -19,7 +19,7 @@ data class FurnaceSnapshot(
     val secondsLeft: Long get() = (finishAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)
 }
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 15) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 16) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
@@ -48,6 +48,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         if (oldVersion < 15) {
             createRaidScoutingTables(db)
             seedRaidNpcBases(db)
+        }
+        if (oldVersion == 15) {
+            db.execSQL("ALTER TABLE farm_scout_state ADD COLUMN current_target_npc_id INTEGER")
         }
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE profile ADD COLUMN farm_started_at INTEGER NOT NULL DEFAULT 0")
@@ -114,7 +117,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
     private fun createRaidScoutingTables(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS raid_npc_bases (npc_id INTEGER PRIMARY KEY, nickname TEXT NOT NULL, base_tier TEXT NOT NULL, is_alive INTEGER NOT NULL DEFAULT 1)")
         db.execSQL("CREATE TABLE IF NOT EXISTS scouted_bases (npc_id INTEGER PRIMARY KEY, first_seen_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL, sightings INTEGER NOT NULL DEFAULT 1, material_known INTEGER NOT NULL DEFAULT 0)")
-        db.execSQL("CREATE TABLE IF NOT EXISTS farm_scout_state (id INTEGER PRIMARY KEY CHECK(id=1), farm_started_at INTEGER NOT NULL DEFAULT 0, last_checkpoint INTEGER NOT NULL DEFAULT 0, found_this_farm INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS farm_scout_state (id INTEGER PRIMARY KEY CHECK(id=1), farm_started_at INTEGER NOT NULL DEFAULT 0, last_checkpoint INTEGER NOT NULL DEFAULT 0, found_this_farm INTEGER NOT NULL DEFAULT 0, current_target_npc_id INTEGER)")
         db.execSQL("INSERT OR IGNORE INTO farm_scout_state (id) VALUES (1)")
     }
     private fun seedRaidNpcBases(db: SQLiteDatabase) {
@@ -139,15 +142,18 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
             val elapsed = (System.currentTimeMillis() / 1000L - started).coerceAtLeast(0L)
             val state = db.rawQuery(
-                "SELECT farm_started_at, last_checkpoint FROM farm_scout_state WHERE id=1", null
+                "SELECT farm_started_at, last_checkpoint, current_target_npc_id FROM farm_scout_state WHERE id=1", null
             ).use { c ->
-                if (c.moveToFirst()) c.getLong(0) to c.getInt(1) else 0L to 0
+                if (c.moveToFirst()) Triple(
+                    c.getLong(0), c.getInt(1),
+                    if (c.isNull(2)) null else c.getInt(2)
+                ) else Triple(0L, 0, null)
             }
             val lastCheckpoint = if (state.first == started) state.second else 0
+            val currentTargetId = if (state.first == started) state.third else null
 
-            // Обрабатываем контрольные точки строго по порядку. Если приложение
-            // было закрыто, пропущенные интервалы не теряются: следующий вызов
-            // обработает следующую достигнутую точку.
+            // Четыре тика идут строго по порядку. Если приложение было закрыто,
+            // пропущенные точки будут обработаны последовательно при следующем запуске.
             val nextCheckpoint = lastCheckpoint + 1
             val checkpointSeconds = listOf(900L, 1800L, 2700L, 3600L)
             if (nextCheckpoint !in 1..4 || elapsed < checkpointSeconds[nextCheckpoint - 1]) {
@@ -156,56 +162,64 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
             val chance = listOf(5, 15, 30, 50)[nextCheckpoint - 1]
             db.execSQL(
-                "UPDATE farm_scout_state SET farm_started_at=?, last_checkpoint=?, found_this_farm=0 WHERE id=1",
-                arrayOf(started, nextCheckpoint)
+                "UPDATE farm_scout_state SET farm_started_at=?, last_checkpoint=?, found_this_farm=? WHERE id=1",
+                arrayOf(started, nextCheckpoint, if (currentTargetId != null) 1 else 0)
             )
 
-            if (Random.nextInt(100) >= chance) {
-                db.setTransactionSuccessful()
-                return FarmScoutNotice(
-                    nextCheckpoint, chance,
-                    "Чужую базу не заметил. Шанс обнаружения на отметке ${nextCheckpoint * 15} минут был $chance%.",
-                    null
+            // Вероятность применяется только к первому обнаружению базы в этой
+            // вылазке. После обнаружения на следующих тиках фиксируем повторную
+            // встречу именно с этой хатой и постепенно раскрываем разведданные.
+            var targetId = currentTargetId
+            if (targetId == null) {
+                if (Random.nextInt(100) >= chance) {
+                    db.setTransactionSuccessful()
+                    return FarmScoutNotice(
+                        nextCheckpoint, chance,
+                        "Чужую базу не заметил. Шанс первого обнаружения на отметке \${nextCheckpoint * 15} минут был $chance%.",
+                        null
+                    )
+                }
+
+                val ids = mutableListOf<Int>()
+                db.rawQuery(
+                    "SELECT npc_id FROM raid_npc_bases WHERE is_alive=1", null
+                ).use { c -> while (c.moveToNext()) ids.add(c.getInt(0)) }
+                if (ids.isEmpty()) {
+                    db.setTransactionSuccessful()
+                    return FarmScoutNotice(
+                        nextCheckpoint, chance,
+                        "Шанс первого обнаружения был $chance%, но поблизости нет активных баз.",
+                        null
+                    )
+                }
+                targetId = ids.random()
+                db.execSQL(
+                    "UPDATE farm_scout_state SET current_target_npc_id=?, found_this_farm=1 WHERE id=1",
+                    arrayOf(targetId)
                 )
             }
 
-            // NPC-базы — временные офлайн-цели. В список разведки попадают
-            // только существующие активные базы, а не случайно придуманные имена.
-            val ids = mutableListOf<Int>()
-            db.rawQuery(
-                "SELECT npc_id FROM raid_npc_bases WHERE is_alive=1", null
-            ).use { c -> while (c.moveToNext()) ids.add(c.getInt(0)) }
-            if (ids.isEmpty()) {
-                db.setTransactionSuccessful()
-                return FarmScoutNotice(
-                    nextCheckpoint, chance,
-                    "Шанс обнаружения был $chance%, но поблизости нет активных баз.",
-                    null
-                )
-            }
-
-            val id = ids.random()
             val now = System.currentTimeMillis() / 1000L
             val oldSightings = db.rawQuery(
                 "SELECT sightings FROM scouted_bases WHERE npc_id=?",
-                arrayOf(id.toString())
+                arrayOf(targetId.toString())
             ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
             if (oldSightings == 0) {
                 db.execSQL(
                     "INSERT INTO scouted_bases(npc_id,first_seen_at,last_seen_at,sightings,material_known) VALUES(?,?,?,?,0)",
-                    arrayOf(id, now, now, 1)
+                    arrayOf(targetId, now, now, 1)
                 )
             } else {
                 db.execSQL(
                     "UPDATE scouted_bases SET last_seen_at=?, sightings=sightings+1, material_known=CASE WHEN sightings+1>=2 THEN 1 ELSE material_known END WHERE npc_id=?",
-                    arrayOf(now, id)
+                    arrayOf(now, targetId)
                 )
             }
 
             val npc = db.rawQuery(
                 "SELECT nickname, base_tier, is_alive FROM raid_npc_bases WHERE npc_id=?",
-                arrayOf(id.toString())
+                arrayOf(targetId.toString())
             ).use { c ->
                 if (c.moveToFirst()) Triple(c.getString(0), c.getString(1), c.getInt(2) == 1)
                 else null
@@ -217,13 +231,13 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
             val sightings = oldSightings + 1
             val message = when (sightings) {
-                1 -> "🔭 Обнаружена новая база: ${npc.first}. Ты отметил её на карте, но пока не определил материал стен."
-                2 -> "🔭 Ты снова нашёл базу ${npc.first}. Теперь удалось определить материал стен: ${npc.second}."
-                else -> "🔭 Пока фармил, снова видел хату ${npc.first}, он вроде ещё жив. Разведданные обновлены."
+                1 -> "🔭 Обнаружена новая база: \${npc.first}. Ты отметил её на карте, но пока не определил материал стен."
+                2 -> "🔭 Ты снова нашёл базу \${npc.first}. Теперь удалось определить материал стен: \${npc.second}."
+                else -> "🔭 Пока фармил, снова видел хату \${npc.first}, он вроде ещё жив. Разведданные обновлены."
             }
             db.setTransactionSuccessful()
             return FarmScoutNotice(
-                nextCheckpoint, chance, message,
+                nextCheckpoint, if (currentTargetId == null) chance else 0, message,
                 RaidTarget(npc.first, if (sightings >= 2) npc.second else null, sightings, npc.third)
             )
         } finally {
@@ -503,7 +517,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             if (state.any { it > 0L }) return false
             val startedAt=System.currentTimeMillis()/1000L
             db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",arrayOf(startedAt))
-            db.execSQL("UPDATE farm_scout_state SET farm_started_at=?,last_checkpoint=0,found_this_farm=0 WHERE id=1",arrayOf(startedAt))
+            db.execSQL("UPDATE farm_scout_state SET farm_started_at=?,last_checkpoint=0,found_this_farm=0,current_target_npc_id=NULL WHERE id=1",arrayOf(startedAt))
             db.setTransactionSuccessful()
             return true
         } finally {
