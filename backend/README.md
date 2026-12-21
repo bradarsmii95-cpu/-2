@@ -18,11 +18,12 @@ This is infrastructure scaffolding, not a deployed service. It does not send rea
 
 1. Create a Firebase project and register an Android app using the exact Android application ID from the CORRODE Gradle configuration.
 2. Enable Firebase Authentication (Anonymous sign-in is suitable as an initial player identity for the current offline-first prototype).
-3. Create the Cloud Firestore database.
-4. Install Node.js 22, Firebase CLI, and dependencies in `functions`.
-5. Copy `.firebaserc.example` to `.firebaserc` and replace the project ID. Do not commit credentials or service-account JSON files.
-6. From this directory run `npm --prefix functions install`, then `npm --prefix functions run build`.
-7. Deploy with `firebase deploy --only functions,firestore:rules`.
+3. Create the Cloud Firestore database in `eur3` (Europe).
+4. Cloud Functions are configured for `europe-west1` (Belgium), within the Firestore European multi-region.
+5. Install Node.js 22, Firebase CLI, and dependencies in `functions`.
+6. Copy `.firebaserc.example` to `.firebaserc` and replace the project ID. Do not commit credentials or service-account JSON files.
+7. From this directory run `npm --prefix functions install`, then `npm --prefix functions run build`.
+8. Deploy with `firebase deploy --only functions,firestore:rules`.
 
 ## Security notes
 
