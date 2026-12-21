@@ -250,6 +250,7 @@ jobs:
           from pathlib import Path
           from PIL import Image
           pairs = {
+              "burlap.headwrap.png": "icon_armor_cloth.webp",
               "coffeecan.helmet.png": "icon_armor_roadsign.webp",
               "wood.armor.helmet.png": "icon_armor_wood.webp",
               "heavy.plate.helmet.png": "icon_armor_metal.webp",
