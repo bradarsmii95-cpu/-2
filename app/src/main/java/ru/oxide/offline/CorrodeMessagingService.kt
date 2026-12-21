@@ -14,9 +14,8 @@ import com.google.firebase.messaging.RemoteMessage
 /**
  * Receives CORRODE push messages.
  *
- * The current stage stores refreshed FCM tokens locally. They will be sent to
- * the authenticated CORRODE backend after player identity/API configuration
- * is implemented; never log or expose the token.
+ * Refreshed FCM tokens are synchronized with the authenticated CORRODE backend.
+ * Never log or expose the token.
  */
 class CorrodeMessagingService : FirebaseMessagingService() {
 
