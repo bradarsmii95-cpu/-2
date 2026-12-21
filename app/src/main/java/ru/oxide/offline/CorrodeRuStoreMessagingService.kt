@@ -50,8 +50,6 @@ class CorrodeRuStoreMessagingService : RuStoreMessagingService() {
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
             ?: Intent(this, MainActivity::class.java)
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        data["eventId"]?.let { launchIntent.putExtra(CorrodeMessagingService.EXTRA_EVENT_ID, it) }
-        data["destination"]?.let { launchIntent.putExtra(CorrodeMessagingService.EXTRA_DESTINATION, it) }
 
         val pendingIntent = PendingIntent.getActivity(
             this,
