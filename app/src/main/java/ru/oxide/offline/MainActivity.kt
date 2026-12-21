@@ -648,8 +648,23 @@ class MainActivity : Activity() {
             header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(40)))
             header.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
         } else if (page == "craft") {
-            // Keep the same 84dp HUD content height as the Base tab.
-            header.addView(View(this), LinearLayout.LayoutParams(-1, dp(84)))
+            // Craft hub: show workbench progression in the HUD instead of a separate info panel.
+            val craftHub = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setPadding(dp(6), 0, dp(6), 0)
+            }
+            craftHub.addView(label("МАСТЕРСКАЯ", 15f, true, 0xFFEAF0F2.toInt()).apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                maxLines = 1
+            }, LinearLayout.LayoutParams(-1, dp(30)))
+            val bench = store.workbenchLevel()
+            craftHub.addView(label("ВЕРСТАК: ${if (bench == 0) "НЕ УСТАНОВЛЕН" else "Т$bench"} · T1 ${if (bench >= 1) "ОТКРЫТ" else "ЗАКРЫТ"} · T2 ${if (bench >= 2) "ОТКРЫТ" else "ЗАКРЫТ"} · T3 ${if (bench >= 3) "ОТКРЫТ" else "ЗАКРЫТ"}", 11f, true, 0xFFB8D5D0.toInt()).apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                maxLines = 2
+                setPadding(0, 0, 0, 0)
+            }, LinearLayout.LayoutParams(-1, dp(54)))
+            header.addView(craftHub, LinearLayout.LayoutParams(-1, dp(84)))
         }
         root.addView(header)
 
@@ -1683,13 +1698,6 @@ class MainActivity : Activity() {
         val bench = store.workbenchLevel()
         val selected = craftSection
         if (selected == null) {
-            content.addView(label("МАСТЕРСКАЯ", 15f, true, 0xFFEAF0F2.toInt()).apply {
-                setPadding(dp(2), dp(7), dp(2), 0)
-            })
-            content.addView(label("УРОВЕНЬ ВЕРСТАКА: ${if (bench == 0) "НЕ УСТАНОВЛЕН" else "Т$bench"} · T1 ${if (bench >= 1) "ОТКРЫТ" else "ЗАКРЫТ"} · T2 ${if (bench >= 2) "ОТКРЫТ" else "ЗАКРЫТ"} · T3 ${if (bench >= 3) "ОТКРЫТ" else "ЗАКРЫТ"}", 11f, true, 0xFFB8D5D0.toInt()).apply {
-                setPadding(dp(2), 0, dp(2), dp(9))
-                maxLines = 2
-            })
             listOf(0, 1, 2, 3).chunked(2).forEach { group ->
                 val row = tileRow()
                 group.forEach { tier ->
