@@ -614,9 +614,7 @@ class MainActivity : Activity() {
             val benchLevel = store.workbenchLevel()
             statsColumn.addView(baseStatRow("Здоровье ${store.hp()}/100"), LinearLayout.LayoutParams(-1, dp(28)))
             statsColumn.addView(baseStatRow(
-                if (benchLevel == 0) "Верстак —" else "Верстак Т$benchLevel",
-                "icon_workbench3",
-                "Верстак третьего уровня"
+                if (benchLevel == 0) "Верстак —" else "Верстак Т$benchLevel"
             ), LinearLayout.LayoutParams(-1, dp(28)))
             statsColumn.addView(baseStatRow(
                 "Хата в ${if (store.baseLevel() == "hqm") "МВК" else baseName(store.baseLevel())}",
