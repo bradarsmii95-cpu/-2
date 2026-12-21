@@ -995,6 +995,12 @@ class MainActivity : Activity() {
     private fun claimFarmTile(title: String) {
         when (title) {
             "Фарм" -> {
+                // Перед возвратом обработать все уже наступившие точки разведки,
+                // даже если приложение было закрыто в момент их наступления.
+                while (true) {
+                    val scoutingNotice = store.processFarmScoutingTick() ?: break
+                    toast(scoutingNotice.message)
+                }
                 val loot = store.claimFarm()
                 render()
                 if (store.farmStartedAt() == 0L) {
