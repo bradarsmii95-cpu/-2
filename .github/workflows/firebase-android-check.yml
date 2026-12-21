@@ -34,6 +34,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Install CORRODE runtime artwork
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
+          git fetch --no-tags origin "refs/heads/main:refs/remotes/origin/main"
+          git fetch --no-tags origin "refs/heads/загруженные-файлы:refs/remotes/origin/загруженные-файлы"
+          mkdir -p app/src/main/res/drawable-nodpi app/src/main/res/raw
+          git show "refs/remotes/origin/загруженные-файлы:фарм.jpg" > app/src/main/res/drawable-nodpi/corrode_farm_tile.jpg
+          git show "refs/remotes/origin/загруженные-файлы:дорога.jpg" > app/src/main/res/drawable-nodpi/corrode_road_tile.jpg
+          git show "refs/remotes/origin/загруженные-файлы:рт.jpeg" > app/src/main/res/drawable-nodpi/corrode_radtown_tile.jpeg
+          git show "refs/remotes/origin/загруженные-файлы:водный_мир.webp" > app/src/main/res/drawable-nodpi/corrode_underwater_tile.webp
+          git show "refs/remotes/origin/загруженные-файлы:вертолет.jpg" > app/src/main/res/drawable-nodpi/corrode_heli_event.jpg
+          git show "refs/remotes/origin/загруженные-файлы:дроп.jpeg" > app/src/main/res/drawable-nodpi/corrode_airdrop_event.jpeg
+          git show "refs/remotes/origin/загруженные-файлы:oxidised-iron-2k-orange.jpg" > app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k_orange.jpg
+          git show "refs/remotes/origin/main:20261221_012043.mp4" > /tmp/corrode-battle-source.mp4
+          ffmpeg -hide_banner -loglevel error -ss 1 -i /tmp/corrode-battle-source.mp4 -map 0:v:0 -map 0:a? -c:v libx264 -preset veryfast -crf 24 -c:a aac -b:a 128k -movflags +faststart -y app/src/main/res/raw/battle_video.mp4
+          test -s app/src/main/res/drawable-nodpi/corrode_farm_tile.jpg
+          test -s app/src/main/res/drawable-nodpi/corrode_road_tile.jpg
+          test -s app/src/main/res/drawable-nodpi/corrode_radtown_tile.jpeg
+          test -s app/src/main/res/drawable-nodpi/corrode_underwater_tile.webp
+          test -s app/src/main/res/drawable-nodpi/corrode_heli_event.jpg
+          test -s app/src/main/res/drawable-nodpi/corrode_airdrop_event.jpeg
+          test -s app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k_orange.jpg
+          test -s app/src/main/res/raw/battle_video.mp4
       - name: Validate Firebase configuration
         run: |
           test -f app/google-services.json
