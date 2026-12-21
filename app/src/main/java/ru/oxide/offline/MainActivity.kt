@@ -648,22 +648,21 @@ class MainActivity : Activity() {
             header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(40)))
             header.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
         } else if (page == "craft") {
-            // Craft hub: show workbench progression in the HUD instead of a separate info panel.
+            // Workbench tiers are listed vertically, matching the Base HUD text scale.
             val craftHub = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL or Gravity.START
                 setPadding(dp(6), 0, dp(6), 0)
             }
-            craftHub.addView(label("МАСТЕРСКАЯ", 15f, true, 0xFFEAF0F2.toInt()).apply {
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                maxLines = 1
-            }, LinearLayout.LayoutParams(-1, dp(30)))
             val bench = store.workbenchLevel()
-            craftHub.addView(label("ВЕРСТАК: ${if (bench == 0) "НЕ УСТАНОВЛЕН" else "Т$bench"} · T1 ${if (bench >= 1) "ОТКРЫТ" else "ЗАКРЫТ"} · T2 ${if (bench >= 2) "ОТКРЫТ" else "ЗАКРЫТ"} · T3 ${if (bench >= 3) "ОТКРЫТ" else "ЗАКРЫТ"}", 11f, true, 0xFFB8D5D0.toInt()).apply {
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                maxLines = 2
-                setPadding(0, 0, 0, 0)
-            }, LinearLayout.LayoutParams(-1, dp(54)))
+            (1..3).forEach { tier ->
+                craftHub.addView(label("Верстак Т$tier — ${if (bench >= tier) "Открыт" else "Закрыт"}", 21f, true, 0xFFB8D5D0.toInt()).apply {
+                    gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                    maxLines = 1
+                    isSingleLine = true
+                    setPadding(0, 0, 0, 0)
+                }, LinearLayout.LayoutParams(-1, dp(28)))
+            }
             header.addView(craftHub, LinearLayout.LayoutParams(-1, dp(84)))
         }
         root.addView(header)
@@ -677,7 +676,7 @@ class MainActivity : Activity() {
             val navButton = Button(this).apply {
                 text = title
                 isAllCaps = false
-                textSize = 36f
+                textSize = 18f
                 setTextColor(0xFFFFFFFF.toInt())
                 typeface = primaryUiTypeface
                 gravity = Gravity.CENTER
