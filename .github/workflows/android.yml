@@ -225,6 +225,22 @@ jobs:
                       break
           print(f"Installed {count} game icons")
           PY
+      - name: Install the replacement gas-mask item icon
+        run: |
+          git fetch --no-tags origin "refs/heads/icon-inbox:refs/remotes/origin/icon-inbox"
+          git show "refs/remotes/origin/icon-inbox:incoming-icons/hat.gas.mask.png" > /tmp/corrode_gas_mask.png
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          source = Path("/tmp/corrode_gas_mask.png")
+          target = Path("app/src/main/res/drawable-nodpi/icon_hazmatsuit.webp")
+          image = Image.open(source).convert("RGBA")
+          image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+          image.save(target, "WEBP", quality=88, method=4)
+          if not target.is_file() or target.stat().st_size == 0:
+              raise SystemExit("Replacement gas-mask icon was not generated")
+          print(f"Installed replacement gas-mask icon: {target} ({image.size})")
+          PY
       - name: Cut full-resolution hazmat artwork into registered rig layers
         run: |
           python -m pip install --quiet Pillow
