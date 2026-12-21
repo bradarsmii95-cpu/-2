@@ -1283,9 +1283,13 @@ class MainActivity : Activity() {
                 toast("Push-токен скопирован")
             }
         }
+        val adminScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(actions)
+        }
         dialog = AlertDialog.Builder(this)
             .setTitle("АДМИН-МЕНЮ")
-            .setView(actions)
+            .setView(adminScroll)
             .setNegativeButton("ЗАКРЫТЬ", null)
             .create()
         dialog.show()
