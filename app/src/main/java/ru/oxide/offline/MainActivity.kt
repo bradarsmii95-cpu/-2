@@ -1787,10 +1787,10 @@ class MainActivity : Activity() {
     private fun showFurnace(large: Boolean = false) {
         val state = store.furnaceSnapshot(large)
         val capacity = if (large) 1000 else 200
-        card(if (large) "БОЛЬШАЯ ПЕЧЬ" else "ПЕЧЬ ДЛЯ ПЛАВКИ") {
+        card(if (large) "БИГ ПЕЧЬ" else "ПЕЧЬ") {
             addCompactButton(this, "← Назад к разделам базы") { baseSection = null; render() }
             if (!state.built) {
-                if (large) addView(label("Большая печь ещё не установлена. Найди её в луте и поставь со склада базы.", 13f, true))
+                if (large) addView(label("Биг печь ещё не установлена. Найди её в луте и поставь со склада базы.", 13f, true))
                 else {
                     val stone = store.storageAmount("stone")
                     val wood = store.storageAmount("wood")
@@ -1826,37 +1826,93 @@ class MainActivity : Activity() {
             val sulfurLoad = minOf(capacity, store.storageAmount("ore_sulfur"), store.storageAmount("wood"))
             val hqmLoad = minOf(if (large) 100 else 20, store.storageAmount("ore_hqm"), store.storageAmount("wood") / 10)
             val coalLoad = minOf(capacity, store.storageAmount("wood"))
-            val tiles = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            fun furnaceTile(title: String, iconKey: String, topText: String, topMode: String, topAmount: Int, bottomText: String, bottomMode: String, bottomAmount: Int) {
-                val tile = LinearLayout(this@MainActivity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(3), dp(5), dp(3), dp(5))
-                    background = corrodeTileBackground()
+            if (large) {
+                addView(label("Партии: 500 или 1000 ед. · 1,8 сек. на единицу · одновременно с обычной печью", 11f, false, 0xFFB8D5D0.toInt()))
+                val furnaceGrid = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+                fun largeFurnaceTile(title: String, iconKey: String, options: List<Triple<String, String, Int>>) {
+                    val tile = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setPadding(dp(4), dp(5), dp(4), dp(5))
+                        background = corrodeTileBackground()
+                    }
+                    val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
+                    tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(36)))
+                    tile.addView(label(title, 10f, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                    options.forEach { (buttonText, mode, amount) ->
+                        tile.addView(button(buttonText) {
+                            if (amount <= 0) { toast("Недостаточно ресурсов на складе базы"); return@button }
+                            val started = store.startFurnaceSmelt(mode, amount, true)
+                            toast(if (started > 0) "Биг печь загружена: $started" else "Не удалось загрузить Биг печь")
+                            render()
+                        }.apply {
+                            textSize = 8f; minWidth = 0; minimumWidth = 0
+                            minHeight = dp(29); minimumHeight = dp(29)
+                            setPadding(dp(2), 0, dp(2), 0)
+                        }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
+                    }
+                    return tile
                 }
-                val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
-                tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(40)))
-                tile.addView(label(title, 10f, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
-                fun actionButton(text: String, mode: String, amount: Int) {
-                    tile.addView(button(text) {
-                        if (amount <= 0) { toast("Недостаточно ресурсов на складе базы"); return@button }
-                        val started = store.startFurnaceSmelt(mode, amount, large)
-                        toast(if (started > 0) "Печь загружена: $started" else "Не удалось загрузить печь")
-                        render()
-                    }.apply {
-                        textSize = 8f; minWidth = 0; minimumWidth = 0
-                        minHeight = dp(30); minimumHeight = dp(30)
-                        setPadding(dp(2), 0, dp(2), 0)
-                    }, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
+                fun largeRow(left: View, right: View) {
+                    val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                    row.addView(left, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+                    row.addView(right, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+                    furnaceGrid.addView(row, LinearLayout.LayoutParams(-1, -2))
                 }
-                actionButton(topText, topMode, topAmount)
-                actionButton(bottomText, bottomMode, bottomAmount)
-                tiles.addView(tile, LinearLayout.LayoutParams(0, dp(140), 1f).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+                largeRow(
+                    largeFurnaceTile("МЕТАЛЛ", "metal_ore", listOf(
+                        Triple("500 · 15 МИН.", "metal", if (metalLoad >= 500) 500 else 0),
+                        Triple("1000 · 30 МИН.", "metal", if (metalLoad >= 1000) 1000 else 0)
+                    )),
+                    largeFurnaceTile("СЕРА", "sulfur_ore", listOf(
+                        Triple("500 · 15 МИН.", "sulfur", if (sulfurLoad >= 500) 500 else 0),
+                        Triple("1000 · 30 МИН.", "sulfur", if (sulfurLoad >= 1000) 1000 else 0)
+                    ))
+                )
+                largeRow(
+                    largeFurnaceTile("МВК", "hq_metal_ore", listOf(
+                        Triple("50 · 15 МИН.", "hqm", if (hqmLoad >= 50) 50 else 0),
+                        Triple("100 · 30 МИН.", "hqm", if (hqmLoad >= 100) 100 else 0)
+                    )),
+                    largeFurnaceTile("УГОЛЬ", "charcoal", listOf(
+                        Triple("500 ДЕРЕВА", "coal", if (coalLoad >= 500) 500 else 0),
+                        Triple("1000 ДЕРЕВА", "coal", if (coalLoad >= 1000) 1000 else 0)
+                    ))
+                )
+                addView(furnaceGrid, LinearLayout.LayoutParams(-1, -2))
+            } else {
+                val tiles = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                fun furnaceTile(title: String, iconKey: String, topText: String, topMode: String, topAmount: Int, bottomText: String, bottomMode: String, bottomAmount: Int) {
+                    val tile = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setPadding(dp(3), dp(5), dp(3), dp(5))
+                        background = corrodeTileBackground()
+                    }
+                    val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
+                    tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(40)))
+                    tile.addView(label(title, 10f, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                    fun actionButton(text: String, mode: String, amount: Int) {
+                        tile.addView(button(text) {
+                            if (amount <= 0) { toast("Недостаточно ресурсов на складе базы"); return@button }
+                            val started = store.startFurnaceSmelt(mode, amount, false)
+                            toast(if (started > 0) "Печь загружена: $started" else "Не удалось загрузить печь")
+                            render()
+                        }.apply {
+                            textSize = 8f; minWidth = 0; minimumWidth = 0
+                            minHeight = dp(30); minimumHeight = dp(30)
+                            setPadding(dp(2), 0, dp(2), 0)
+                        }, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
+                    }
+                    actionButton(topText, topMode, topAmount)
+                    actionButton(bottomText, bottomMode, bottomAmount)
+                    tiles.addView(tile, LinearLayout.LayoutParams(0, dp(140), 1f).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
+                }
+                furnaceTile("МЕТАЛЛ", "metal_ore", "ОБЫЧНАЯ", "metal", metalLoad, "БЫСТРАЯ · 50", "metal", minOf(50, metalLoad))
+                furnaceTile("СЕРА", "sulfur_ore", "ОБЫЧНАЯ", "sulfur", sulfurLoad, "БЫСТРАЯ · 50", "sulfur", minOf(50, sulfurLoad))
+                furnaceTile("МВК / УГОЛЬ", "hq_metal_ore", "МВК · ОБЫЧНАЯ", "hqm", hqmLoad, "ОБЖИГ УГЛЯ", "coal", coalLoad)
+                addView(tiles, LinearLayout.LayoutParams(-1, -2))
             }
-            furnaceTile("МЕТАЛЛ", "metal_ore", "ОБЫЧНАЯ", "metal", metalLoad, "БЫСТРАЯ · 50", "metal", minOf(50, metalLoad))
-            furnaceTile("СЕРА", "sulfur_ore", "ОБЫЧНАЯ", "sulfur", sulfurLoad, "БЫСТРАЯ · 50", "sulfur", minOf(50, sulfurLoad))
-            furnaceTile("МВК / УГОЛЬ", "hq_metal_ore", "МВК · ОБЫЧНАЯ", "hqm", hqmLoad, "ОБЖИГ УГЛЯ", "coal", coalLoad)
-            addView(tiles, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
@@ -1905,10 +1961,10 @@ class MainActivity : Activity() {
                     contentDescription = title
                 }, LinearLayout.LayoutParams(-1, dp(48)))
                 tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-                val furnaceReady = if (title == "Обычная печь") store.furnaceSnapshot().ready else store.furnaceSnapshot(true).ready
+                val furnaceReady = if (title == "Печь") store.furnaceSnapshot().ready else store.furnaceSnapshot(true).ready
                 if (furnaceReady) {
                     tile.addView(claimButton {
-                        val result = store.collectFurnace(title == "Большая печь")
+                        val result = store.collectFurnace(title == "Биг печь")
                         toast(if (result.isEmpty()) "Плавка ещё не готова" else "Ресурсы выгружены на склад")
                         render()
                     }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(4) })
@@ -1919,12 +1975,12 @@ class MainActivity : Activity() {
             }
             val furnaceIcon = itemIconDrawable("furnace").takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
             val largeFurnaceIcon = itemIconDrawable("large_furnace").takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
-            addFurnaceMiniTile("Обычная печь", furnaceIcon, "Плавка руды", true) {
+            addFurnaceMiniTile("Печь", furnaceIcon, "Плавка руды", true) {
                 baseSection = "furnace"
                 render()
             }
             val largeFurnaceBuilt = store.furnaceSnapshot(true).built
-            addFurnaceMiniTile("Большая печь", largeFurnaceIcon, if (largeFurnaceBuilt) "Плавка руды" else "Не установлена", largeFurnaceBuilt) {
+            addFurnaceMiniTile("Биг печь", largeFurnaceIcon, if (largeFurnaceBuilt) "Плавка руды" else "Не установлена", largeFurnaceBuilt) {
                 baseSection = "large_furnace"
                 render()
             }
