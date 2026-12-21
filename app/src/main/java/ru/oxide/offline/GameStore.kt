@@ -278,22 +278,22 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 "metal" -> {
                     oreKey = "ore_metal"; oreType = "Металл"
                     actual = minOf(capacity, requested.coerceAtLeast(0), readAmountFrom(db, "base_storage", oreKey), woodAvailable)
-                    woodNeeded = actual; oreNeeded = actual; duration = (actual * 1.2).roundToInt()
+                    woodNeeded = actual; oreNeeded = actual; duration = (actual * if (large) 1.8 else 1.2).roundToInt()
                 }
                 "sulfur" -> {
                     oreKey = "ore_sulfur"; oreType = "Сера"
-                    actual = minOf(200, requested.coerceAtLeast(0), readAmountFrom(db, "base_storage", oreKey), woodAvailable)
-                    woodNeeded = actual; oreNeeded = actual; duration = (actual * 1.2).roundToInt()
+                    actual = minOf(capacity, requested.coerceAtLeast(0), readAmountFrom(db, "base_storage", oreKey), woodAvailable)
+                    woodNeeded = actual; oreNeeded = actual; duration = (actual * if (large) 1.8 else 1.2).roundToInt()
                 }
                 "hqm" -> {
                     oreKey = "ore_hqm"; oreType = "МВК"
                     actual = minOf(if (large) 100 else 20, requested.coerceAtLeast(0), readAmountFrom(db, "base_storage", oreKey), woodAvailable / 10)
-                    woodNeeded = actual * 10; oreNeeded = actual; duration = (actual * 12.0).roundToInt()
+                    woodNeeded = actual * 10; oreNeeded = actual; duration = (actual * if (large) 18.0 else 12.0).roundToInt()
                 }
                 "coal" -> {
                     oreKey = null; oreType = "Чистый уголь"
                     actual = minOf(capacity, requested.coerceAtLeast(0), woodAvailable)
-                    woodNeeded = actual; oreNeeded = 0; duration = (actual * 1.2).roundToInt()
+                    woodNeeded = actual; oreNeeded = 0; duration = (actual * if (large) 1.8 else 1.2).roundToInt()
                 }
                 else -> return 0
             }
