@@ -2598,7 +2598,7 @@ class MainActivity : Activity() {
                     }
                 }
                 card.addView(technicalLabel(title, 14f, true, Color.WHITE))
-                card.addView(label(lines.joinToString("\n"), 11f, false, 0xFFD1DADD.toInt()))
+                card.addView(technicalLabel(lines.joinToString("\n"), 11f, false, 0xFFD1DADD.toInt()))
                 body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(8)
                 })
