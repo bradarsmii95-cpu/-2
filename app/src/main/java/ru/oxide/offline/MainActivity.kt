@@ -494,7 +494,7 @@ class MainActivity : Activity() {
             this.text = cleanDisplayText(text)
             textSize = size
             setTextColor(color)
-            typeface = primaryUiTypeface
+            typeface = if (bold) primaryUiTypeface else descriptionTypeface
             if (bold) setTypeface(primaryUiTypeface, Typeface.BOLD)
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
@@ -1232,7 +1232,7 @@ class MainActivity : Activity() {
         TextView(this).apply {
             text = "ЗАБРАТЬ"
             textSize = 10f
-            setTypeface(null, Typeface.BOLD)
+            setTypeface(primaryUiTypeface, Typeface.BOLD)
             setTextColor(0xFFFFC184.toInt())
             gravity = Gravity.CENTER
             isAllCaps = false
