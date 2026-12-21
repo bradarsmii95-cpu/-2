@@ -93,6 +93,24 @@ jobs:
           test -s app/src/main/res/drawable-nodpi/corrode_square_orange.png
           test -s app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k_orange.jpg
           test -s app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k.jpg
+      - name: Locate CORRODE workbench and HQM door artwork
+        run: |
+          python - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          import re
+          archives = ["Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip", "шмот.zip"]
+          pattern = re.compile(r"(workbench|work_bench|bench|door|двер|верстак|станок|hqm|мвк|mvk)", re.I)
+          found = []
+          for archive in archives:
+              with ZipFile(archive) as z:
+                  for name in z.namelist():
+                      if name.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) and pattern.search(Path(name).stem):
+                          found.append(f"{archive}:{name}")
+          print("CORRODE workbench/HQM-door candidates:")
+          for name in sorted(set(found)):
+              print(name)
+          PY
       - name: Verify Android SDK
         run: |
           test -d "$ANDROID_HOME/platforms"
