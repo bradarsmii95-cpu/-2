@@ -836,9 +836,10 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val state = eventRow(db)
         var aNext = state[0]; var aUntil = state[1]; var joined = state[2]
         var hNext = state[3]; var hUntil = state[4]; var hHp = state[5].toInt(); var shooting = state[6]; var lastShot = state[7]
-        if (aUntil == 0L && now >= aNext) { aUntil = now + 180L; aNext = now + 5 * 3600L; joined = 0L }
+        if (aUntil == 0L && now >= aNext) { aUntil = now + 300L; aNext = now + 5 * 3600L; joined = 0L }
         else if (aUntil > 0L && now >= aUntil) { if (joined == 1L) awardEventLoot(db, rollAirdropLoot()); aUntil = 0L; joined = 0L }
-        if (hUntil == 0L && now >= hNext) { hUntil = now + 180L; hNext = now + 6 * 3600L; hHp = 300; shooting = 0L; lastShot = 0L }
+        if (hUntil == 0L && now >= hNext) { hUntil = now + 600L; hNext = now + 6 * 3600L; hHp = 300; shooting = 0L; lastShot = 0L }
+        else if (hUntil > 0L && now >= hUntil) { hUntil = 0L; hHp = 300; shooting = 0L; lastShot = 0L }
         else if (hUntil > 0L && shooting == 1L && now - lastShot >= 3L) {
             val steps = ((now - lastShot) / 3L).toInt()
             val bullets = minOf(steps * 5, readAmountFrom(db, "inventory", "ammo_556"), hHp)
@@ -847,8 +848,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 val loot = linkedMapOf("scrap" to Random.nextInt(300, 601), "hqm" to Random.nextInt(150, 251), "ammo_556" to Random.nextInt(100, 201), (if (Random.nextDouble() < 0.5) "rocket" else "c4") to 1)
                 if (Random.nextDouble() < 0.5) loot["turret"] = 1
                 awardEventLoot(db, loot); hUntil = 0L; hHp = 0; shooting = 0L; lastShot = 0L
-            } else if (readAmountFrom(db, "inventory", "ammo_556") <= 0) { shooting = 0L; hUntil = now + 180L }
-        } else if (hUntil > 0L && shooting == 0L && now >= hUntil) { hUntil = 0L; hHp = 300 }
+            } else if (readAmountFrom(db, "inventory", "ammo_556") <= 0) { shooting = 0L; lastShot = 0L }
+        }
         db.execSQL("UPDATE event_state SET airdrop_next_at=?, airdrop_active_until=?, airdrop_joined=?, heli_next_at=?, heli_active_until=?, heli_hp=?, heli_shooting=?, heli_last_shot_at=? WHERE id=1", arrayOf<Any?>(aNext, aUntil, joined, hNext, hUntil, hHp, shooting, lastShot))
     }
 
@@ -896,7 +897,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val db = writableDatabase; db.beginTransaction()
         try {
             val state = eventRow(db); if (state[6] != 1L) return false
-            db.execSQL("UPDATE event_state SET heli_shooting=0, heli_active_until=?, heli_last_shot_at=0 WHERE id=1", arrayOf(System.currentTimeMillis() / 1000L + 180L))
+            db.execSQL("UPDATE event_state SET heli_shooting=0, heli_last_shot_at=0 WHERE id=1")
             db.setTransactionSuccessful(); return true
         } finally { db.endTransaction() }
     }
