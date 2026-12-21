@@ -125,6 +125,14 @@ class MainActivity : Activity() {
             }
             if (::store.isInitialized && page == "island") {
                 val event = store.eventsSnapshot()
+                store.takePendingEventLoot().forEach { (eventKey, loot) ->
+                    val title = when (eventKey) {
+                        "airdrop" -> "✈️ НАГРАДА ЗА АИРДРОП"
+                        "helicopter" -> "🚁 ТРОФЕИ С ВЕРТОЛЁТА"
+                        else -> "НАГРАДА СОБЫТИЯ"
+                    }
+                    showBattleLootCard(loot, emptyMap(), title, "ПОЛУЧИЛ")
+                }
                 val now = System.currentTimeMillis() / 1000L
                 val dropActive = event.airdropActiveUntil > now
                 val heliActive = event.heliActiveUntil > now
@@ -1246,12 +1254,12 @@ class MainActivity : Activity() {
         addAdminAction("ВЫЗВАТЬ ДРОП") {
             val loot = store.adminAirdrop()
             render()
-            toast("Дроп получен: " + loot.entries.joinToString { "${resourceName(it.key)} ×${it.value}" })
+            showBattleLootCard(loot, emptyMap(), "✈️ НАГРАДА ЗА АИРДРОП", "ПОЛУЧИЛ")
         }
         addAdminAction("ВЫЗВАТЬ ВЕРТОЛЁТ") {
             val loot = store.adminHelicopter()
             render()
-            toast("Лут с вертолёта получен: " + loot.entries.joinToString { "${resourceName(it.key)} ×${it.value}" })
+            showBattleLootCard(loot, emptyMap(), "🚁 ТРОФЕИ С ВЕРТОЛЁТА", "ПОЛУЧИЛ")
         }
         addAdminAction("ВЫДАТЬ БОЛЬШУЮ ПЕЧЬ") {
             store.add("large_furnace", 1)
@@ -2982,7 +2990,12 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    private fun showBattleLootCard(lootGained: Map<String, Int>, lootLost: Map<String, Int>) {
+    private fun showBattleLootCard(
+        lootGained: Map<String, Int>,
+        lootLost: Map<String, Int>,
+        dialogTitle: String = if (lootLost.isNotEmpty()) "ПРОЁБАННЫЙ ЛУТ" else "ЗАЛУТАЛ",
+        gainedLabel: String = "ВЫБИЛ"
+    ) {
         val entries = lootGained.map { Triple(it.key, it.value, true) } +
             lootLost.map { Triple(it.key, it.value, false) }
         if (entries.isEmpty()) return
@@ -3014,7 +3027,7 @@ class MainActivity : Activity() {
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
                 maxLines = 2
             }, LinearLayout.LayoutParams(-1, dp(25)))
-            card.addView(label(if (gained) "ВЫБИЛ ×$count" else "ПРОЕБАЛ ×$count",
+            card.addView(label(if (gained) "$gainedLabel ×$count" else "ПРОЕБАЛ ×$count",
                 7f, true, if (gained) 0xFF9BD2AC.toInt() else 0xFFFF9A8D.toInt()).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
@@ -3034,7 +3047,7 @@ class MainActivity : Activity() {
             isFillViewport = true
         }
         android.app.AlertDialog.Builder(this)
-            .setTitle(if (lootLost.isNotEmpty()) "ПРОЁБАННЫЙ ЛУТ" else "ЗАЛУТАЛ")
+            .setTitle(dialogTitle)
             .setView(scroll)
             .setPositiveButton("Закрыть", null)
             .show()
