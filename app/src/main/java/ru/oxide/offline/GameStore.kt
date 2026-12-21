@@ -175,7 +175,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                     db.setTransactionSuccessful()
                     return FarmScoutNotice(
                         nextCheckpoint, chance,
-                        "Чужую базу не заметил. Шанс первого обнаружения на отметке \${nextCheckpoint * 15} минут был $chance%.",
+                        "Чужую базу не заметил. Шанс первого обнаружения на отметке ${nextCheckpoint * 15} минут был $chance%.",
                         null
                     )
                 }
