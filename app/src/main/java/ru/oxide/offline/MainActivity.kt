@@ -2692,7 +2692,30 @@ class MainActivity : Activity() {
                     }
                 }
                 card.addView(technicalLabel(title, 14f, true, Color.WHITE))
-                card.addView(technicalLabel(lines.joinToString("\n"), 11f, false, 0xFFD1DADD.toInt()))
+                val reportText = android.text.SpannableStringBuilder()
+                lines.forEachIndexed { lineIndex, line ->
+                    if (lineIndex > 0) reportText.append("\\n")
+                    val start = reportText.length
+                    reportText.append(line)
+                    val isAction = listOf(" использовал ", " попал ", " нанёс ", " промахнулся ", " выстрелил ", " закончились ").any { line.contains(it) }
+                    if (isAction) {
+                        val playerAction = line.contains("Ты использовал") || line.contains("Ты попал") ||
+                            line.contains("Ты нанёс") || line.contains("Ты промахнулся") ||
+                            line.contains("Ты выстрелил") || line.contains("У тебя закончились")
+                        reportText.setSpan(
+                            android.text.style.ForegroundColorSpan(if (playerAction) 0xFF91B98D.toInt() else 0xFFCC8585.toInt()),
+                            start, reportText.length,
+                            android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                        )
+                    }
+                }
+                card.addView(TextView(this).apply {
+                    text = reportText
+                    textSize = 11f
+                    setTextColor(0xFFD1DADD.toInt())
+                    typeface = technicalTypeface
+                    setPadding(dp(2), dp(5), dp(2), dp(5))
+                })
                 body.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(8)
                 })
