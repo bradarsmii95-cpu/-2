@@ -9,10 +9,6 @@ import com.google.firebase.messaging.FirebaseMessaging
 /**
  * Links this installation to an anonymous Firebase player identity and
  * registers its current FCM token with the trusted callable backend.
- *
- * Anonymous identity is a bootstrap identity for the offline-first client;
- * it can later be linked to a permanent account without changing the device
- * registration contract.
  */
 object CorrodePushRegistration {
     private const val TAG = "CorrodePush"
@@ -27,7 +23,17 @@ object CorrodePushRegistration {
                     .edit()
                     .putString(CorrodeMessagingService.KEY_FCM_TOKEN, token)
                     .apply()
-                registerToken(appContext, token)
+                val auth = FirebaseAuth.getInstance()
+                val currentUser = auth.currentUser
+                if (currentUser != null) {
+                    registerToken(appContext, token)
+                } else {
+                    auth.signInAnonymously()
+                        .addOnSuccessListener { registerToken(appContext, token) }
+                        .addOnFailureListener { error ->
+                            Log.w(TAG, "Firebase anonymous sign-in failed", error)
+                        }
+                }
             }
             .addOnFailureListener { error ->
                 Log.w(TAG, "Unable to retrieve FCM token", error)
@@ -35,29 +41,18 @@ object CorrodePushRegistration {
     }
 
     private fun registerToken(context: Context, token: String) {
-        val auth = FirebaseAuth.getInstance()
-        val userTask = auth.currentUser?.let {
-            com.google.android.gms.tasks.Tasks.forResult(it)
-        } ?: auth.signInAnonymously()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString(KEY_REGISTERED_TOKEN, null) == token) return
 
-        userTask
+        FirebaseFunctions.getInstance()
+            .getHttpsCallable("registerDevice")
+            .call(hashMapOf("token" to token))
             .addOnSuccessListener {
-                val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                if (prefs.getString(KEY_REGISTERED_TOKEN, null) == token) return@addOnSuccessListener
-
-                FirebaseFunctions.getInstance()
-                    .getHttpsCallable("registerDevice")
-                    .call(hashMapOf("token" to token))
-                    .addOnSuccessListener {
-                        prefs.edit().putString(KEY_REGISTERED_TOKEN, token).apply()
-                        Log.i(TAG, "Device registered with CORRODE backend")
-                    }
-                    .addOnFailureListener { error ->
-                        Log.w(TAG, "Backend device registration failed; it will retry next launch", error)
-                    }
+                prefs.edit().putString(KEY_REGISTERED_TOKEN, token).apply()
+                Log.i(TAG, "Device registered with CORRODE backend")
             }
             .addOnFailureListener { error ->
-                Log.w(TAG, "Firebase anonymous sign-in failed", error)
+                Log.w(TAG, "Backend device registration failed; it will retry next launch", error)
             }
     }
 }
