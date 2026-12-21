@@ -94,7 +94,7 @@ jobs:
           names_block = block(source, 'itemNames')
           icons_block = block(source, 'itemIcons')
           category_keys = set()
-          for values in re.findall(r'"(?:resources|tools|weapons|ammo|armor|medicine|equipment)"\\s+to\\s+listOf\\(([^)]*)\\)', categories):
+          for values in re.findall(r'"(?:resources|tools|weapons|ammo|armor|medicine|equipment)"\s+to\s+listOf\(([^)]*)\)', categories):
               category_keys.update(re.findall(r'"([a-z][a-z0-9_]+)"', values))
           item_names = dict(re.findall(r'"([a-z][a-z0-9_]+)"\s+to\s+"([^"]+)"', names_block))
           item_icons = dict(re.findall(r'"([a-z][a-z0-9_]+)"\s+to\s+"([a-z][a-z0-9_]+)"', icons_block))
