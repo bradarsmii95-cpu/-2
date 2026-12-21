@@ -2,7 +2,7 @@ name: Audit game icon archives
 
 on:
   push:
-    branches: [android-offline-mvp]
+    branches: [push-infrastructure]
     paths:
       - '.github/workflows/audit-icons.yml'
       - 'Айтемы.zip'
@@ -23,8 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: android-offline-mvp
-      - name: Build full icon inventory, source mapping and contact sheets
+          ref: ${{ github.ref_name }}
+      - name: Build complete item, icon and archive mapping
         run: |
           python -m pip install --quiet Pillow
           python - <<'PY'
@@ -32,29 +32,32 @@ jobs:
           from zipfile import ZipFile
           from PIL import Image, ImageDraw
           import json, math, re, io
+
           out = Path('audit-output')
           out.mkdir()
           archives = ['Айтемы.zip', 'Компоненты.zip', 'Ресурсы.zip', 'объекты ,структуры.zip', 'шмот.zip']
-          manifest = []
-          images = {}
-          # Include base materials and clothing/armor so the full hazmat skin set can be audited.
-          safe_assets = re.compile(r'(wood|stone|metal|hqm|refined|scrap|ore|hazmat|hazard|suit|clothing|jacket|hood|mask|glove|boot|pants|shirt)', re.I)
+          manifest, images, bad_images = [], {}, []
+          sheets_dir = out / 'contact-sheets'
+          sheets_dir.mkdir()
+
+          def norm(value):
+              return re.sub(r'[^a-z0-9]+', '_', value.lower()).strip('_')
+
           for archive in archives:
               with ZipFile(archive) as z:
                   thumbs = []
+                  page = 1
                   for info in z.infolist():
                       if info.is_dir():
                           continue
                       name = info.filename
-                      if not safe_assets.search(name):
-                          continue
                       ext = Path(name).suffix.lower()
                       entry = {'archive': archive, 'path': name, 'size': info.file_size, 'extension': ext}
                       manifest.append(entry)
                       if ext not in ('.png', '.jpg', '.jpeg', '.webp'):
                           continue
-                      stem = re.sub(r'[^a-z0-9]+', '_', Path(name).stem.lower()).strip('_')
-                      images.setdefault(stem, []).append({'archive': archive, 'path': name})
+                      stem = norm(Path(name).stem)
+                      images.setdefault(stem, []).append({'archive': archive, 'path': name, 'size': info.file_size})
                       try:
                           im = Image.open(io.BytesIO(z.read(info))).convert('RGBA')
                           im.thumbnail((112, 92))
@@ -62,54 +65,112 @@ jobs:
                           tile.paste(im, ((160-im.width)//2, 4+(92-im.height)//2), im)
                           ImageDraw.Draw(tile).text((5, 101), Path(name).name[:23], fill='white')
                           thumbs.append(tile)
+                          if len(thumbs) == 80:
+                              cols = 5
+                              sheet = Image.new('RGB', (cols*160, math.ceil(len(thumbs)/cols)*132), '#171b20')
+                              for i, thumb in enumerate(thumbs):
+                                  sheet.paste(thumb, ((i%cols)*160, (i//cols)*132))
+                              sheet.save(sheets_dir / f'{Path(archive).stem}_{page:02}.jpg', quality=82)
+                              page += 1
+                              thumbs = []
                       except Exception as e:
-                          print(f'BAD IMAGE | {archive} | {name} | {e}')
+                          bad_images.append(f'{archive} | {name} | {e}')
                   if thumbs:
                       cols = 5
-                      rows = math.ceil(len(thumbs)/cols)
-                      sheet = Image.new('RGB', (cols*160, rows*132), '#171b20')
-                      for i, tile in enumerate(thumbs):
-                          sheet.paste(tile, ((i%cols)*160, (i//cols)*132))
-                      sheet.save(out/(Path(archive).stem+'_contact.jpg'), quality=85)
-          source = Path('app/src/main/java/ru/oxide/offline/MainActivity.kt').read_text()
-          store = Path('app/src/main/java/ru/oxide/offline/GameStore.kt').read_text()
-          # Capture item identifiers used as icon arguments and inventory/database item keys.
-          expected = set()
-          for text in (source, store):
-              expected.update(re.findall(r"""[\"']([a-z][a-z0-9_]{2,})[\"']""", text))
-          relevant = re.compile(r'(wood|stone|metal|hqm|refined|scrap|ore)', re.I)
-          expected = sorted(x for x in expected if relevant.search(x))
+                      sheet = Image.new('RGB', (cols*160, math.ceil(len(thumbs)/cols)*132), '#171b20')
+                      for i, thumb in enumerate(thumbs):
+                          sheet.paste(thumb, ((i%cols)*160, (i//cols)*132))
+                      sheet.save(sheets_dir / f'{Path(archive).stem}_{page:02}.jpg', quality=82)
+
+          main_path = Path('app/src/main/java/ru/oxide/offline/MainActivity.kt')
+          store_path = Path('app/src/main/java/ru/oxide/offline/GameStore.kt')
+          source, store = main_path.read_text(), store_path.read_text()
+
+          def block(text, name):
+              match = re.search(r'private val ' + re.escape(name) + r'\\s*=\\s*(?:mapOf|listOf)\\(([\\s\\S]*?)\\n    \\)', text)
+              return match.group(1) if match else ''
+
+          categories = block(source, 'categoryItems')
+          names_block = block(source, 'itemNames')
+          icons_block = block(source, 'itemIcons')
+          category_keys = set(re.findall(r'"([a-z][a-z0-9_]+)"', categories))
+          item_names = dict(re.findall(r'"([a-z][a-z0-9_]+)"\\s+to\\s+"([^"]+)"', names_block))
+          item_icons = dict(re.findall(r'"([a-z][a-z0-9_]+)"\\s+to\\s+"([a-z][a-z0-9_]+)"', icons_block))
+          recipes_block = source[source.find('private val craftRecipes'):source.find('private val storageCategories')]
+          recipe_keys = set(re.findall(r'CraftRecipe\\("([a-z][a-z0-9_]+)"', recipes_block))
+
+          # Keep the source-derived categories distinct so non-item status strings do not pollute the report.
+          store_candidates = set(re.findall(r'"([a-z][a-z0-9_]{2,})"', store))
+          ignored = {'inventory','base_storage','blueprints','furnace_state','large_furnace_state','event_state','profile',
+                     'amount','item','twig','player','opponent','naked','turret','started','joined','inactive','busy',
+                     'cooldown','danger','bad_card','no_ak','no_ammo','no_card','no_tank','shooting','coal','started_at'}
+          store_candidates -= ignored
+          item_keys = sorted(category_keys | set(item_names) | set(item_icons) | recipe_keys | store_candidates)
+
+          # These are the aliases created by the Android build workflow after archive extraction.
+          build_aliases = {
+              'bow':'bow_hunting', 'large_furnace':'furnace_large', 'c4':'explosive_timed',
+              'satchel':'explosive_satchel', 'molotov':'grenade_molotov', 'ak47':'rifle_ak',
+              'medkit':'largemedkit', 'syringe':'syringe_medical', 'knife':'knife_combat',
+              'pickaxe_stone':'stone_pickaxe', 'revolver':'pistol_semiauto', 'smg':'smg_mp5'
+          }
+          candidate_aliases = {
+              'rocket':['ammo_rocket_basic','rocket','rocket_launcher','rocket_ammo'],
+              'ammo_rocket_basic':['rocket','ammo_rocket_basic','rocket_launcher','rocket_ammo'],
+              'arrow':['arrow_wooden','arrow'],
+              'ammo_556':['ammo_rifle','ammo_rifle_556','ammo_556'],
+              'ammo_pistol':['ammo_pistol','ammo_pistol_9mm','ammo_9mm'],
+              'revolver':['pistol_beretta','pistol_deagle','pistol_revolver','revolver']
+          }
           image_stems = set(images)
-          report = []
-          report.append('=== COMPLETE ARCHIVE FILE INVENTORY ===')
-          for x in manifest:
-              report.append(f"{x['archive']} | {x['path']} | {x['size']} bytes")
-          report.append('\\n=== SOURCE ITEM KEYS AND IMAGE MATCHES ===')
-          for key in expected:
-              variants = {key, key.replace('_',''), key.replace('_','_')}
-              matches = sorted(v for v in variants if v in image_stems)
-              report.append(f"{'FOUND' if matches else 'MISSING'} | {key} | {', '.join(matches) if matches else '-'}")
-          report.append('\\n=== HAZMAT SKIN CANDIDATES ===')
-          skin_re = re.compile(r'(hazmat|hazard|suit)', re.I)
-          source_lower = (source + '\\n' + store).lower()
-          for stem, files in sorted(images.items()):
-              for x in files:
-                  if skin_re.search(stem) or skin_re.search(x['path']):
-                      used = stem in source_lower or Path(x['path']).name.lower() in source_lower
-                      report.append(f"{'USED' if used else 'UNUSED'} | {stem} | {x['archive']} | {x['path']}")
-          report.append('\\n=== IMAGE FILES BY NORMALIZED NAME ===')
-          for stem, files in sorted(images.items()):
-              for x in files:
-                  report.append(f"{stem} | {x['archive']} | {x['path']}")
+          res_dir = Path('app/src/main/res/drawable-nodpi')
+          direct_resources = {p.stem.removeprefix('icon_') for p in res_dir.glob('icon_*') if p.is_file()}
+          mapping = []
+          for key in item_keys:
+              primary = item_icons.get(key, key)
+              candidates = [primary, key]
+              if key in build_aliases:
+                  candidates.append(build_aliases[key])
+              candidates.extend(candidate_aliases.get(key, []))
+              candidates = list(dict.fromkeys(candidates))
+              matched = [x for x in candidates if x in image_stems]
+              direct = [x for x in candidates if x in direct_resources]
+              mapping.append({
+                  'item_key': key,
+                  'display_name': item_names.get(key),
+                  'itemIcons_alias': item_icons.get(key),
+                  'candidates_checked': candidates,
+                  'archive_matches': {x: images[x] for x in matched},
+                  'direct_drawable_matches': direct,
+                  'status': 'FOUND' if matched or direct else 'MISSING'
+              })
+
+          duplicates = {stem: files for stem, files in images.items() if len(files) > 1}
+          report = [
+              '=== COMPLETE ZIP CONTENTS ===',
+              *[f"{x['archive']} | {x['path']} | {x['size']} bytes | {x['extension']}" for x in manifest],
+              '',
+              '=== ITEM KEY → DISPLAY NAME → ICON ALIAS → ARCHIVE MATCH ==='
+          ]
+          for x in mapping:
+              report.append(f"{x['status']} | {x['item_key']} | name={x['display_name'] or '[NO DISPLAY NAME]'} | alias={x['itemIcons_alias'] or '[DIRECT KEY]'} | matches={','.join(x['archive_matches']) or '-'} | drawable={','.join(x['direct_drawable_matches']) or '-'}")
+          report += ['', '=== CATEGORY KEYS WITHOUT DISPLAY NAMES ===']
+          report += [x for x in sorted(category_keys) if x not in item_names] or ['None']
+          report += ['', '=== NORMALIZED NAME COLLISIONS ===']
+          report += [f"{stem} | " + ' ; '.join(f"{f['archive']}:{f['path']}" for f in files) for stem, files in sorted(duplicates.items())] or ['None']
+          report += ['', '=== HAZMAT / CLOTHING FILES ===']
+          report += [f"{stem} | " + ' ; '.join(f"{f['archive']}:{f['path']}" for f in files) for stem, files in sorted(images.items()) if re.search(r'hazmat|hazard|suit|armor|clothing', stem)] or ['None']
+          report += ['', '=== INVALID IMAGES ==='] + bad_images
+
           (out/'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
-          (out/'manifest.txt').write_text('\\n'.join(report))
           (out/'image-stems.json').write_text(json.dumps(images, ensure_ascii=False, indent=2))
-          print(f'Total files: {len(manifest)}; image files: {sum(1 for x in manifest if x["extension"] in (".png",".jpg",".jpeg",".webp"))}')
-          for x in report:
-              print(x)
+          (out/'item-icon-map.json').write_text(json.dumps(mapping, ensure_ascii=False, indent=2))
+          (out/'manifest.txt').write_text('\\n'.join(report))
+          print(f'ZIP entries: {len(manifest)}; images: {sum(len(v) for v in images.values())}; item keys: {len(item_keys)}; missing: {sum(x["status"]=="MISSING" for x in mapping)}; collisions: {len(duplicates)}; invalid images: {len(bad_images)}')
+          print('\\n'.join(report))
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: icon-archive-audit
+          name: corrode-item-icon-audit
           path: audit-output/
           retention-days: 7
