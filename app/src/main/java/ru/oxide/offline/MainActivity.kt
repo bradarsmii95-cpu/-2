@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.Context
 import android.net.Uri
 import android.media.MediaPlayer
 import android.os.Build
