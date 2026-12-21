@@ -620,8 +620,14 @@ class MainActivity : Activity() {
             alpha = 0.8f
         }
         updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(124), dp(36)))
-        header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(38)))
-        header.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
+        if (page == "island") {
+            // Main-screen HUD: 44dp title row + 40dp update row = 84dp content height.
+            header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(40)))
+            header.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
+        } else if (page == "craft") {
+            // Keep the same 84dp HUD content height as the Base tab.
+            header.addView(View(this), LinearLayout.LayoutParams(-1, dp(84)))
+        }
         root.addView(header)
 
         val nav = LinearLayout(this).apply {
@@ -635,6 +641,7 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 12f
                 setTextColor(0xFFFFFFFF.toInt())
+                typeface = primaryUiTypeface
                 background = corrodeNavBackground(page == key)
                 setOnClickListener {
                     mainScrollView?.scrollTo(0, 0)
