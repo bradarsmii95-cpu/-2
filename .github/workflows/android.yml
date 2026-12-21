@@ -46,6 +46,7 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       DISPATCH_VERSION: ${{ inputs.release_version }}
+      RUSTORE_PUSH_PROJECT_ID: "sQHC2xfD3Pr1HTp5n4ieHFbDFVCRC20t"
       APP_VERSION: "0.1.0"
       APP_VERSION_CODE: ${{ github.run_number }}
     steps:
@@ -261,8 +262,11 @@ jobs:
           echo "RELEASE_TAG=v$VERSION" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Validate RuStore Push project configuration
+        run: |
+          test -n "$RUSTORE_PUSH_PROJECT_ID" || (echo "Missing RUSTORE_PUSH_PROJECT_ID" && exit 1)
       - name: Build signed release APK
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon -PrustorePushProjectId="$RUSTORE_PUSH_PROJECT_ID" assembleRelease
       - name: Verify APK signature
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
