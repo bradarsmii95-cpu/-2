@@ -273,7 +273,7 @@ jobs:
               raise SystemExit("Failed to prepare the existing inventory icon")
           print(f"Applied gas-mask artwork to {target}")
           PY
-      # Armor icons use the three explicitly selected helmet images; no gameplay or item IDs change.
+      # Armor icons use the explicitly selected source images; no gameplay or item IDs change.
       - name: Apply selected armor helmet icons
         run: |
           python - <<'PY'
@@ -283,7 +283,7 @@ jobs:
               "burlap.headwrap.png": "icon_armor_cloth.webp",
               "coffeecan.helmet.png": "icon_armor_roadsign.webp",
               "wood.armor.helmet.png": "icon_armor_wood.webp",
-              "heavy.plate.helmet.png": "icon_armor_metal.webp",
+              "metal.facemask.png": "icon_armor_metal.webp",
           }
           source_dir = Path("app/src/main/assets/armor_icons")
           target_dir = Path("app/src/main/res/drawable-nodpi")
