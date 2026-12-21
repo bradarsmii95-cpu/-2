@@ -53,8 +53,9 @@ jobs:
       # Исходник 20261221_012043.mp4: сцена боя на кулаках (рукопашный бой, без оружия).
       - name: Install trimmed battle video
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          # GitHub's ubuntu-latest runner already includes FFmpeg; avoid apt-get
+          # network updates here so video preparation cannot stall on package mirrors.
+          command -v ffmpeg
           git fetch --no-tags origin main
           mkdir -p app/src/main/res/raw
           git show origin/main:20261221_012043.mp4 > /tmp/corrode-battle-source.mp4
