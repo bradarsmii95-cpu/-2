@@ -51,11 +51,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Исходник 20261221_012043.mp4: сцена боя на кулаках (рукопашный бой, без оружия).
+      - name: Set up FFmpeg
+        uses: FedericoCarboni/setup-ffmpeg@v3
       - name: Install trimmed battle video
         run: |
-          # GitHub's ubuntu-latest runner already includes FFmpeg; avoid apt-get
-          # network updates here so video preparation cannot stall on package mirrors.
-          command -v ffmpeg
           git fetch --no-tags origin main
           mkdir -p app/src/main/res/raw
           git show origin/main:20261221_012043.mp4 > /tmp/corrode-battle-source.mp4
