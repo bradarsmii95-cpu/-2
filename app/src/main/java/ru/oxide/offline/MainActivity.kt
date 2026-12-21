@@ -864,7 +864,7 @@ class MainActivity : Activity() {
         val caption = TextView(this).apply {
             text = title
             textSize = 12f
-            setTypeface(null, Typeface.BOLD)
+            setTypeface(primaryUiTypeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             maxLines = 2
