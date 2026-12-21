@@ -1743,7 +1743,18 @@ class MainActivity : Activity() {
             }
         }
         // Keep the new underwater tile the same width as the three existing farm tiles.
-        repeat(2) { underwaterRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
+        addFarmTile(underwaterRow, "RAID", R.drawable.corrode_road_tile) {
+            val targets = store.raidTargets()
+            val report = if (targets.isEmpty()) "Ты пока никого не видел." else targets.joinToString("\\n\\n") { target ->
+                val material = when (target.baseTier) { "twig" -> "Соломенная"; "wood" -> "Деревянная"; "stone" -> "Каменная"; "metal" -> "Железная"; "hqm" -> "МВК"; else -> "Материал неизвестен" }
+                target.nickname + " — " + material + " · встреч: " + target.sightings
+            }
+            addCompactButton(this, "Открыть штаб рейдов", "targeting_computer") {
+                android.app.AlertDialog.Builder(this@MainActivity).setTitle("RAID · РАЗВЕДАННЫЕ БАЗЫ").setMessage(report).setPositiveButton("Закрыть", null).show()
+            }
+            addView(label("Обнаруженные во время фарма базы.", 11f, false, 0xFF9FB2B8.toInt()))
+        }
+        repeat(1) { underwaterRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
         content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(3), 0, dp(5))
         })
