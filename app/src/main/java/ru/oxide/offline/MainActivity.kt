@@ -587,17 +587,42 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL or Gravity.START
                 setPadding(dp(6), 0, 0, 0)
             }
-            fun baseStat(value: String): TextView = label(value, 21f, true, 0xFFB8D5D0.toInt()).apply {
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                maxLines = 1
-                isSingleLine = true
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(0, 0, 0, 0)
-            }
+            fun baseStatRow(value: String, iconName: String? = null, iconDescription: String = ""): LinearLayout =
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                    if (iconName != null) {
+                        val iconId = resources.getIdentifier(iconName, "drawable", packageName)
+                        if (iconId != 0) {
+                            addView(ImageView(this@MainActivity).apply {
+                                setImageResource(iconId)
+                                scaleType = ImageView.ScaleType.FIT_CENTER
+                                contentDescription = iconDescription
+                            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+                                rightMargin = dp(6)
+                            })
+                        }
+                    }
+                    addView(label(value, 21f, true, 0xFFB8D5D0.toInt()).apply {
+                        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                        maxLines = 1
+                        isSingleLine = true
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        setPadding(0, 0, 0, 0)
+                    }, LinearLayout.LayoutParams(0, -1, 1f))
+                }
             val benchLevel = store.workbenchLevel()
-            statsColumn.addView(baseStat("Здоровье ${store.hp()}/100"), LinearLayout.LayoutParams(-1, dp(28)))
-            statsColumn.addView(baseStat(if (benchLevel == 0) "Верстак —" else "Верстак Т$benchLevel"), LinearLayout.LayoutParams(-1, dp(28)))
-            statsColumn.addView(baseStat("Хата в ${if (store.baseLevel() == "hqm") "МВК" else baseName(store.baseLevel())}"), LinearLayout.LayoutParams(-1, dp(28)))
+            statsColumn.addView(baseStatRow("Здоровье ${store.hp()}/100"), LinearLayout.LayoutParams(-1, dp(28)))
+            statsColumn.addView(baseStatRow(
+                if (benchLevel == 0) "Верстак —" else "Верстак Т$benchLevel",
+                "icon_workbench3",
+                "Верстак третьего уровня"
+            ), LinearLayout.LayoutParams(-1, dp(28)))
+            statsColumn.addView(baseStatRow(
+                "Хата в ${if (store.baseLevel() == "hqm") "МВК" else baseName(store.baseLevel())}",
+                "icon_door_double_hinged_toptier",
+                "Дверь МВК"
+            ), LinearLayout.LayoutParams(-1, dp(28)))
             header.addView(statsColumn, LinearLayout.LayoutParams(-1, dp(84)))
         }
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
