@@ -190,9 +190,12 @@ jobs:
                   count += 1
           # Resolve the rocket item to the rocket projectile icon, never the launcher.
           # The existing inventory key "revolver" is used for the pistol slot.
+          # A rocket projectile is NOT the rocket launcher. Never use rocket_launcher
+          # as a fallback for either inventory key. If projectile art is absent,
+          # leave the normal placeholder instead of displaying the launcher.
           icon_candidates = {
-              "rocket": ("ammo_rocket_basic", "rocket", "rocket_launcher", "rocket_ammo"),
-              "ammo_rocket_basic": ("rocket", "ammo_rocket_basic", "rocket_launcher", "rocket_ammo"),
+              "rocket": ("ammo_rocket_basic", "rocket", "rocket_ammo"),
+              "ammo_rocket_basic": ("rocket", "ammo_rocket_basic", "rocket_ammo"),
               "arrow": ("arrow_wooden", "arrow"),
               "ammo_556": ("ammo_rifle", "ammo_rifle_556", "ammo_556"),
               "ammo_pistol": ("ammo_pistol", "ammo_pistol_9mm", "ammo_9mm"),
