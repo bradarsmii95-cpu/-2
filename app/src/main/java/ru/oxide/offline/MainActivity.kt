@@ -547,66 +547,58 @@ class MainActivity : Activity() {
 
         val header = panel(0xFF303A40.toInt())
         tierHudBackground()?.let { header.background = it }
-        val titleRow = FrameLayout(this)
-        val eventsButton = TextView(this).apply {
-            text = "📡"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            contentDescription = "События острова"
-            background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-            setOnClickListener { showEventsDialog() }
-        }
-        titleRow.addView(eventsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = dp(49)
-        })
-        val settingsButton = TextView(this).apply {
-            text = "⚙"
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            contentDescription = "Настройки"
-            background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-            setOnClickListener { showSettingsDialog() }
-        }
-        titleRow.addView(settingsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
-        header.addView(titleRow, LinearLayout.LayoutParams(-1, dp(44)))
-        // Одинаковая компактная полоса HUD на всех вкладках.
-        if (page == "base") {
-            val statsRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 0, 0, 0)
+        // Единый радиус CORRODE для верхнего HUD на всех вкладках.
+        header.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dp(13).toFloat())
             }
-            fun compactStat(value: String): TextView = label(value, 10.5f, true, 0xFFB8D5D0.toInt()).apply {
-                gravity = Gravity.CENTER_VERTICAL
+        }
+        header.clipToOutline = true
+        if (page == "island") {
+            val titleRow = FrameLayout(this)
+            val eventsButton = TextView(this).apply {
+                text = "📡"
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(0xFFFFFFFF.toInt())
+                contentDescription = "События острова"
+                background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
+                setOnClickListener { showEventsDialog() }
+            }
+            titleRow.addView(eventsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                rightMargin = dp(49)
+            })
+            val settingsButton = TextView(this).apply {
+                text = "⚙"
+                textSize = 25f
+                gravity = Gravity.CENTER
+                setTextColor(0xFFFFFFFF.toInt())
+                contentDescription = "Настройки"
+                background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
+                setOnClickListener { showSettingsDialog() }
+            }
+            titleRow.addView(settingsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
+            header.addView(titleRow, LinearLayout.LayoutParams(-1, dp(44)))
+        }
+        // Здоровье и параметры базы отображаются только в HUD вкладки «База».
+        if (page == "base") {
+            val statsColumn = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setPadding(dp(6), 0, 0, 0)
+            }
+            fun baseStat(value: String): TextView = label(value, 21f, true, 0xFFB8D5D0.toInt()).apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
                 maxLines = 1
                 isSingleLine = true
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(dp(2), 0, dp(2), 0)
+                setPadding(0, 0, 0, 0)
             }
-            statsRow.addView(compactStat("Здоровье: ${store.hp()}/100"), LinearLayout.LayoutParams(0, dp(30), 1f))
-            statsRow.addView(compactStat("База: ${baseName(store.baseLevel())}"), LinearLayout.LayoutParams(0, dp(30), 1f))
             val benchLevel = store.workbenchLevel()
-            val benchCell = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            val benchIcon = workbenchIconDrawable(benchLevel.coerceIn(1, 3))
-            benchCell.addView(ImageView(this).apply {
-                setImageResource(if (benchLevel > 0 && benchIcon != 0) benchIcon else R.drawable.ic_item_placeholder)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = if (benchLevel > 0) "Верстак Т$benchLevel" else "Верстак не установлен"
-            }, LinearLayout.LayoutParams(dp(18), dp(18)))
-            benchCell.addView(compactStat(if (benchLevel == 0) "Верстак: —" else "Т$benchLevel"), LinearLayout.LayoutParams(0, dp(30), 1f))
-            statsRow.addView(benchCell, LinearLayout.LayoutParams(0, dp(30), 1f))
-            header.addView(statsRow, LinearLayout.LayoutParams(-1, dp(30)))
-        } else {
-            val healthHud = label(if (page == "island") "❤️  Здоровье: ${store.hp()} / 100" else "Здоровье: ${store.hp()} / 100", 14f, true, 0xFFB8D5D0.toInt()).apply {
-                setPadding(dp(2), dp(5), dp(2), dp(5))
-                maxLines = 1
-            }
-            header.addView(healthHud, LinearLayout.LayoutParams(-1, dp(30)))
+            statsColumn.addView(baseStat("Здоровье ${store.hp()}/100"), LinearLayout.LayoutParams(-1, dp(28)))
+            statsColumn.addView(baseStat(if (benchLevel == 0) "Верстак —" else "Верстак Т$benchLevel"), LinearLayout.LayoutParams(-1, dp(28)))
+            statsColumn.addView(baseStat("Хата в ${if (store.baseLevel() == "hqm") "МВК" else baseName(store.baseLevel())}"), LinearLayout.LayoutParams(-1, dp(28)))
+            header.addView(statsColumn, LinearLayout.LayoutParams(-1, dp(84)))
         }
         updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
             visibility = View.GONE
