@@ -979,8 +979,9 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     private fun awardEventLoot(db: SQLiteDatabase, loot: Map<String, Int>, event: String) {
+        // Любая награда события сначала попадает в рюкзак игрока.
         loot.forEach { (item, count) ->
-            setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + count)
+            setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
             val previous = db.rawQuery(
                 "SELECT amount FROM pending_event_loot WHERE event=? AND item=?",
                 arrayOf(event, item)
