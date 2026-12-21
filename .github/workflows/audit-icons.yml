@@ -93,19 +93,17 @@ jobs:
           categories = block(source, 'categoryItems')
           names_block = block(source, 'itemNames')
           icons_block = block(source, 'itemIcons')
-          category_keys = set(re.findall(r'"([a-z][a-z0-9_]+)"', categories))
+          category_keys = set()
+          for values in re.findall(r'"(?:resources|tools|weapons|ammo|armor|medicine|equipment)"\\s+to\\s+listOf\\(([^)]*)\\)', categories):
+              category_keys.update(re.findall(r'"([a-z][a-z0-9_]+)"', values))
           item_names = dict(re.findall(r'"([a-z][a-z0-9_]+)"\s+to\s+"([^"]+)"', names_block))
           item_icons = dict(re.findall(r'"([a-z][a-z0-9_]+)"\s+to\s+"([a-z][a-z0-9_]+)"', icons_block))
           recipes_block = source[source.find('private val craftRecipes'):source.find('private val storageCategories')]
           recipe_keys = set(re.findall(r'CraftRecipe\("([a-z][a-z0-9_]+)"', recipes_block))
 
-          # Keep the source-derived categories distinct so non-item status strings do not pollute the report.
-          store_candidates = set(re.findall(r'"([a-z][a-z0-9_]{2,})"', store))
-          ignored = {'inventory','base_storage','blueprints','furnace_state','large_furnace_state','event_state','profile',
-                     'amount','item','twig','player','opponent','naked','turret','started','joined','inactive','busy',
-                     'cooldown','danger','bad_card','no_ak','no_ammo','no_card','no_tank','shooting','coal','started_at'}
-          store_candidates -= ignored
-          item_keys = sorted(category_keys | set(item_names) | set(item_icons) | recipe_keys | store_candidates)
+          # The display catalog, category lists, and recipes define UI-visible item keys.
+          # Exclude profile fields, state labels and category names from the icon map.
+          item_keys = sorted(category_keys | set(item_names) | set(item_icons) | recipe_keys)
 
           # These are the aliases created by the Android build workflow after archive extraction.
           build_aliases = {
