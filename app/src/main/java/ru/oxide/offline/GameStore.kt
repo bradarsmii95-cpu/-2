@@ -994,12 +994,12 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
     }
 
-    fun startRadtown(card: String): String {
+    fun startRadtown(card: String, ignoreCooldown: Boolean = false): String {
         if (card !in listOf("keycard_green", "keycard_blue", "keycard_red")) return "bad_card"
         if (amount(card) <= 0) return "no_card"
         val now = System.currentTimeMillis() / 1000L
         if (radtownStartedAt() > 0L || radDeadline() > now || farmStartedAt() > 0L || roadStartedAt() > 0L || underwaterStartedAt() > 0L || underwaterReadyAt() > now) return "busy"
-        if (radtownReadyAt() > now) return "cooldown"
+        if (!ignoreCooldown && radtownReadyAt() > now) return "cooldown"
         if (amount("hazmat") <= 0) {
             writableDatabase.execSQL("UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1", arrayOf<Any?>(now + 10L, card))
             return "danger"
