@@ -154,6 +154,16 @@ jobs:
                       image.thumbnail((512, 512), Image.Resampling.LANCZOS)
                       image.save(out / f"icon_{stem}.webp", "WEBP", quality=88, method=4)
                       count += 1
+          # Apply the selected semi-auto pistol artwork after archive extraction so it
+          # replaces any generic archive icon before the revolver alias is created.
+          pistol_source = Path("app/src/main/assets/item_icons/pistol.semiauto.png")
+          if pistol_source.is_file():
+              image = Image.open(pistol_source).convert("RGBA")
+              image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+              image.save(out / "icon_pistol_semiauto.webp", "WEBP", quality=88, method=4)
+              print("Applied selected semi-auto pistol artwork")
+          else:
+              raise SystemExit(f"Missing selected pistol artwork: {pistol_source}")
           aliases = {
               "bow": "bow_hunting",
               "large_furnace": "furnace_large",
