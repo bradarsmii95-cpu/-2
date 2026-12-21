@@ -1205,6 +1205,44 @@ class MainActivity : Activity() {
             render()
             toast("Большая печь добавлена в рюкзак")
         }
+        val cardRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf(
+            Triple("keycard_green", "ЗЕЛЁНАЯ", 0xFF63B86A.toInt()),
+            Triple("keycard_blue", "СИНЯЯ", 0xFF4D9BD8.toInt()),
+            Triple("keycard_red", "КРАСНАЯ", 0xFFD95B55.toInt())
+        ).forEach { (key, title, tint) ->
+            val cardTile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(5), dp(6), dp(5), dp(6))
+                background = corrodeTileBackground()
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Выдать $title карту"
+                setOnClickListener {
+                    store.add(key, 1)
+                    render()
+                    toast("$title карта добавлена в рюкзак")
+                }
+            }
+            val iconId = itemIconDrawable(key)
+            cardTile.addView(ImageView(this).apply {
+                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "$title карта"
+            }, LinearLayout.LayoutParams(-1, dp(54)))
+            cardTile.addView(label(title, 9f, true, tint).apply { gravity = Gravity.CENTER })
+            cardRow.addView(cardTile, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
+                setMargins(dp(3), 0, dp(3), dp(8))
+            })
+        }
+        actions.addView(cardRow, LinearLayout.LayoutParams(-1, dp(96)))
+        addAdminAction("ПОХОД НА РТ БЕЗ КУЛДАУНА") {
+            showAdminRadtownPicker()
+        }
         addAdminAction("ПРОВЕРИТЬ АНИМАЦИЮ БОЯ") {
             val demoLog = listOf(
                 "🎯 Ты первым заметил противника и начал бой.",
@@ -1251,6 +1289,28 @@ class MainActivity : Activity() {
             .setNegativeButton("ЗАКРЫТЬ", null)
             .create()
         dialog.show()
+    }
+
+    private fun showAdminRadtownPicker() {
+        val cards = listOf(
+            "keycard_green" to "🟩 Зелёная карта",
+            "keycard_blue" to "🟦 Синяя карта",
+            "keycard_red" to "🟥 Красная карта"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("ПОХОД НА РТ БЕЗ КУЛДАУНА")
+            .setItems(cards.map { it.second }.toTypedArray()) { _, which ->
+                val card = cards[which].first
+                when (store.startRadtown(card, ignoreCooldown = true)) {
+                    "started" -> { toast("☢️ Вход на РТ без ожидания кулдауна."); render() }
+                    "danger" -> { render(); showRadiationAlert() }
+                    "no_card" -> toast("Сначала выдай себе выбранную карту в админ-меню")
+                    "busy" -> toast("Сначала заверши другую вылазку")
+                    else -> toast("Не удалось начать поход на РТ")
+                }
+            }
+            .setNegativeButton("ОТМЕНА", null)
+            .show()
     }
 
     private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String, action: (() -> Unit)? = null) {
