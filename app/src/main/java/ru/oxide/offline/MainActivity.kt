@@ -54,7 +54,10 @@ class MainActivity : Activity() {
     private var updateStatus: TextView? = null
     @Volatile private var updateCheckInProgress = false
     private var screenOverlay: FrameLayout? = null
-    private var dropNotice: TextView? = null
+    private var dropNotice: FrameLayout? = null
+    private var dropNoticeTimer: TextView? = null
+    private var heliNotice: FrameLayout? = null
+    private var heliNoticeTimer: TextView? = null
     private var messageNotice: TextView? = null
     private var pushNotificationsCheckbox: android.widget.CheckBox? = null
     private val pushNotificationPermissionRequest = 7401
@@ -120,19 +123,27 @@ class MainActivity : Activity() {
                 }
                 if (furnaceKey == null && lastTimerRefreshKey?.startsWith("furnace:") == true) lastTimerRefreshKey = null
             }
-            if (::store.isInitialized && dropNotice?.isAttachedToWindow == true) {
+            if (::store.isInitialized && page == "island") {
                 val event = store.eventsSnapshot()
-                val active = event.airdropJoined && event.airdropActiveUntil > System.currentTimeMillis() / 1000L
-                if (!active) {
-                    val notice = dropNotice
-                    if (notice != null) screenOverlay?.removeView(notice)
-                    dropNotice = null
+                val now = System.currentTimeMillis() / 1000L
+                val dropActive = event.airdropActiveUntil > now
+                val heliActive = event.heliActiveUntil > now
+                if (dropActive != (dropNotice?.isAttachedToWindow == true) ||
+                    heliActive != (heliNotice?.isAttachedToWindow == true)) {
+                    render()
+                    return
                 }
+                dropNoticeTimer?.text = if (event.airdropJoined)
+                    "ЗАРЕГИСТРИРОВАН · " + formatEventTime(event.airdropActiveUntil - now)
+                else "РЕГИСТРАЦИЯ · " + formatEventTime(event.airdropActiveUntil - now)
+                heliNoticeTimer?.text = if (event.heliShooting)
+                    "АТАКА · " + event.heliHp + "/300 HP · " + formatEventTime(event.heliActiveUntil - now)
+                else "В НЕБЕ · " + formatEventTime(event.heliActiveUntil - now)
             }
             liveTimers.toList().forEach { (view, textProvider) ->
                 if (view.isAttachedToWindow) view.text = textProvider()
             }
-            if (liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || (::store.isInitialized && page == "base" && (store.furnaceSnapshot().burning || store.furnaceSnapshot(true).burning))) {
+            if (page == "island" || liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || heliNotice?.isAttachedToWindow == true || (::store.isInitialized && page == "base" && (store.furnaceSnapshot().burning || store.furnaceSnapshot(true).burning))) {
                 timerHandler.postDelayed(this, 1000L)
             } else {
                 timerScheduled = false
@@ -768,19 +779,60 @@ class MainActivity : Activity() {
             })
         }
         dropNotice = null
+        dropNoticeTimer = null
+        heliNotice = null
+        heliNoticeTimer = null
         val eventStateForNotice = store.eventsSnapshot()
-        if (eventStateForNotice.airdropJoined && eventStateForNotice.airdropActiveUntil > System.currentTimeMillis() / 1000L) {
-            dropNotice = label("ЧЕКАЕШЬ ДРОП", 11f, true, Color.WHITE).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(14), dp(5), dp(14), dp(5))
+        val eventNow = System.currentTimeMillis() / 1000L
+        fun eventNotice(imageRes: Int, title: String, timerText: String, accent: Int, action: () -> Unit): Pair<FrameLayout, TextView> {
+            val timer = label(timerText, 10f, true, 0xFFFFD18B.toInt())
+            val notice = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
-                    setColor(0xE620292D.toInt())
-                    cornerRadius = dp(18).toFloat()
-                    setStroke(dp(1), 0xCCFF8738.toInt())
+                    setColor(0xED20292D.toInt())
+                    cornerRadius = dp(9).toFloat()
+                    setStroke(dp(1), accent)
                 }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { action() }
+                setPadding(dp(4), dp(4), dp(8), dp(4))
             }
-            val notice = dropNotice!!
-            screen.addView(notice, FrameLayout.LayoutParams(-2, dp(34), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
+            notice.addView(ImageView(this).apply {
+                setImageResource(imageRes)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                contentDescription = title
+            }, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START or Gravity.CENTER_VERTICAL))
+            val textBox = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(50), 0, 0, 0)
+                addView(label(title, 11f, true, Color.WHITE))
+                addView(timer)
+            }
+            notice.addView(textBox, FrameLayout.LayoutParams(-1, -1))
+            return notice to timer
+        }
+        if (page == "island" && eventStateForNotice.airdropActiveUntil > eventNow) {
+            val remaining = eventStateForNotice.airdropActiveUntil - eventNow
+            val pair = eventNotice(R.drawable.corrode_airdrop_event, "АИРДРОП",
+                if (eventStateForNotice.airdropJoined) "ЗАРЕГИСТРИРОВАН · " + formatEventTime(remaining) else "РЕГИСТРАЦИЯ · " + formatEventTime(remaining),
+                0xFFFF8738.toInt()) { showAirdropDetails() }
+            dropNotice = pair.first
+            dropNoticeTimer = pair.second
+            screen.addView(pair.first, FrameLayout.LayoutParams(dp(176), dp(50), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(10); rightMargin = dp(10)
+            })
+        }
+        if (page == "island" && eventStateForNotice.heliActiveUntil > eventNow) {
+            val remaining = eventStateForNotice.heliActiveUntil - eventNow
+            val pair = eventNotice(R.drawable.corrode_heli_event, "БОЕВОЙ ВЕРТОЛЁТ",
+                if (eventStateForNotice.heliShooting) "АТАКА · " + eventStateForNotice.heliHp + "/300 HP · " + formatEventTime(remaining) else "В НЕБЕ · " + formatEventTime(remaining),
+                0xFF75A9C8.toInt()) { showHeliDetails() }
+            heliNotice = pair.first
+            heliNoticeTimer = pair.second
+            screen.addView(pair.first, FrameLayout.LayoutParams(dp(176), dp(50), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(66); rightMargin = dp(10)
+            })
         }
         screenOverlay = screen
         if (dropNotice != null && !timerScheduled) {
@@ -815,7 +867,7 @@ class MainActivity : Activity() {
 
     private fun startLiveTimers() {
         val furnaceActive = ::store.isInitialized && page == "base" && (store.furnaceSnapshot().burning || store.furnaceSnapshot(true).burning)
-        if ((liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || furnaceActive) && !timerScheduled) {
+        if ((page == "island" || liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || heliNotice?.isAttachedToWindow == true || furnaceActive) && !timerScheduled) {
             timerScheduled = true
             timerHandler.post(timerTick)
         }
@@ -3158,7 +3210,7 @@ class MainActivity : Activity() {
 
     private fun showAirdropDetails() {
         val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L; val active = state.airdropActiveUntil > now
-        val message = "Военный контейнер появляется каждые 5 часов. Активная фаза длится 3 минуты. Если зарегистрироваться до завершения события, награда автоматически поступит на склад базы.\n\n" +
+        val message = "Военный контейнер появляется каждые 5 часов. Регистрация открыта 5 минут (300 секунд). Если зарегистрироваться до завершения таймера, награда автоматически поступит на склад базы.\n\n" +
             "ГАРАНТИРОВАНО:\n• Скрап: 150–300\n• Пистолетные патроны: 20–40\n• Патроны 5.56: 20–40\n\n" +
             "СЛУЧАЙНЫЙ ДРОП:\n• СМГ — 50% / ПЭшка — 50%\n• Броня дорожных знаков — 70% / МВК-броня — 30%\n• Взрывчатка — 20%; внутри этого шанса С4 и ракета — по 50% (по 10% от общего броска)."
         val dialog = AlertDialog.Builder(this).setTitle("✈️ АИРДРОП").setMessage(message).setNegativeButton("Назад", null).setPositiveButton(if (state.airdropJoined) "Уже зарегистрирован" else "Бежать к контейнеру", null).create()
@@ -3179,7 +3231,7 @@ class MainActivity : Activity() {
 
     private fun showHeliDetails() {
         val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L; val active = state.heliActiveUntil > now
-        val message = "Патрульный вертолёт появляется каждые 6 часов. Прочность — 300 HP.\n\n" +
+        val message = "Боевой вертолёт появляется каждые 6 часов и остаётся в небе 10 минут (600 секунд). Прочность — 300 HP.\n\n" +
             "ДЛЯ АТАКИ:\n• Нужен экипированный АК-47\n• Нужны патроны 5.56\n• Автоматический огонь: 5 патронов каждые 3 секунды, каждый патрон снимает 1 HP\n• Во время атаки вертолёт не улетает. При прекращении огня таймер ухода запускается заново на 3 минуты.\n\n" +
             "НАГРАДА ЗА СБИТИЕ:\n• Скрап: 300–600\n• МВК: 150–250\n• Патроны 5.56: 100–200\n• Ракета или С4: 50/50\n• Автоматическая турель: 50%\n\nНаграда поступает на склад базы."
         val actionLabel = when { !active -> "Закрыть"; state.heliShooting -> "Прекратить огонь"; state.equippedWeapon != "ak47" && store.amount("ak47") > 0 -> "Экипировать АК-47"; state.equippedWeapon != "ak47" -> "Нужен АК-47"; state.heliAmmo <= 0 -> "Нет патронов"; else -> "Открыть огонь" }
