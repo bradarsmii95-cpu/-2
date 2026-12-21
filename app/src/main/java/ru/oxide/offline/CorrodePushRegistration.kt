@@ -14,13 +14,41 @@ object CorrodePushRegistration {
     private const val TAG = "CorrodePush"
     private const val PREFS = "corrode_push"
     private const val KEY_REGISTERED_TOKEN = "registered_fcm_token"
+    const val KEY_NOTIFICATIONS_ENABLED = "push_notifications_enabled"
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled).apply()
+
+        if (enabled) {
+            sync(appContext)
+            return
+        }
+
+        val token = prefs.getString(CorrodeMessagingService.KEY_FCM_TOKEN, null) ?: return
+        if (FirebaseAuth.getInstance().currentUser == null) return
+
+        FirebaseFunctions.getInstance()
+            .getHttpsCallable("unregisterDevice")
+            .call(hashMapOf("token" to token))
+            .addOnSuccessListener {
+                prefs.edit().remove(KEY_REGISTERED_TOKEN).apply()
+                Log.i(TAG, "Device unregistered from CORRODE backend")
+            }
+            .addOnFailureListener { error ->
+                Log.w(TAG, "Backend device unregistration failed", error)
+            }
+    }
 
     fun sync(context: Context) {
         val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, false)) return
+
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token ->
-                appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit()
+                prefs.edit()
                     .putString(CorrodeMessagingService.KEY_FCM_TOKEN, token)
                     .apply()
                 val auth = FirebaseAuth.getInstance()
