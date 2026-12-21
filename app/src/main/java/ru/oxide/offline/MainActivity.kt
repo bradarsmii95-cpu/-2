@@ -85,6 +85,7 @@ class MainActivity : Activity() {
             if (::store.isInitialized && page == "island") {
                 val now = System.currentTimeMillis() / 1000L
                 val farmStarted = store.farmStartedAt()
+                store.processFarmScoutingTick()?.let { notice -> toast(notice.message) }
                 val roadStarted = store.roadStartedAt()
                 val radtownStarted = store.radtownStartedAt()
                 val underwaterStarted = store.underwaterStartedAt()
