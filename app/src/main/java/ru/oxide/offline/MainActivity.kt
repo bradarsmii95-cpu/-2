@@ -55,6 +55,8 @@ class MainActivity : Activity() {
     private var screenOverlay: FrameLayout? = null
     private var dropNotice: TextView? = null
     private var messageNotice: TextView? = null
+    private var pushNotificationsCheckbox: android.widget.CheckBox? = null
+    private val pushNotificationPermissionRequest = 7401
     private var backgroundMusic: MediaPlayer? = null
     private var uiSoundPlayer: MediaPlayer? = null
     private var storageCategory: String? = null
@@ -162,6 +164,20 @@ class MainActivity : Activity() {
                 addView(message)
             }
             setContentView(scroll)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == pushNotificationPermissionRequest) {
+            val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            pushNotificationsCheckbox?.isChecked = granted
+            CorrodePushRegistration.setEnabled(this, granted)
+            if (!granted) toast("Разрешение на push-уведомления не выдано")
         }
     }
 
@@ -3105,6 +3121,42 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), dp(4))
         }
+
+        val savedPushEnabled = getSharedPreferences("corrode_push", MODE_PRIVATE)
+            .getBoolean(CorrodePushRegistration.KEY_NOTIFICATIONS_ENABLED, false)
+        val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val pushCheckbox = android.widget.CheckBox(this).apply {
+            text = "Push-уведомления"
+            setTextColor(0xFFEAF0F2.toInt())
+            isChecked = savedPushEnabled && notificationPermissionGranted
+            contentDescription = "Включить игровые push-уведомления CORRODE"
+        }
+        pushNotificationsCheckbox = pushCheckbox
+        if (savedPushEnabled && !notificationPermissionGranted) {
+            CorrodePushRegistration.setEnabled(this, false)
+        }
+        pushCheckbox.setOnCheckedChangeListener { _, checked ->
+            if (
+                checked &&
+                Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(
+                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                    pushNotificationPermissionRequest
+                )
+            } else {
+                CorrodePushRegistration.setEnabled(this, checked)
+            }
+        }
+        layout.addView(pushCheckbox, LinearLayout.LayoutParams(-1, dp(44)))
+        layout.addView(
+            label("Оповещения о рейдах, событиях мира и важных сообщениях.", 13f, false, 0xFFB8C2C8.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
+        )
 
         fun addVolumeControl(title: String, key: String, initialValue: Int) {
             val valueLabel = label("$title: $initialValue%", 14f, true, 0xFFEAF0F2.toInt())
