@@ -703,7 +703,7 @@ class MainActivity : Activity() {
             }
             header.addView(craftHub, LinearLayout.LayoutParams(-1, dp(84)))
         }
-        // Верхний хаб занимает одинаковую высоту на всех вкладках и уровнях убежища.
+        // Верхний хаб: единая внешняя высота 104dp на всех вкладках и уровнях убежища.
         root.addView(header, LinearLayout.LayoutParams(-1, dp(104)))
         if (page == "island") {
             root.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
