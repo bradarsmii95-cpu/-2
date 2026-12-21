@@ -29,7 +29,7 @@ object CorrodePushRegistration {
         val token = prefs.getString(CorrodeMessagingService.KEY_FCM_TOKEN, null) ?: return
         if (FirebaseAuth.getInstance().currentUser == null) return
 
-        FirebaseFunctions.getInstance()
+        FirebaseFunctions.getInstance("europe-west1")
             .getHttpsCallable("unregisterDevice")
             .call(hashMapOf("token" to token))
             .addOnSuccessListener {
@@ -72,7 +72,7 @@ object CorrodePushRegistration {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getString(KEY_REGISTERED_TOKEN, null) == token) return
 
-        FirebaseFunctions.getInstance()
+        FirebaseFunctions.getInstance("europe-west1")
             .getHttpsCallable("registerDevice")
             .call(hashMapOf("token" to token))
             .addOnSuccessListener {
