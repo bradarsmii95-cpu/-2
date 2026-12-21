@@ -2609,12 +2609,11 @@ class MainActivity : Activity() {
             isFillViewport = true
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("СООБЩЕНИЯ · БОЕВЫЕ ОТЧЁТЫ")
+            .setCustomTitle(technicalLabel("СООБЩЕНИЯ · БОЕВЫЕ ОТЧЁТЫ", 14f, true, Color.WHITE))
             .setView(scroll)
             .setPositiveButton("ЗАКРЫТЬ", null)
             .create()
         dialog.show()
-        dialog.findViewById<TextView>(android.R.id.alertTitle)?.typeface = technicalTypeface
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.typeface = primaryUiTypeface
         dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
             setColor(0xFF20292D.toInt())
