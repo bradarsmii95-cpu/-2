@@ -919,7 +919,7 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, onInfo: (() -> Unit)? = null, body: LinearLayout.() -> Unit) {
+    private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, onInfo: (() -> Unit)? = null, onTileClick: (() -> Unit)? = null, body: LinearLayout.() -> Unit) {
         // На главном экране плитка остаётся чисто визуальной: изображение и меню из трёх точек.
         val square = object : FrameLayout(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -931,7 +931,7 @@ class MainActivity : Activity() {
             clipToOutline = true
             isClickable = true
             isFocusable = true
-            setOnClickListener { showFarmActions(title, body) }
+            setOnClickListener { if (onTileClick != null) onTileClick.invoke() else showFarmActions(title, body) }
         }
         square.addView(ImageView(this).apply {
             setImageResource(resourceId)
@@ -1748,24 +1748,68 @@ class MainActivity : Activity() {
                 }
             }
         }
-        // Keep the new underwater tile the same width as the three existing farm tiles.
-        addFarmTile(underwaterRow, "RAID", R.drawable.corrode_road_tile) {
-            val targets = store.raidTargets()
-            val report = if (targets.isEmpty()) "Ты пока никого не видел." else targets.joinToString("\\n\\n") { target ->
-                val material = when (target.baseTier) { "twig" -> "Соломенная"; "wood" -> "Деревянная"; "stone" -> "Каменная"; "metal" -> "Железная"; "hqm" -> "МВК"; else -> "Материал неизвестен" }
-                target.nickname + " — " + material + " · встреч: " + target.sightings
-            }
-            addCompactButton(this, "Открыть штаб рейдов", "targeting_computer") {
-                android.app.AlertDialog.Builder(this@MainActivity).setTitle("RAID · РАЗВЕДАННЫЕ БАЗЫ").setMessage(report).setPositiveButton("Закрыть", null).show()
-            }
-            addView(label("Обнаруженные во время фарма базы.", 11f, false, 0xFF9FB2B8.toInt()))
-        }
+        // RAID занимает третью ячейку этой строки: размер совпадает с плитками активностей.
+        // Список открывается сразу по нажатию и содержит только сохранённые результаты разведки.
+        addFarmTile(underwaterRow, "RAID", R.drawable.corrode_road_tile, onTileClick = {
+            showRaidHeadquarters()
+        }) { }
         repeat(1) { underwaterRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
         content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(3), 0, dp(5))
         })
         content.addView(underwaterRow, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(3), 0, dp(5)) })
 
+    }
+
+    private fun showRaidHeadquarters() {
+        // raidTargets() читает JOIN с scouted_bases: скрытые NPC-кандидаты сюда не попадают.
+        val targets = store.raidTargets()
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        if (targets.isEmpty()) {
+            body.addView(label("Ты пока никого не видел.", 15f, true, 0xFFE1E9EC.toInt()))
+            body.addView(label("Во время фарма ещё не удалось обнаружить ни одной чужой базы. Когда разведка найдёт цель, она появится здесь автоматически.", 12f, false, 0xFF9FB2B8.toInt()))
+        } else {
+            body.addView(label("Обнаруженные во время фарма базы: ${targets.size}", 12f, true, 0xFFB8D5D0.toInt()))
+            targets.forEach { target ->
+                val material = when (target.baseTier) {
+                    "twig" -> "Соломенная"
+                    "wood" -> "Деревянная"
+                    "stone" -> "Каменная"
+                    "metal" -> "Железная"
+                    "hqm" -> "МВК"
+                    else -> "Материал стен пока неизвестен"
+                }
+                val entry = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    background = GradientDrawable().apply {
+                        setColor(0x553C494F)
+                        cornerRadius = dp(10).toFloat()
+                        setStroke(dp(1), 0x557F9298)
+                    }
+                }
+                entry.addView(label(target.nickname, 16f, true, 0xFFF2F5F5.toInt()))
+                entry.addView(label(material, 12f, false, 0xFFB8C7CB.toInt()))
+                entry.addView(label("Повторных обнаружений: ${target.sightings}", 11f, false, 0xFF9FB2B8.toInt()))
+                entry.addView(label(if (target.isAlive) "Цель активна" else "База больше не активна", 11f, true,
+                    if (target.isAlive) 0xFF9CC7A5.toInt() else 0xFFD49A8F.toInt()))
+                body.addView(entry, LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = dp(7)
+                })
+            }
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(body)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("RAID · РАЗВЕДАННЫЕ БАЗЫ")
+            .setView(scroll)
+            .setPositiveButton("Закрыть", null)
+            .show()
     }
 
     private fun enterRadtown(card: String) {
