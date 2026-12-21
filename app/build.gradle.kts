@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("com.google.gms.google-services")
 }
 
 val releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -60,10 +59,6 @@ kotlin {
 }
 
 dependencies {
-    implementation(platform("com.google.firebase:firebase-bom:34.19.0"))
-    implementation("com.google.firebase:firebase-messaging")
-    implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.firebase:firebase-functions")
     implementation("ru.rustore.sdk:pushclient:7.6.1")
     implementation("androidx.core:core:1.16.0")
 }
