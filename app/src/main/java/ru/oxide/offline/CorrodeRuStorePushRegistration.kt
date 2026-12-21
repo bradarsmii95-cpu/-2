@@ -12,10 +12,12 @@ object CorrodeRuStorePushRegistration {
     private const val TAG = "CorrodeRuStore"
     private const val PREFS = "corrode_push"
     private const val KEY_REGISTERED_TOKEN = "registered_rustore_token"
+    const val KEY_NOTIFICATIONS_ENABLED = "push_notifications_enabled"
 
     fun setEnabled(context: Context, enabled: Boolean) {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled).apply()
 
         if (enabled) {
             sync(appContext)
@@ -39,7 +41,7 @@ object CorrodeRuStorePushRegistration {
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
         if (BuildConfig.RUSTORE_PUSH_PROJECT_ID.isBlank()) return
-        if (!prefs.getBoolean(CorrodePushRegistration.KEY_NOTIFICATIONS_ENABLED, false)) return
+        if (!prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, false)) return
 
         RuStorePushClient.getToken()
             .addOnSuccessListener { token ->
