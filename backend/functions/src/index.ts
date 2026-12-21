@@ -101,13 +101,15 @@ export const sendPlayerEvent = onCall(async (request) => {
   // be removed from the correct player/device record after every chunk.
   let sent = 0;
   let failed = 0;
-  const staleDeviceRefs: FirebaseFirestore.DocumentReference[] = [];
+  const validDevices = devices.docs.flatMap((doc) => {
+    const token = doc.get("token");
+    return typeof token === "string" ? [{ doc, token }] : [];
+  });
+  const staleDeviceRefs: Array<(typeof devices.docs)[number]["ref"]> = [];
 
-  for (let offset = 0; offset < devices.docs.length; offset += 500) {
-    const deviceChunk = devices.docs.slice(offset, offset + 500);
-    const tokenChunk = deviceChunk
-      .map((doc) => doc.get("token"))
-      .filter((token): token is string => typeof token === "string");
+  for (let offset = 0; offset < validDevices.length; offset += 500) {
+    const deviceChunk = validDevices.slice(offset, offset + 500);
+    const tokenChunk = deviceChunk.map((entry) => entry.token);
 
     if (tokenChunk.length === 0) continue;
 
@@ -136,7 +138,7 @@ export const sendPlayerEvent = onCall(async (request) => {
         !result.success &&
         result.error?.code === "messaging/registration-token-not-registered"
       ) {
-        staleDeviceRefs.push(deviceChunk[index].ref);
+        staleDeviceRefs.push(deviceChunk[index].doc.ref);
       }
     });
   }
