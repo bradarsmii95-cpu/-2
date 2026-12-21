@@ -2112,7 +2112,7 @@ class MainActivity : Activity() {
         "arrow" to "arrow", "ammo_pistol" to "ammo_pistol", "ammo_556" to "ammo_rifle",
         "c4" to "explosive_timed", "satchel" to "explosive_satchel",
         "molotov" to "grenade_molotov", "ak47" to "rifle_ak",
-        "smg" to "smg_mp5", "medkit" to "largemedkit",
+        "smg" to "smg", "medkit" to "largemedkit",
         "syringe" to "syringe_medical", "knife" to "knife_combat", "diving_tank" to "diving_suit", "windmill" to "generator_wind_scrap"
     )
     private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)

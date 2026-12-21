@@ -160,6 +160,7 @@ jobs:
               ("rifle.semiauto.png", "icon_rifle_semiauto.webp"),
               ("pistol.revolver.png", "icon_pistol_revolver.webp"),
               ("ammo.rocket.basic.png", "icon_ammo_rocket_basic.webp"),
+              ("smg.2.png", "icon_smg.webp"),
           ):
               source = Path("app/src/main/assets/item_icons") / source_name
               if not source.is_file():
@@ -181,7 +182,7 @@ jobs:
               "pickaxe_stone": "stone_pickaxe",
               "revolver": "pistol_revolver",
               "semi_rifle": "rifle_semiauto",
-              "smg": "smg_mp5",
+              "smg": "smg",
           }
           for alias, source in aliases.items():
               source_file = out / f"icon_{source}.webp"
