@@ -655,16 +655,24 @@ class MainActivity : Activity() {
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setPadding(dp(4), dp(3), dp(4), dp(3))
             setBackgroundColor(Color.TRANSPARENT)
         }
         listOf("Остров" to "island", "Крафт" to "craft", "База" to "base").forEach { (title, key) ->
             val navButton = Button(this).apply {
                 text = title
                 isAllCaps = false
-                textSize = 12f
+                textSize = 36f
                 setTextColor(0xFFFFFFFF.toInt())
                 typeface = primaryUiTypeface
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                isSingleLine = true
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(0, 0, 0, 0)
                 background = corrodeNavBackground(page == key)
                 setOnClickListener {
                     mainScrollView?.scrollTo(0, 0)
@@ -675,7 +683,7 @@ class MainActivity : Activity() {
                 }
             }
             nav.addView(navButton,
-                LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+                LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         val previousScrollY = mainScrollView?.scrollY ?: 0
         val scroll = ScrollView(this)
@@ -702,7 +710,7 @@ class MainActivity : Activity() {
                 bottomMargin = dp(2)
             })
         }
-        root.addView(nav, LinearLayout.LayoutParams(-1, dp(58)))
+        root.addView(nav, LinearLayout.LayoutParams(-1, dp(62)))
         val screen = SwipeFrameLayout(this) { direction -> switchPageBySwipe(direction) }
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
