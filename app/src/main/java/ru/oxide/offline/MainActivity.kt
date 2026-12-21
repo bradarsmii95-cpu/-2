@@ -1523,7 +1523,7 @@ class MainActivity : Activity() {
                 this.getChildAt(childCount - 1).isEnabled = false
             }
         }
-        addFarmTile(farmRow, "Фарм дороги", R.drawable.corrode_road_tile, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс хазмата: 10%", "Шанс акваланга: 10%")) }) {
+        addFarmTile(farmRow, "Фарм дороги", R.drawable.corrode_road_tile, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс противогаза: 10%", "Шанс акваланга: 10%")) }) {
             addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val started = store.roadStartedAt()
@@ -1573,7 +1573,7 @@ class MainActivity : Activity() {
             } else if (readyAt > now) {
                 addLiveTimer(this, 12f, true) { "РТ восстанавливается: ${(readyAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
             } else {
-                addView(label(if (store.amount("hazmat") > 0) "☣️ Хазмат найден — можно входить" else "⚠️ Хазмата нет. Вход запустит 10-секундную тревогу!", 11f, true,
+                addView(label(if (store.amount("hazmat") > 0) "☣️ Противогаз найден — можно входить" else "⚠️ Противогаза нет. Вход запустит 10-секундную тревогу!", 11f, true,
                     if (store.amount("hazmat") > 0) 0xFF9FB2B8.toInt() else 0xFFFFB45C.toInt()))
                 val cards = listOf(
                     "keycard_green" to "🟩 Войти с зелёной картой",
@@ -1627,7 +1627,7 @@ class MainActivity : Activity() {
 
     private fun enterRadtown(card: String) {
         when (store.startRadtown(card)) {
-            "started" -> { toast("☢️ Вход на РТ. Хазмат проверен, карта использована."); render() }
+            "started" -> { toast("☢️ Вход на РТ. Противогаз проверен, карта использована."); render() }
             "danger" -> { render(); showRadiationAlert() }
             "no_card" -> toast("Этой карты нет в рюкзаке")
             "cooldown" -> toast("РТ ещё восстанавливается")
@@ -1643,7 +1643,7 @@ class MainActivity : Activity() {
         val tickerHandlers = mutableListOf<Handler>()
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle("☢️ РАДИАЦИОННАЯ ТРЕВОГА")
-            .setMessage("Ты вломился на РТ без хазмата. У тебя 10 секунд, чтобы свалить обратно на базу. Иначе персонаж погибнет от радиации, а рюкзак будет потерян.")
+            .setMessage("Ты вломился на РТ без противогаза. У тебя 10 секунд, чтобы свалить обратно на базу. Иначе персонаж погибнет от радиации, а рюкзак будет потерян.")
             .setCancelable(false)
             .setPositiveButton("🏃 БЫСТРО НА БАЗУ", null)
             .create()
@@ -1664,7 +1664,7 @@ class MainActivity : Activity() {
         dialog.show()
         val timer = object : CountDownTimer(((deadline - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)) * 1000L, 250L) {
             override fun onTick(millisUntilFinished: Long) {
-                if (dialog.isShowing) dialog.setMessage("Ты вломился на РТ без хазмата. Осталось ${(millisUntilFinished + 999L) / 1000L} сек. Беги на базу, пока не поздно!")
+                if (dialog.isShowing) dialog.setMessage("Ты вломился на РТ без противогаза. Осталось ${(millisUntilFinished + 999L) / 1000L} сек. Беги на базу, пока не поздно!")
             }
             override fun onFinish() {
                 if (dialog.isShowing) {
@@ -2058,7 +2058,7 @@ class MainActivity : Activity() {
         CraftRecipe("knife", "Боевой нож", 2, 125, mapOf("cloth" to 20, "metal" to 100)),
         CraftRecipe("syringe", "Медшприц", 2, 125, mapOf("cloth" to 15, "metal" to 10, "fuel" to 10)),
         CraftRecipe("satchel", "Сачель", 2, 150, mapOf("gunpowder" to 240, "metal" to 80, "cloth" to 10)),
-        CraftRecipe("hazmat", "Хазмат", 2, 75, mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10)),
+        CraftRecipe("hazmat", "Противогаз", 2, 75, mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10)),
         CraftRecipe("ak47", "АК-47", 3, 750, mapOf("rifle_body" to 1, "pipe" to 2, "wood" to 200, "hqm" to 50, "scrap" to 50)),
         CraftRecipe("ammo_556", "Патроны 5.56 ×10", 3, 250, mapOf("metal" to 30, "gunpowder" to 20), 10),
         CraftRecipe("armor_roadsign", "Сет дорожных знаков", 3, 350, mapOf("roadsign" to 3, "cloth" to 40, "metal" to 150)),
@@ -2084,7 +2084,7 @@ class MainActivity : Activity() {
         "ore_metal" to "Металлическая руда","ore_sulfur" to "Серная руда","ore_hqm" to "МВК-руда","metal_fragments" to "Фрагменты металла","metal_ore" to "Металлическая руда","hq_metal_ore" to "МВК-руда","lowgradefuel" to "Топливо",
         "bandage" to "Бинт","medkit" to "Аптечка","syringe" to "Шприц","pickaxe_stone" to "Каменная кирка","pickaxe" to "Металлическая кирка","knife" to "Нож","harpoon" to "Гарпун",
         "bow" to "Лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
-        "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Хазмат","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
+        "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Противогаз","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
         "diving_suit" to "Акваланг","diving_tank" to "Акваланг","large_furnace" to "Большая печь","armor_cloth" to "Тканевая одежда","armor_wood" to "Деревянная броня","armor_roadsign" to "Сет дорожных знаков","armor_metal" to "МВК-броня",
         "revolver" to "Пистолет","ammo_pistol" to "Патроны 9мм","molotov" to "Коктейль Молотова","semi_rifle" to "ПЭшка","smg" to "СМГ","harpoon" to "Подводный гарпун","ammo_harpoon" to "Гарпунные стрелы","pickaxe" to "Железная кирка","knife_bone" to "Костяной нож","satchel" to "Сачель","ak47" to "АК-47","ammo_556" to "Патроны 5.56","rocket" to "Ракета","c4" to "Взрывчатка С4","windmill" to "Ветрогенератор","battery" to "Большой аккумулятор","gunpowder" to "Порох",
         "sulfur" to "Сера","charcoal" to "Древесный уголь","rifle_body" to "Корпус винтовки","smg_body" to "Корпус ПП","semi_body" to "Полуавтоматический корпус","sewing_kit" to "Швейный набор","sheet_metal" to "Листовой металл","rope" to "Верёвка","tarp" to "Брезент","tech_parts" to "Технические детали",
@@ -2992,7 +2992,7 @@ class MainActivity : Activity() {
         "keycard_green" -> "Зелёная карта"
         "keycard_blue" -> "Синяя карта"
         "keycard_red" -> "Красная карта"
-        "hazmat" -> "Хазмат"
+        "hazmat" -> "Противогаз"
         "roadsign" -> "Дорожный знак"
         "gears" -> "Шестерни"
         "metal_blade" -> "Металлическое лезвие"
