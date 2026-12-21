@@ -2083,10 +2083,10 @@ class MainActivity : Activity() {
         "wood" to "Дерево","stone" to "Камень","cloth" to "Ткань","scrap" to "Скрап","metal" to "Металл","hqm" to "МВК","fuel" to "Топливо","food" to "Еда",
         "ore_metal" to "Металлическая руда","ore_sulfur" to "Серная руда","ore_hqm" to "МВК-руда","metal_fragments" to "Фрагменты металла","metal_ore" to "Металлическая руда","hq_metal_ore" to "МВК-руда","lowgradefuel" to "Топливо",
         "bandage" to "Бинт","medkit" to "Аптечка","syringe" to "Шприц","pickaxe_stone" to "Каменная кирка","pickaxe" to "Металлическая кирка","knife" to "Нож","harpoon" to "Гарпун",
-        "bow" to "Лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
+        "bow" to "Охотничий лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
         "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Противогаз","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
         "diving_suit" to "Акваланг","diving_tank" to "Акваланг","large_furnace" to "Большая печь","armor_cloth" to "Тканевая одежда","armor_wood" to "Деревянная броня","armor_roadsign" to "Сет дорожных знаков","armor_metal" to "МВК-броня",
-        "revolver" to "Пистолет","ammo_pistol" to "Патроны 9мм","molotov" to "Коктейль Молотова","semi_rifle" to "ПЭшка","smg" to "СМГ","harpoon" to "Подводный гарпун","ammo_harpoon" to "Гарпунные стрелы","pickaxe" to "Железная кирка","knife_bone" to "Костяной нож","satchel" to "Сачель","ak47" to "АК-47","ammo_556" to "Патроны 5.56","rocket" to "Ракета","c4" to "Взрывчатка С4","windmill" to "Ветрогенератор","battery" to "Большой аккумулятор","gunpowder" to "Порох",
+        "revolver" to "Револьвер","ammo_pistol" to "Патроны 9мм","molotov" to "Коктейль Молотова","semi_rifle" to "ПЭшка","smg" to "СМГ","harpoon" to "Подводный гарпун","ammo_harpoon" to "Гарпунные стрелы","pickaxe" to "Железная кирка","knife_bone" to "Костяной нож","satchel" to "Сачель","ak47" to "АК-47","ammo_556" to "Патроны 5.56","rocket" to "Ракета","c4" to "Взрывчатка С4","windmill" to "Ветрогенератор","battery" to "Большой аккумулятор","gunpowder" to "Порох",
         "sulfur" to "Сера","charcoal" to "Древесный уголь","rifle_body" to "Корпус винтовки","smg_body" to "Корпус ПП","semi_body" to "Полуавтоматический корпус","sewing_kit" to "Швейный набор","sheet_metal" to "Листовой металл","rope" to "Верёвка","tarp" to "Брезент","tech_parts" to "Технические детали",
         "basic_blueprint_fragment" to "Фрагмент чертежа","advanced_blueprint_fragment" to "Продвинутый фрагмент чертежа","bed" to "Кровать","sleepingbag" to "Спальник","stash_small" to "Малый тайник","dropbox" to "Ящик для сброса"
     )
@@ -3000,7 +3000,7 @@ class MainActivity : Activity() {
         "metal_spring" -> "Пружина"
         "propanetank" -> "Баллон пропана"
         "bandage" -> "Бинт"
-        "bow" -> "Лук"
+        "bow" -> "Охотничий лук"
         "arrow" -> "Стрелы"
         else -> itemNames[id] ?: id
     }
