@@ -685,7 +685,6 @@ class MainActivity : Activity() {
         if (page == "island") {
             // Main-screen HUD: 44dp title row + 40dp update row = 84dp content height.
             header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(40)))
-            header.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
         } else if (page == "craft") {
             // Workbench tiers are listed vertically, matching the Base HUD text scale.
             val craftHub = LinearLayout(this).apply {
@@ -705,7 +704,10 @@ class MainActivity : Activity() {
             header.addView(craftHub, LinearLayout.LayoutParams(-1, dp(84)))
         }
         // Верхний хаб занимает одинаковую высоту на всех вкладках и уровнях убежища.
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(84)))
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(104)))
+        if (page == "island") {
+            root.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
+        }
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
