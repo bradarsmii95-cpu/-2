@@ -144,6 +144,7 @@ class MainActivity : Activity() {
             store = GameStore(this)
             loadBattleMessages()
             render()
+            CorrodePushRegistration.sync(this)
             checkForUpdates(silent = true)
         } catch (error: Throwable) {
             android.util.Log.e("OxideOffline", "Startup crash", error)
