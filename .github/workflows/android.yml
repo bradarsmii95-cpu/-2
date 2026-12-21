@@ -225,6 +225,7 @@ jobs:
                       break
           print(f"Installed {count} game icons")
           PY
+      # Source artwork is committed in app/src/main/assets; no intake branch is read by this workflow.
       - name: Apply gas mask to the existing inventory item
         run: |
           python - <<'PY'
