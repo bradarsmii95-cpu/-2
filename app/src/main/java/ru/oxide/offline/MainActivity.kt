@@ -494,8 +494,8 @@ class MainActivity : Activity() {
             this.text = cleanDisplayText(text)
             textSize = size
             setTextColor(color)
-            typeface = if (bold) primaryUiTypeface else descriptionTypeface
-            if (bold) setTypeface(primaryUiTypeface, Typeface.BOLD)
+            typeface = if (page == "island" || bold) primaryUiTypeface else descriptionTypeface
+            if (bold || page == "island") setTypeface(primaryUiTypeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
 
