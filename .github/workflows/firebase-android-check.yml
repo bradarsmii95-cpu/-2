@@ -7,6 +7,7 @@ on:
       - "app/**"
       - "*.gradle.kts"
       - "gradle/**"
+      - "backend/**"
       - ".github/workflows/firebase-android-check.yml"
   workflow_dispatch:
 
@@ -48,5 +49,18 @@ jobs:
           PY
       - name: Build debug APK
         run: |
-          chmod +x ./gradlew
           gradle --no-daemon :app:assembleDebug --stacktrace
+
+  backend-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install backend dependencies
+        run: npm install --no-audit --no-fund
+        working-directory: backend/functions
+      - name: Compile Firebase Functions
+        run: npm run build
+        working-directory: backend/functions
