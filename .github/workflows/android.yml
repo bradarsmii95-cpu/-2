@@ -159,6 +159,7 @@ jobs:
           for source_name, target_name in (
               ("rifle.semiauto.png", "icon_rifle_semiauto.webp"),
               ("pistol.revolver.png", "icon_pistol_revolver.webp"),
+              ("ammo.rocket.basic.png", "icon_ammo_rocket_basic.webp"),
           ):
               source = Path("app/src/main/assets/item_icons") / source_name
               if not source.is_file():
