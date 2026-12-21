@@ -304,7 +304,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 setAmountIn(db, "base_storage", oreKey, oreAvailable - oreNeeded)
             }
             db.execSQL("UPDATE $table SET wood_in=?, ore_type=?, ore_in=?, start_time=?, duration_seconds=?, is_burning=1 WHERE id=1",
-                arrayOf(woodNeeded, oreType, oreNeeded, System.currentTimeMillis() / 1000L, duration.coerceAtLeast(1)))
+                arrayOf<Any?>(woodNeeded, oreType, oreNeeded, System.currentTimeMillis() / 1000L, duration.coerceAtLeast(1)))
             db.setTransactionSuccessful()
             return actual
         } finally { db.endTransaction() }
@@ -849,7 +849,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 awardEventLoot(db, loot); hUntil = 0L; hHp = 0; shooting = 0L; lastShot = 0L
             } else if (readAmountFrom(db, "inventory", "ammo_556") <= 0) { shooting = 0L; hUntil = now + 180L }
         } else if (hUntil > 0L && shooting == 0L && now >= hUntil) { hUntil = 0L; hHp = 300 }
-        db.execSQL("UPDATE event_state SET airdrop_next_at=?, airdrop_active_until=?, airdrop_joined=?, heli_next_at=?, heli_active_until=?, heli_hp=?, heli_shooting=?, heli_last_shot_at=? WHERE id=1", arrayOf(aNext, aUntil, joined, hNext, hUntil, hHp, shooting, lastShot))
+        db.execSQL("UPDATE event_state SET airdrop_next_at=?, airdrop_active_until=?, airdrop_joined=?, heli_next_at=?, heli_active_until=?, heli_hp=?, heli_shooting=?, heli_last_shot_at=? WHERE id=1", arrayOf<Any?>(aNext, aUntil, joined, hNext, hUntil, hHp, shooting, lastShot))
     }
 
     fun eventsSnapshot(): EventSnapshot {
@@ -961,7 +961,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             if (researchCost > 0) setAmountIn(db, "base_storage", "scrap",
                 readAmountFrom(db, "base_storage", "scrap") - researchCost)
             db.execSQL("INSERT OR REPLACE INTO blueprints(item, unlocked_at) VALUES(?, ?)",
-                arrayOf(item, System.currentTimeMillis() / 1000L))
+                arrayOf<Any?>(item, System.currentTimeMillis() / 1000L))
             db.setTransactionSuccessful()
             return true
         } finally { db.endTransaction() }
@@ -1001,7 +1001,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         if (radtownStartedAt() > 0L || radDeadline() > now || farmStartedAt() > 0L || roadStartedAt() > 0L || underwaterStartedAt() > 0L || underwaterReadyAt() > now) return "busy"
         if (radtownReadyAt() > now) return "cooldown"
         if (amount("hazmat") <= 0) {
-            writableDatabase.execSQL("UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1", arrayOf(now + 10L, card))
+            writableDatabase.execSQL("UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1", arrayOf<Any?>(now + 10L, card))
             return "danger"
         }
         val db = writableDatabase
@@ -1010,7 +1010,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val available = readAmountFrom(db, "inventory", card)
             if (available <= 0) return "no_card"
             setAmountIn(db, "inventory", card, available - 1)
-            db.execSQL("UPDATE profile SET radtown_started_at=?, radtown_card=? WHERE id=1", arrayOf(now, card))
+            db.execSQL("UPDATE profile SET radtown_started_at=?, radtown_card=? WHERE id=1", arrayOf<Any?>(now, card))
             db.setTransactionSuccessful()
             return "started"
         } finally { db.endTransaction() }
