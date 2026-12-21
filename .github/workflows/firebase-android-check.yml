@@ -88,3 +88,17 @@ jobs:
       - name: Compile Firebase Functions
         run: npm run build
         working-directory: backend/functions
+
+  cloudflare-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Cloudflare Worker dependencies
+        run: npm install --no-audit --no-fund
+        working-directory: backend/cloudflare-worker
+      - name: Compile Cloudflare Worker
+        run: npm run build
+        working-directory: backend/cloudflare-worker
