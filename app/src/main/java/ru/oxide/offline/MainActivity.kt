@@ -2109,6 +2109,7 @@ class MainActivity : Activity() {
         "basic_blueprint_fragment" to "basicblueprintfragment",
         "advanced_blueprint_fragment" to "advancedblueprintfragment",
         "large_furnace" to "furnace_large", "rocket" to "ammo_rocket_basic", "revolver" to "pistol_semiauto",
+        "arrow" to "arrow", "ammo_pistol" to "ammo_pistol", "ammo_556" to "ammo_rifle",
         "c4" to "explosive_timed", "satchel" to "explosive_satchel",
         "molotov" to "grenade_molotov", "ak47" to "rifle_ak",
         "smg" to "smg_mp5", "medkit" to "largemedkit",
