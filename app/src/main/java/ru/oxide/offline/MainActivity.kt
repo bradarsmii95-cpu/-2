@@ -2910,7 +2910,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }
         if (battleMessages.isEmpty()) {
-            body.addView(technicalLabel("Боевых сообщений пока нет.", 13f, false, 0xFFB8C3C7.toInt()))
+            body.addView(technicalLabel("Оперативных сообщений пока нет.", 13f, false, 0xFFB8C3C7.toInt()))
         } else {
             battleMessages.forEachIndexed { index, entry ->
                 val (title, lines) = entry
@@ -2958,7 +2958,7 @@ class MainActivity : Activity() {
             isFillViewport = true
         }
         val dialog = AlertDialog.Builder(this)
-            .setCustomTitle(technicalLabel("СООБЩЕНИЯ · БОЕВЫЕ ОТЧЁТЫ", 14f, true, Color.WHITE))
+            .setCustomTitle(technicalLabel("СООБЩЕНИЯ · ОПЕРАТИВНЫЕ СВОДКИ", 14f, true, Color.WHITE))
             .setView(scroll)
             .setPositiveButton("ЗАКРЫТЬ", null)
             .create()
