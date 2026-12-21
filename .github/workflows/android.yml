@@ -158,6 +158,7 @@ jobs:
           # semi_rifle is the in-game "ПЭшка"; revolver is the pistol item.
           for source_name, target_name in (
               ("rifle.semiauto.png", "icon_rifle_semiauto.webp"),
+              ("pistol.semiauto.png", "icon_rifle_semiauto.webp"),
               ("pistol.revolver.png", "icon_pistol_revolver.webp"),
               ("ammo.rocket.basic.png", "icon_ammo_rocket_basic.webp"),
               ("smg.2.png", "icon_smg.webp"),
