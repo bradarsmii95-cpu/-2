@@ -1828,7 +1828,7 @@ class MainActivity : Activity() {
             if (large) {
                 addView(label("Партии: 500 или 1000 ед. · 1,8 сек. на единицу · одновременно с обычной печью", 11f, false, 0xFFB8D5D0.toInt()))
                 val furnaceGrid = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
-                fun largeFurnaceTile(title: String, iconKey: String, options: List<Triple<String, String, Int>>) {
+                fun largeFurnaceTile(title: String, iconKey: String, options: List<Triple<String, String, Int>>): View {
                     val tile = LinearLayout(this@MainActivity).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER
