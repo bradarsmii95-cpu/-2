@@ -269,6 +269,24 @@ jobs:
                   raise SystemExit(f"Failed to prepare armor icon: {target}")
               print(f"Applied {source_name} -> {target_name}")
           PY
+      # The existing diving_tank item resolves to the diving_suit drawable; no item ID or gameplay changes.
+      - name: Apply diving tank artwork to the existing inventory item
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          source = Path("app/src/main/assets/item_icons/diving.wetsuit.png")
+          target = Path("app/src/main/res/drawable-nodpi/icon_diving_suit.webp")
+          if not source.is_file():
+              raise SystemExit(f"Missing diving artwork: {source}")
+          image = Image.open(source).convert("RGBA")
+          image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+          target.parent.mkdir(parents=True, exist_ok=True)
+          image.save(target, "WEBP", quality=88, method=4)
+          if not target.is_file() or target.stat().st_size == 0:
+              raise SystemExit("Failed to prepare the diving tank icon")
+          print(f"Applied diving artwork to {target}")
+          PY
       - name: Cut full-resolution hazmat artwork into registered rig layers
         run: |
           python -m pip install --quiet Pillow
