@@ -7,8 +7,8 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.messaging.FirebaseMessaging
 
 /**
- * Links this installation to an anonymous Firebase player identity and
- * registers its current FCM token with the trusted callable backend.
+ * Keeps the existing FCM path available during migration.
+ * RuStore token registration is handled independently by CorrodeRuStorePushRegistration.
  */
 object CorrodePushRegistration {
     private const val TAG = "CorrodePush"
@@ -20,6 +20,7 @@ object CorrodePushRegistration {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled).apply()
+        CorrodeRuStorePushRegistration.setEnabled(appContext, enabled)
 
         if (enabled) {
             sync(appContext)
