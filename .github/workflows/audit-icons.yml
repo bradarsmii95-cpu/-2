@@ -1,4 +1,5 @@
 name: Audit game icon archives
+# Inventory run requested for CORRODE item-key and icon reconciliation.
 
 on:
   push:
