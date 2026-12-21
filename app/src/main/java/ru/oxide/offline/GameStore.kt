@@ -132,8 +132,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         db.execSQL("INSERT OR IGNORE INTO farm_scout_state (id) VALUES (1)")
     }
     private fun seedRaidNpcBases(db: SQLiteDatabase) {
-        val bases = listOf(Triple(1, "Антон", "wood"), Triple(2, "Беркут", "stone"), Triple(3, "Седой", "metal"), Triple(4, "Клык", "hqm"), Triple(5, "Шаман", "twig"), Triple(6, "Грач", "stone"))
-        bases.forEach { (id, name, tier) -> db.execSQL("INSERT OR IGNORE INTO raid_npc_bases (npc_id, nickname, base_tier, is_alive) VALUES (?, ?, ?, 1)", arrayOf(id, name, tier)) }
+        val bases: List<Triple<Int, String, String>> = listOf(Triple(1, "Антон", "wood"), Triple(2, "Беркут", "stone"), Triple(3, "Седой", "metal"), Triple(4, "Клык", "hqm"), Triple(5, "Шаман", "twig"), Triple(6, "Грач", "stone"))
+        bases.forEach { (id, name, tier) -> db.execSQL("INSERT OR IGNORE INTO raid_npc_bases (npc_id, nickname, base_tier, is_alive) VALUES (?, ?, ?, 1)", arrayOf<Any?>(id, name, tier)) }
     }
     data class RaidBaseRule(
     val tier: String,
@@ -182,7 +182,7 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
             val chance = listOf(5, 15, 30, 50)[nextCheckpoint - 1]
             db.execSQL(
                 "UPDATE farm_scout_state SET farm_started_at=?, last_checkpoint=?, found_this_farm=? WHERE id=1",
-                arrayOf(started, nextCheckpoint, if (currentTargetId != null) 1 else 0)
+                arrayOf<Any?>(started, nextCheckpoint, if (currentTargetId != null) 1 else 0)
             )
 
             // Вероятность применяется только к первому обнаружению базы в этой
@@ -227,12 +227,12 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
             if (oldSightings == 0) {
                 db.execSQL(
                     "INSERT INTO scouted_bases(npc_id,first_seen_at,last_seen_at,sightings,material_known) VALUES(?,?,?,?,0)",
-                    arrayOf(targetId, now, now, 1)
+                    arrayOf<Any?>(targetId, now, now, 1)
                 )
             } else {
                 db.execSQL(
                     "UPDATE scouted_bases SET last_seen_at=?, sightings=sightings+1, material_known=CASE WHEN sightings+1>=2 THEN 1 ELSE material_known END WHERE npc_id=?",
-                    arrayOf(now, targetId)
+                    arrayOf<Any?>(now, targetId)
                 )
             }
 
