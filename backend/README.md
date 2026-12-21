@@ -14,6 +14,8 @@ This folder contains the first server-side foundation for CORRODE push notificat
 
 This is infrastructure scaffolding, not a deployed service. It does not send real notifications until a Firebase project is configured and deployed, the Android app is connected to Firebase, and a trusted game-event source exists.
 
+**Billing requirement:** deploying Cloud Functions for Firebase requires the Firebase `Blaze` plan and a linked Cloud Billing account, even though Cloud Functions has a monthly no-cost usage tier. Build/deployment infrastructure and usage beyond free allowances can still incur charges. Do not enable billing until the project owner has reviewed the payment method, pricing, and budget alerts with an authorized adult/account owner.
+
 ## Setup
 
 1. Create a Firebase project and register an Android app using the exact Android application ID from the CORRODE Gradle configuration.
@@ -21,9 +23,9 @@ This is infrastructure scaffolding, not a deployed service. It does not send rea
 3. Create the Cloud Firestore database in `eur3` (Europe).
 4. Cloud Functions are configured for `europe-west1` (Belgium), within the Firestore European multi-region.
 5. Install Node.js 22, Firebase CLI, and dependencies in `functions`.
-6. Copy `.firebaserc.example` to `.firebaserc` and replace the project ID. Do not commit credentials or service-account JSON files.
-7. From this directory run `npm --prefix functions install`, then `npm --prefix functions run build`.
-8. Deploy with `firebase deploy --only functions,firestore:rules`.
+6. The repository's `.firebaserc` targets project `corrode-7483`; `.firebaserc.example` is retained as a template. Do not commit credentials or service-account JSON files.
+7. Install Node.js 22, Firebase CLI, and dependencies: `npm --prefix functions install`, then `npm --prefix functions run build`.
+8. Before deploying Cloud Functions, confirm the project is intentionally on the `Blaze` plan with billing safeguards configured. From this directory, deploy with `firebase deploy --only functions,firestore:rules`.
 
 ## Security notes
 
