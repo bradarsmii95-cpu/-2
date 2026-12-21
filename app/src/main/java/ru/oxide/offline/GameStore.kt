@@ -19,7 +19,7 @@ data class FurnaceSnapshot(
     val secondsLeft: Long get() = (finishAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)
 }
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 13) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 14) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
@@ -29,6 +29,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         db.execSQL("CREATE TABLE large_furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("INSERT INTO large_furnace_state (id) VALUES (1)")
         db.execSQL("CREATE TABLE event_state (id INTEGER PRIMARY KEY CHECK(id=1), airdrop_next_at INTEGER NOT NULL, airdrop_active_until INTEGER NOT NULL DEFAULT 0, airdrop_joined INTEGER NOT NULL DEFAULT 0, heli_next_at INTEGER NOT NULL, heli_active_until INTEGER NOT NULL DEFAULT 0, heli_hp INTEGER NOT NULL DEFAULT 300, heli_shooting INTEGER NOT NULL DEFAULT 0, heli_last_shot_at INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE pending_event_loot (event TEXT NOT NULL, item TEXT NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY(event, item))")
         val eventNow = System.currentTimeMillis() / 1000L
         db.execSQL("INSERT INTO event_state (id, airdrop_next_at, heli_next_at) VALUES (1, ?, ?)", arrayOf(eventNow + 5 * 3600L, eventNow + 6 * 3600L))
         db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, has_furnace INTEGER NOT NULL DEFAULT 0, has_large_furnace INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT, underwater_started_at INTEGER NOT NULL DEFAULT 0, underwater_ready_at INTEGER NOT NULL DEFAULT 0)");
@@ -39,6 +40,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 14) {
+            db.execSQL("CREATE TABLE pending_event_loot (event TEXT NOT NULL, item TEXT NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY(event, item))")
+        }
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE profile ADD COLUMN farm_started_at INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE profile ADD COLUMN pickaxe_key TEXT")
@@ -794,8 +798,41 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
     }
 
-    private fun awardEventLoot(db: SQLiteDatabase, loot: Map<String, Int>) {
-        loot.forEach { (item, count) -> setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + count) }
+    private fun awardEventLoot(db: SQLiteDatabase, loot: Map<String, Int>, event: String) {
+        loot.forEach { (item, count) ->
+            setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + count)
+            val previous = db.rawQuery(
+                "SELECT amount FROM pending_event_loot WHERE event=? AND item=?",
+                arrayOf(event, item)
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+            db.insertWithOnConflict("pending_event_loot", null, ContentValues().apply {
+                put("event", event)
+                put("item", item)
+                put("amount", previous + count)
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+    }
+
+    /** Returns and clears event rewards that have not yet been shown to the player. */
+    fun takePendingEventLoot(): Map<String, Map<String, Int>> {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val result = linkedMapOf<String, MutableMap<String, Int>>()
+            db.rawQuery("SELECT event, item, amount FROM pending_event_loot ORDER BY event, item", null).use { c ->
+                while (c.moveToNext()) {
+                    val event = c.getString(0)
+                    val item = c.getString(1)
+                    val amount = c.getInt(2)
+                    result.getOrPut(event) { linkedMapOf() }[item] = amount
+                }
+            }
+            db.delete("pending_event_loot", null, null)
+            db.setTransactionSuccessful()
+            return result.mapValues { it.value.toMap() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun rollAirdropLoot(): Map<String, Int> {
@@ -837,7 +874,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         var aNext = state[0]; var aUntil = state[1]; var joined = state[2]
         var hNext = state[3]; var hUntil = state[4]; var hHp = state[5].toInt(); var shooting = state[6]; var lastShot = state[7]
         if (aUntil == 0L && now >= aNext) { aUntil = now + 300L; aNext = now + 5 * 3600L; joined = 0L }
-        else if (aUntil > 0L && now >= aUntil) { if (joined == 1L) awardEventLoot(db, rollAirdropLoot()); aUntil = 0L; joined = 0L }
+        else if (aUntil > 0L && now >= aUntil) { if (joined == 1L) awardEventLoot(db, rollAirdropLoot(), "airdrop"); aUntil = 0L; joined = 0L }
         if (hUntil == 0L && now >= hNext) { hUntil = now + 600L; hNext = now + 6 * 3600L; hHp = 300; shooting = 0L; lastShot = 0L }
         else if (hUntil > 0L && now >= hUntil) { hUntil = 0L; hHp = 300; shooting = 0L; lastShot = 0L }
         else if (hUntil > 0L && shooting == 1L && now - lastShot >= 3L) {
@@ -847,7 +884,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             if (hHp <= 0) {
                 val loot = linkedMapOf("scrap" to Random.nextInt(300, 601), "hqm" to Random.nextInt(150, 251), "ammo_556" to Random.nextInt(100, 201), (if (Random.nextDouble() < 0.5) "rocket" else "c4") to 1)
                 if (Random.nextDouble() < 0.5) loot["turret"] = 1
-                awardEventLoot(db, loot); hUntil = 0L; hHp = 0; shooting = 0L; lastShot = 0L
+                awardEventLoot(db, loot, "helicopter"); hUntil = 0L; hHp = 0; shooting = 0L; lastShot = 0L
             } else if (readAmountFrom(db, "inventory", "ammo_556") <= 0) { shooting = 0L; lastShot = 0L }
         }
         db.execSQL("UPDATE event_state SET airdrop_next_at=?, airdrop_active_until=?, airdrop_joined=?, heli_next_at=?, heli_active_until=?, heli_hp=?, heli_shooting=?, heli_last_shot_at=? WHERE id=1", arrayOf<Any?>(aNext, aUntil, joined, hNext, hUntil, hHp, shooting, lastShot))
