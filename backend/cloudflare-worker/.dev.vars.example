@@ -1,6 +1,0 @@
-# Copy these values into Cloudflare Worker secrets/environment settings.
-# Never commit real values or paste private keys into chat.
-FIREBASE_WEB_API_KEY=your_firebase_web_api_key
-GOOGLE_SERVICE_ACCOUNT_EMAIL=service-account@corrode-7483.iam.gserviceaccount.com
-GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nREPLACE_WITH_PRIVATE_KEY\n-----END PRIVATE KEY-----"
-CORRODE_ADMIN_TOKEN=generate_a_long_random_secret
