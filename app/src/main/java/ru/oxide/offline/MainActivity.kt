@@ -127,12 +127,8 @@ class MainActivity : Activity() {
             if (::store.isInitialized && page == "island") {
                 val event = store.eventsSnapshot()
                 store.takePendingEventLoot().forEach { (eventKey, loot) ->
-                    val title = when (eventKey) {
-                        "airdrop" -> "✈️ НАГРАДА ЗА АИРДРОП"
-                        "helicopter" -> "🚁 ТРОФЕИ С ВЕРТОЛЁТА"
-                        else -> "НАГРАДА СОБЫТИЯ"
-                    }
-                    showBattleLootCard(loot, emptyMap(), title, "ПОЛУЧИЛ")
+                    // Награда уже лежит в рюкзаке; показываем её общей боковой лентой.
+                    showLootFeed(loot)
                 }
                 val now = System.currentTimeMillis() / 1000L
                 val dropActive = event.airdropActiveUntil > now
@@ -1276,12 +1272,12 @@ class MainActivity : Activity() {
         addAdminAction("ВЫЗВАТЬ ДРОП") {
             val loot = store.adminAirdrop()
             render()
-            showBattleLootCard(loot, emptyMap(), "✈️ НАГРАДА ЗА АИРДРОП", "ПОЛУЧИЛ")
+            showLootFeed(loot)
         }
         addAdminAction("ВЫЗВАТЬ ВЕРТОЛЁТ") {
             val loot = store.adminHelicopter()
             render()
-            showBattleLootCard(loot, emptyMap(), "🚁 ТРОФЕИ С ВЕРТОЛЁТА", "ПОЛУЧИЛ")
+            showLootFeed(loot)
         }
         addAdminAction("ВЫДАТЬ БОЛЬШУЮ ПЕЧЬ") {
             store.add("large_furnace", 1)
@@ -3057,9 +3053,9 @@ class MainActivity : Activity() {
         dialog.setOnDismissListener {
             try { if (player.isPlaying) player.stop() } catch (_: Exception) {}
             player.release()
-            if (lootGained.isNotEmpty() || lootLost.isNotEmpty()) {
-                showBattleLootCard(lootGained, lootLost)
-            }
+            // Карточка нужна только для потерь. Полученная добыча идёт в боковую ленту.
+            if (lootLost.isNotEmpty()) showBattleLootCard(emptyMap(), lootLost)
+            if (lootGained.isNotEmpty()) showLootFeed(lootGained)
         }
         dialog.setOnShowListener {
             val windowWidth = (resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(280))
