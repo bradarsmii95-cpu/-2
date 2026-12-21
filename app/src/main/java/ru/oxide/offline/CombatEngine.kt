@@ -134,7 +134,7 @@ object CombatEngine {
                 else -> 0.55
             }
             val weaponName = when (weapon) {
-                "bow" -> "из лука"
+                "bow" -> "из охотничьего лука"
                 "revolver" -> "из револьвера"
                 "smg" -> "из СМГ"
                 "ak47" -> "из АК-47"
