@@ -85,7 +85,7 @@ class MainActivity : Activity() {
             if (::store.isInitialized && page == "island") {
                 val now = System.currentTimeMillis() / 1000L
                 val farmStarted = store.farmStartedAt()
-                store.processFarmScoutingTick()?.let { notice -> toast(notice.message) }
+                store.processFarmScoutingTick()
                 val roadStarted = store.roadStartedAt()
                 val radtownStarted = store.radtownStartedAt()
                 val underwaterStarted = store.underwaterStartedAt()
@@ -704,7 +704,8 @@ class MainActivity : Activity() {
             }
             header.addView(craftHub, LinearLayout.LayoutParams(-1, dp(84)))
         }
-        root.addView(header)
+        // Верхний хаб занимает одинаковую высоту на всех вкладках и уровнях убежища.
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(84)))
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -997,13 +998,25 @@ class MainActivity : Activity() {
             "Фарм" -> {
                 // Перед возвратом обработать все уже наступившие точки разведки,
                 // даже если приложение было закрыто в момент их наступления.
-                while (true) {
-                    val scoutingNotice = store.processFarmScoutingTick() ?: break
-                    toast(scoutingNotice.message)
-                }
+                while (store.processFarmScoutingTick() != null) { /* обработать пропущенные контрольные точки */ }
+                val scouting = store.farmScoutingReport()
                 val loot = store.claimFarm()
                 render()
                 if (store.farmStartedAt() == 0L) {
+                    val reportLines = buildList {
+                        add("Контрольных точек разведки пройдено: ${scouting.checkpoints}/4.")
+                        val target = scouting.target
+                        if (target == null) {
+                            add("Маршрут прошёл без визуального контакта с чужими постройками.")
+                            add("Разведданных для штаба пока нет. В следующий выход стоит сменить маршрут.")
+                        } else {
+                            add("Объект наблюдения: ${target.nickname}.")
+                            add("Повторных визуальных контактов: ${target.sightings}.")
+                            add(if (target.baseTier != null) "Материал стен определён: ${baseName(target.baseTier)}." else "Материал стен пока скрыт — требуется повторное наблюдение.")
+                            add(if (target.isAlive) "По последним данным, база ещё активна." else "По последним данным, объект больше не активен.")
+                        }
+                    }
+                    addBattleMessage("РАЗВЕДСВОДКА · ВОЗВРАЩЕНИЕ С ФАРМА", reportLines)
                     toast("🏠 Комфорт базы: здоровье восстановлено до 100%")
                     if (loot.isNotEmpty()) showLootFeed(loot)
                 } else toast("Вылазка ещё не завершена")
@@ -2866,6 +2879,14 @@ class MainActivity : Activity() {
             .apply()
     }
 
+    private fun addBattleMessage(title: String, lines: List<String>) {
+        battleMessages.add(0, title to lines.toList())
+        while (battleMessages.size > 10) battleMessages.removeAt(battleMessages.lastIndex)
+        unreadBattleMessages = (unreadBattleMessages + 1).coerceAtMost(battleMessages.size)
+        saveBattleMessages()
+        updateBattleMessageNotice()
+    }
+
     private fun updateBattleMessageNotice() {
         val notice = messageNotice ?: return
         notice.text = "✉"
@@ -2955,11 +2976,7 @@ class MainActivity : Activity() {
         lootLost: Map<String, Int> = emptyMap()
     ) {
         // Полный боевой журнал сохраняется в карточке сообщений; на экране боя остаётся только видео.
-        battleMessages.add(0, title to battleLog.toList())
-        while (battleMessages.size > 10) battleMessages.removeAt(battleMessages.lastIndex)
-        unreadBattleMessages = (unreadBattleMessages + 1).coerceAtMost(battleMessages.size)
-        saveBattleMessages()
-        updateBattleMessageNotice()
+        addBattleMessage(title, battleLog)
 
         val videoFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {

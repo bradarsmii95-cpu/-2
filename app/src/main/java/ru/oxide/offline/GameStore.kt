@@ -145,6 +145,26 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
 data class RaidTarget(val nickname: String, val baseTier: String?, val sightings: Int, val isAlive: Boolean)
     data class FarmScoutNotice(val checkpoint: Int, val chancePercent: Int, val message: String, val target: RaidTarget?)
+    data class FarmScoutingReport(val checkpoints: Int, val target: RaidTarget?)
+
+    fun farmScoutingReport(): FarmScoutingReport {
+        val db = readableDatabase
+        val state = db.rawQuery(
+            "SELECT last_checkpoint, current_target_npc_id FROM farm_scout_state WHERE id=1", null
+        ).use { c ->
+            if (c.moveToFirst()) c.getInt(0) to (if (c.isNull(1)) null else c.getInt(1)) else 0 to null
+        }
+        val target = state.second?.let { npcId ->
+            db.rawQuery(
+                "SELECT n.nickname, CASE WHEN s.material_known=1 THEN n.base_tier ELSE NULL END, s.sightings, n.is_alive FROM scouted_bases s JOIN raid_npc_bases n ON n.npc_id=s.npc_id WHERE n.npc_id=?",
+                arrayOf(npcId.toString())
+            ).use { c ->
+                if (c.moveToFirst()) RaidTarget(c.getString(0), c.getString(1), c.getInt(2), c.getInt(3) == 1) else null
+            }
+        }
+        return FarmScoutingReport(state.first.coerceIn(0, 4), target)
+    }
+
     fun raidTargets(): List<RaidTarget> {
         val rows = mutableListOf<RaidTarget>()
         readableDatabase.rawQuery("SELECT n.nickname, CASE WHEN s.material_known=1 THEN n.base_tier ELSE NULL END, s.sightings, n.is_alive FROM scouted_bases s JOIN raid_npc_bases n ON n.npc_id=s.npc_id ORDER BY s.last_seen_at DESC", null).use { c -> while (c.moveToNext()) rows.add(RaidTarget(c.getString(0), c.getString(1), c.getInt(2), c.getInt(3)==1)) }
