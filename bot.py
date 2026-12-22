@@ -2603,7 +2603,7 @@ def show_raid_menu(uid, chat_id, message_id=None, is_edit=False, thread_id=None)
             "• Железная база (1000 HP) ➔ 27x Сачелей / 8x Ракет / 4x С4\n"
             "• МВК-бункер (2000 HP) ➔ 53x Сачелей / 15x Ракет / 8x С4\n"
             "<i>💡 Можно использовать комбинированный урон разной взрывчатки из рюкзака!</i>\n\n"
-            "<i>При успешном рейде ты выносишь ровно 50% всех запасов сундука жертвы!</i>"
+            "<i>При оффлайн-рейде ты забираешь 50% содержимого рюкзака защитника; при победе в бою — весь его рюкзак!</i>"
         )
         markup = types.InlineKeyboardMarkup(row_width=1)
         for t in targets:
@@ -3437,7 +3437,7 @@ def build_rules_message(page=1):
         return (
             "📜 <b>ПРАВИЛА И РУКОВОДСТВО ОСТРОВА RUST (Часть 2/2):</b>\n\n"
             "🏰 <b>5. БАЗА, ТУРЕЛЬ И РЕЙДЫ:</b>\n"
-            "• Твоя хата защищает сундук. Не забывай <b>заправлять шкаф</b> ресурсами из рюкзака в меню «Моя база», иначе стены сгниют!\n"
+            "• Твоя хата защищает базу. Не забывай <b>заправлять шкаф</b> ресурсами из рюкзака в меню «Моя база», иначе стены сгниют!\n"
             "• Улучшай тир стен: Дерево ➔ Камень ➔ Металл ➔ МВК-бункер.\n"
             "• 🗺 <b>Разведка баз перед рейдом:</b> чужие базы больше не видны в списке рейдов по умолчанию! Чтобы нанести базу врага на карту, отправляйся на <b>⛏ Фарм ресурсов</b> (до 1 ч). Возможность обнаружить дом появляется сразу со старта (<b>10%</b>), а затем каждые 15 минут в поле: 15 мин. — <b>15%</b>, 30 мин. — <b>25%</b>, 45 мин. — <b>40%</b>, 60 мин. — <b>50%</b>. Можно наткнуться и на уже известную базу — тогда ты обновляешь разведданные!\n"
             "• Для рейда разведанных стен нужна взрывчатка (урон по ХП стен: Дерево 250 HP, Камень 500 HP, Металл 1000 HP, МВК 2000 HP). Каждая единица взрывчатки наносит фиксированный урон: С4 — 250 HP, Ракета — 135 HP, Сачель — 38 HP, Молотов — 84 HP (по дереву). Можно рейдить как одним типом взрывчатки, так и комбинировать разные виды!\n"
@@ -3968,7 +3968,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
                 "🏭 <b>БОЛЬШАЯ ПЕЧЬ ДЛЯ МАССОВОЙ ПЛАВКИ</b>\n\n"
                 "Вместимость: огромные партии по <b>500</b> и <b>1000</b> единиц руды!\n"
                 "⏱ <i>Скорость плавки: 1.8 сек. на 1 руду (15 мин. на 500 шт., 30 мин. на 1000 шт.)</i>\n\n"
-                f"📦 <b>Твои ресурсы на складе базы:</b>\n"
+                f"📦 <b>Твои ресурсы в едином рюкзаке:</b>\n"
                 f"• 🪵 Дерево: <b>{wood_cnt}</b>\n"
                 f"• 🪨 Жел. руда: <b>{ore_m}</b> | Серная руда: <b>{ore_s}</b> | МВК руда: <b>{ore_h}</b>\n\n"
                 "<b>Выбери загрузку Большой печи:</b>"
@@ -4017,7 +4017,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
 
         ready_slots = [s for s in (1, 2) if slots_info[s]["status"] == "ready"]
         if len(ready_slots) == 2:
-            markup.add(types.InlineKeyboardButton("📥 Забрать со ВСЕХ печей (в сундук)", callback_data="collect_large_furnace_all"))
+            markup.add(types.InlineKeyboardButton("📥 Забрать со ВСЕХ печей (в рюкзак)", callback_data="collect_large_furnace_all"))
         elif len(ready_slots) == 1:
             rs = ready_slots[0]
             markup.add(types.InlineKeyboardButton(f"📥 Забрать из Печи №{rs} ({slots_info[rs]['data']['ore_type']})", callback_data=f"collect_large_furnace_{rs}"))
@@ -4399,7 +4399,7 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, "Эта кирка уже в руках!")
             return
 
-        # Если берём новую кирку — проверяем наличие на складе и забираем 1 шт
+        # Если берём новую кирку — проверяем наличие в рюкзаке и забираем 1 шт
         if new_val:
             c.execute("SELECT count FROM backpack WHERE user_id = ? AND item_id = ?", (uid, new_val))
             st_row = c.fetchone()
@@ -4455,7 +4455,7 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, "Этот нож уже выбран!")
             return
 
-        # Если берём новый нож — проверяем наличие на складе и забираем 1 шт
+        # Если берём новый нож — проверяем наличие в рюкзаке и забираем 1 шт
         if new_val:
             c.execute("SELECT count FROM backpack WHERE user_id = ? AND item_id = ?", (uid, new_val))
             st_row = c.fetchone()
@@ -4664,7 +4664,7 @@ def on_callback_query(call):
             conn.close()
             bot.answer_callback_query(
                 call.id, 
-                "❌ У тебя нет винтовочных патронов 5.56 в инвентаре! Возьми их из сундука базы («Инвентарь» ➔ «Боеприпасы»).", 
+                "❌ У тебя нет винтовочных патронов 5.56 в инвентаре! Найди их в рюкзаке или скрафти в меню крафта.", 
                 show_alert=True
             )
             return
@@ -5049,7 +5049,7 @@ def on_callback_query(call):
         markup = types.InlineKeyboardMarkup(row_width=2)
         markup.add(
             types.InlineKeyboardButton("⛏ Фармить ещё", callback_data="menu_excursions"),
-            types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_inventory"),
+            types.InlineKeyboardButton("📦 Открыть рюкзак", callback_data="menu_inventory"),
             types.InlineKeyboardButton("🏰 Моя база", callback_data="menu_base")
         )
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=True)
@@ -5206,7 +5206,7 @@ def on_callback_query(call):
                     pass
         return
 
-    # 6. Меню склада
+    # 6. Меню рюкзака
     if call.data == "menu_chest":
         conn = database.get_connection()
         c = conn.cursor()
@@ -5262,11 +5262,11 @@ def on_callback_query(call):
         # Сколько есть в рюкзаке
         available = get_backpack_item(uid, res_name)
         if available <= 0:
-            bot.answer_callback_query(call.id, f"❌ На складе нет ресурса {res_name} для заправки шкафа! Иди на фарм.", show_alert=True)
+            bot.answer_callback_query(call.id, f"❌ В рюкзаке нет ресурса {res_name} для заправки шкафа! Отправляйся за добычей.", show_alert=True)
             return
             
         to_add = min(available, max_res)
-        # Списываем со склада
+        # Списываем из рюкзака
         add_backpack_item(uid, res_name, -to_add)
         
         # Начисляем время (макс 24ч для дерева/камня/железа, 48ч для МВК)
@@ -5384,7 +5384,7 @@ def on_callback_query(call):
             try:
                 bot.answer_callback_query(
                     call.id,
-                    f"❌ Не хватает компонентов для питания турели!\n\nДля подключения требуются ВСЕ 3 компонента на складе:\n{missing_text}\n\nСкрафти электрику в меню «🔨 Крафт» ➔ «⚡ Электрика»!",
+                    f"❌ Не хватает компонентов для питания турели!\n\nДля подключения требуются ВСЕ 3 компонента в рюкзаке:\n{missing_text}\n\nСкрафти электрику в меню «🔨 Крафт» ➔ «⚡ Электрика»!",
                     show_alert=True
                 )
             except Exception:
@@ -5860,7 +5860,7 @@ def on_callback_query(call):
         markup = types.InlineKeyboardMarkup(row_width=2)
         markup.add(
             types.InlineKeyboardButton("🔥 Плавить ещё", callback_data="menu_furnace"),
-            types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_inventory"),
+            types.InlineKeyboardButton("📦 Открыть рюкзак", callback_data="menu_inventory"),
             types.InlineKeyboardButton("🔨 Меню крафта", callback_data="menu_craft"),
             types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
         )
@@ -6901,7 +6901,7 @@ def background_ticker():
                     markup.add(types.InlineKeyboardButton("💣 Штаб рейдов (/raid)", callback_data="menu_raid"))
                 markup.add(
                     types.InlineKeyboardButton("⛏ Фармить ещё", callback_data="menu_excursions"),
-                    types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_inventory"),
+                    types.InlineKeyboardButton("📦 Открыть рюкзак", callback_data="menu_inventory"),
                     types.InlineKeyboardButton("🏰 Моя база", callback_data="menu_base")
                 )
                 try:
@@ -7030,7 +7030,7 @@ def background_ticker():
                             f"Рейдер <b>{att_name}</b> попытался взорвать стены базы <b>{def_name}</b> ({t_name}), пока хозяин спал.\n"
                             f"Но автоматическая турель зафиксировала движение датчиками и срезала рейдера шквальным огнём 5.56 мм!\n\n"
                             f"💀 Рейдер уничтожен на пороге базы, вся взрывчатка сгорела!\n"
-                            f"Сундук и ресурсы базы в полной безопасности.{broken_note}"
+                            f"Рюкзак защитника в безопасности.{broken_note}"
                         )
                         if r["chat_id"] and r["chat_id"] < 0:
                             try:
@@ -7248,7 +7248,7 @@ def background_ticker():
                     winner_uid = current_champ_uid
                     award_airdrop(winner_uid)
                     
-                    # Переносим все собранные добыча со всех погибших на склад победителя
+                    # Переносим всю добычу из рюкзаков проигравших победителю
                     for item_id, count in all_trophies_items:
                         add_backpack_item(winner_uid, item_id, count, conn=conn)
 
