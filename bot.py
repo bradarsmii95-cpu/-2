@@ -2353,10 +2353,7 @@ def transfer_half_storage(victim_id, looter_id, conn):
         stolen = max(1, count // 2) if count > 1 else (1 if random.random() < 0.5 else 0)
         if stolen > 0:
             c.execute("UPDATE storage SET count = count - ? WHERE user_id = ? AND item_id = ?", (stolen, victim_id, item_id))
-            c.execute("""
-            INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-            ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-            """, (looter_id, item_id, stolen, stolen))
+            add_backpack_item(looter_id, item_id, stolen, conn=conn)
             name_info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {name_info[0]}: <b>+{stolen}</b>")
     return "\n".join(loot_report) if loot_report else "<i>На складе было пусто!</i>"
@@ -7092,7 +7089,7 @@ def background_ticker():
                     f"💥 <b>ОФФЛАЙН-РЕЙД ЗАВЕРШЁН! СТЕНА ВЗОРВАНА!</b>\n\n"
                     f"База игрока <b>{def_name}</b> ({t_name}) пала!\n"
                     f"Хозяин спал и не вышел на защиту ворот. Рейдер <b>{att_name}</b> подорвал стены и вынес 50% сундука:{turret_bait_note}\n\n"
-                    f"🏆 <b>Вынесенный лут:</b>\n{loot_str}\n\n"
+                    f"🏆 <b>Добыча, помещённая в рюкзак:</b>\n{loot_str}\n\n"
                     f"🛡 <i>База переведена в режим защитного щита на 24 часа (до починки стен).</i>"
                 )
                 if r["chat_id"] and r["chat_id"] < 0:
