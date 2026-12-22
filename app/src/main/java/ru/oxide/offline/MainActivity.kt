@@ -3507,7 +3507,8 @@ class MainActivity : Activity() {
                     .setPositiveButton("Выбрать файл") { _, _ ->
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "application/octet-stream"
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/x-sqlite3", "application/vnd.sqlite3"))
                         }
                         startActivityForResult(intent, databaseImportRequest)
                     }
@@ -3522,7 +3523,7 @@ class MainActivity : Activity() {
         addVolumeControl("Звуки действий", "action_sounds_volume", effectsValue)
         AlertDialog.Builder(this)
             .setTitle("Настройки")
-            .setView(layout)
+            .setView(ScrollView(this).apply { addView(layout) })
             .setPositiveButton("Готово", null)
             .show()
     }
