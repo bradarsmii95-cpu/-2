@@ -57,4 +57,4 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Compile Kotlin release sources without producing an APK
-        run: gradle --no-daemon --stacktrace compileReleaseKotlin compileReleaseAndroidTestKotlin
+        run: gradle --no-daemon --stacktrace compileReleaseKotlin compileDebugAndroidTestKotlin
