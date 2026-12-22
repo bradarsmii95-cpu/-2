@@ -46,6 +46,7 @@ internal object BackpackCatalog {
         id.startsWith("ammo_") || id == "arrow" -> "ammo"
         id in setOf("molotov", "satchel", "rocket", "c4") -> "explosive"
         id.startsWith("keycard_") -> "keycard"
+        id in setOf("windmill", "battery", "turret", "large_furnace") -> "base_component"
         else -> "resource"
     }
 
