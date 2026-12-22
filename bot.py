@@ -1662,16 +1662,8 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
 
     # Начисляем победителю +1 фраг и обновляем HP/патроны
     c.execute("""
-    UPDATE players SET 
-        pvp_kills = pvp_kills + 1,
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(1, winner_fin["hp"]),
-        winner_fin.get("ammo_arrows", 0), winner_fin.get("ammo_pistol", 0), winner_fin.get("ammo_rifle", 0),
-        winner_fin.get("bandages", 0), winner_fin.get("syringes", 0),
-        winner_uid
-    ))
+    UPDATE players SET pvp_kills = pvp_kills + 1, hp = ? WHERE user_id = ?
+    """, (max(1, winner_fin["hp"]), winner_uid))
 
     # Проигравший погибает, спавнится голым на базе
     c.execute("""
@@ -1894,16 +1886,8 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
 
         # Начисляем победителю +1 фраг и обновляем HP/гарпуны/медицину
         c.execute("""
-        UPDATE players SET 
-            pvp_kills = pvp_kills + 1,
-            hp = ?, pocket_harpoon = ?, pocket_bandages = ?, pocket_syringes = ?
-        WHERE user_id = ?
-        """, (
-            max(1, winner_fin["hp"]),
-            winner_fin.get("ammo_harpoon", 0),
-            winner_fin.get("bandages", 0), winner_fin.get("syringes", 0),
-            winner_uid
-        ))
+        UPDATE players SET pvp_kills = pvp_kills + 1, hp = ? WHERE user_id = ?
+        """, (max(1, winner_fin["hp"]), winner_uid))
 
         # Проигравший погибает, спавнится голым на базе
         c.execute("""
@@ -7219,15 +7203,8 @@ def background_ticker():
 
                         # Победителю дуэли сохраняем остаток HP и патронов на следующий раунд
                         c.execute("""
-                        UPDATE players SET 
-                            hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-                        WHERE user_id = ?
-                        """, (
-                            max(1, winner_fin["hp"]),
-                            winner_fin.get("ammo_arrows", 0), winner_fin.get("ammo_pistol", 0), winner_fin.get("ammo_rifle", 0),
-                            winner_fin.get("bandages", 0), winner_fin.get("syringes", 0),
-                            winner_row["user_id"]
-                        ))
+                        UPDATE players SET hp = ? WHERE user_id = ?
+                        """, (max(1, winner_fin["hp"]), winner_row["user_id"]))
 
                         # Проигравший ПОГИБАЕТ: раздеваем до голого и переносим снаряжение
                         loser_uid = loser_row["user_id"]
