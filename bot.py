@@ -2710,6 +2710,7 @@ def handle_raid_defense(uid, raid_id, call):
     UPDATE players SET hp = ? WHERE user_id = ?
     """, (max(0, def_fin["hp"]) if winner == "defender" else 100, defender_id))
 
+    trophies = []
     if winner == "defender":
         # Хозяин отбил рейд!
         # Рейдер attacker_id погибает: раздеваем до голого и переносим его добыча хозяину
