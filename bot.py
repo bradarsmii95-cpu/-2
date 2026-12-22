@@ -446,11 +446,9 @@ def get_or_create_player(user_id, username, first_name):
         # Новый игрок: спавн на пляже голым с камнем и кулаками
         c.execute("""
         INSERT INTO players (
-            user_id, username, first_name, hp, equipped_weapon, equipped_armor,
-            pocket_arrows, pocket_harpoon, pocket_pistol_ammo, pocket_rifle_ammo, pocket_bandages, pocket_syringes,
-            base_tier, cabinet_res, cabinet_paid_until, is_decaying,
-            workbench_level, has_furnace, created_at, last_action
-        ) VALUES (?, ?, ?, 100, NULL, 'naked', 0, 0, 0, 0, 0, 0, 'wood', 240, ?, 0, 0, 0, ?, ?)
+            user_id, username, first_name, hp, base_tier, cabinet_res, cabinet_paid_until,
+            is_decaying, workbench_level, has_furnace, created_at, last_action
+        ) VALUES (?, ?, ?, 100, 'wood', 240, ?, 0, 0, 0, ?, ?)
         """, (user_id, username or "", first_name or "Выживший", now + 24*3600, now, now))
         conn.commit()
         
