@@ -4183,7 +4183,7 @@ def render_craft_ammo_menu(uid):
     wb_lvl = p["workbench_level"]
     user_bps = database.get_user_blueprints(uid)
     text = (
-        f"🧨 <b>КРАФТ ПАТРОНОВ И ПОРОХА (Твой Верстак: Т{wb_lvl})</b>\n\n"
+        f"🧨 <b>КРАФТ ПАТРОНОВ И ПОРОХА ИЗ РЕСУРСОВ РЮКЗАКАА (Твой Верстак: Т{wb_lvl})</b>\n\n"
         "<i>Выбирай разовый крафт (+10 шт.) или жми «⚡ НА ВСЁ», чтобы изготовить максимум за один клик!</i>\n\n"
     )
     markup = types.InlineKeyboardMarkup(row_width=2)
@@ -4235,7 +4235,7 @@ def render_craft_ammo_menu(uid):
         elif max_batches == 1:
             markup.add(types.InlineKeyboardButton(f"🔨 {short_name} (+10 шт.)", callback_data=f"do_craft_am_{am_key}"))
         else:
-            markup.add(types.InlineKeyboardButton(f"❌ {short_name} (Мало ресурсов)", callback_data="menu_chest"))
+            markup.add(types.InlineKeyboardButton(f"❌ {short_name} (Мало ресурсов)", callback_data="menu_inventory"))
 
     markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
     return text, markup
