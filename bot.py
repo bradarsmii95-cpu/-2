@@ -3427,8 +3427,8 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
     text = (
         f"🏰 <b>Твоя база: {tier_info['name']}</b>\n\n"
         f"❤️ Здоровье: <b>{p['hp']} / 100 HP</b> {hp_status}\n"
-        f"🔫 В руках: <b>{config.WEAPONS.get(p['equipped_weapon'], {}).get('name', '🪨 Булыжник и кулаки 👊')}</b>\n"
-        f"🛡 Броня: <b>{get_armor_info(p['equipped_armor']).get('name', 'Голышом')}</b>\n"
+        f"🔫 В руках: <b>{config.WEAPONS.get(get_backpack_weapon(uid), {}).get('name', '🪨 Булыжник и кулаки 👊')}</b>\n"
+        f"🛡 Броня: <b>{get_armor_info(get_backpack_armor(uid)).get('name', 'Голышом')}</b>\n"
         f"🛠 Верстак: <b>{wb_text}</b>\n"
         f"🔥 Печь: <b>{furnace_text}</b>\n"
         f"{'🏭 Большие печи' if has_large_furnace > 1 else '🏭 Большая печь'}: <b>{large_furnace_text}</b>\n"
@@ -5117,8 +5117,8 @@ def on_callback_query(call):
             duration = config.EXCURSIONS["farm"]["duration"]
             finish_time = now + duration
             c.execute("""
-            INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack, last_scout_checkpoint)
-            VALUES (?, 'farm', NULL, ?, ?, ?, ?, '{}', 0)
+            INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, last_scout_checkpoint)
+            VALUES (?, 'farm', NULL, ?, ?, ?, ?, 0)
             """, (uid, now, finish_time, call.message.chat.id, call.message.message_id))
             conn.commit()
 
@@ -5362,9 +5362,9 @@ def on_callback_query(call):
         duration = config.EXCURSIONS["radtown"]["duration"]
         finish_time = now + duration
         c.execute("""
-        INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack)
-        VALUES (?, 'radtown', ?, ?, ?, ?, ?, ?)
-        """, (uid, card_used, now, finish_time, call.message.chat.id, call.message.message_id, bp_json))
+        INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
+        VALUES (?, 'radtown', ?, ?, ?, ?, ?)
+        """, (uid, card_used, now, finish_time, call.message.chat.id, call.message.message_id))
         conn.commit()
         conn.close()
         
@@ -6497,18 +6497,8 @@ def on_callback_query(call):
         for r_k, r_amt in w_info["craft_cost"].items():
             add_storage_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, w_key, 1)
-        p_now = get_or_create_player(uid, "", "")
-        if not p_now["equipped_weapon"]:
-            add_storage_item(uid, w_key, -1)
-            conn = database.get_connection()
-            c = conn.cursor()
-            c.execute("UPDATE players SET equipped_weapon = ? WHERE user_id = ?", (w_key, uid))
-            conn.commit()
-            conn.close()
-            bot.answer_callback_query(call.id, f"🎉 {w_info['name']} скрафчен и сразу экипирован в руки!", show_alert=True)
-        else:
-            bot.answer_callback_query(call.id, f"🎉 {w_info['name']} успешно скрафчен и добавлен в твой сундук!", show_alert=True)
+        add_backpack_item(uid, w_key, 1)
+        bot.answer_callback_query(call.id, f"🎉 {w_info['name']} скрафчен и помещён в единый рюкзак!", show_alert=True)
         call.data = "craft_cat_weapons"
         on_callback_query(call)
         return
@@ -6587,18 +6577,8 @@ def on_callback_query(call):
         for r_k, r_amt in a_info["craft_cost"].items():
             add_storage_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, a_key, 1)
-        p_now = get_or_create_player(uid, "", "")
-        if p_now["equipped_armor"] == "naked":
-            add_storage_item(uid, a_key, -1)
-            conn = database.get_connection()
-            c = conn.cursor()
-            c.execute("UPDATE players SET equipped_armor = ? WHERE user_id = ?", (a_key, uid))
-            conn.commit()
-            conn.close()
-            bot.answer_callback_query(call.id, f"🎉 {a_info['name']} скрафчен и сразу надет на тело!", show_alert=True)
-        else:
-            bot.answer_callback_query(call.id, f"🎉 {a_info['name']} скрафчен и лежит в сундуке!", show_alert=True)
+        add_backpack_item(uid, a_key, 1)
+        bot.answer_callback_query(call.id, f"🎉 {a_info['name']} скрафчен и помещён в единый рюкзак!", show_alert=True)
         return
 
     # КАТЕГОРИЯ: ПАТРОНЫ И ПОРОХ
@@ -6638,7 +6618,10 @@ def on_callback_query(call):
         for r_k, r_amt in am_info["craft_cost"].items():
             add_storage_item(uid, r_k, -(r_amt * max_batches))
 
-        add_storage_item(uid, am_key, total_units)
+        if am_key == "gunpowder":
+            add_storage_item(uid, am_key, total_units)
+        else:
+            add_backpack_item(uid, am_key, total_units)
 
         short_name = {
             "gunpowder": "🧨 Порох",
@@ -6681,7 +6664,10 @@ def on_callback_query(call):
         for r_k, r_amt in am_info["craft_cost"].items():
             add_storage_item(uid, r_k, -r_amt)
 
-        add_storage_item(uid, am_key, 10)
+        if am_key == "gunpowder":
+            add_storage_item(uid, am_key, 10)
+        else:
+            add_backpack_item(uid, am_key, 10)
 
         short_name = {
             "gunpowder": "🧨 Порох",
