@@ -1,0 +1,22 @@
+name: Validate CORRODE integration
+on:
+  push:
+    branches:
+      - integration/corrode-android-offline-mvp-20261222
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug
