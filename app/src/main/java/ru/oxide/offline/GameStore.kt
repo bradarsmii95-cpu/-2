@@ -145,7 +145,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
 
 data class RaidTarget(val nickname: String, val baseTier: String?, val sightings: Int, val isAlive: Boolean, val npcId: Int = -1)
 
-data class RaidResult(val success: Boolean, val message: String, val loot: Map<String, Int> = emptyMap())
+data class RaidResult(val success: Boolean, val message: String, val loot: Map<String, Int> = emptyMap(), val defended: Boolean = false)
     data class FarmScoutNotice(val checkpoint: Int, val chancePercent: Int, val message: String, val target: RaidTarget?)
     data class FarmScoutingReport(val checkpoints: Int, val target: RaidTarget?)
 
@@ -206,7 +206,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             val defended = Random.nextInt(100) < 35
             if (defended) {
                 db.setTransactionSuccessful()
-                return RaidResult(false, "Защитник базы «$nickname» успел выйти навстречу. Он отбил атаку, взрывчатка израсходована.")
+                return RaidResult(false, "Защитник базы «$nickname» успел выйти навстречу. Он отбил атаку, взрывчатка израсходована.", defended = true)
             }
             val loot = linkedMapOf("wood" to 35, "stone" to 20, "metal_fragments" to 8)
             loot.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) + count) }
