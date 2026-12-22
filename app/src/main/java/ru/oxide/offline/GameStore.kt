@@ -1232,8 +1232,14 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
         } finally { db.endTransaction() }
     }
 
-    fun craftItem(item: String, tier: Int, cost: Map<String, Int>, count: Int = 1): Boolean {
-        if (count <= 0) return false
+    fun craftItem(
+        item: String,
+        tier: Int,
+        cost: Map<String, Int>,
+        count: Int = 1,
+        batches: Int = 1
+    ): Boolean {
+        if (count <= 0 || batches <= 0) return false
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -1249,12 +1255,16 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
                 ).use { c -> c.moveToFirst() }
                 if (!unlocked) return false
             }
-            if (cost.any { (resource, amount) -> readAmountFrom(db, "base_storage", resource) < amount }) return false
+            if (cost.any { (resource, amount) ->
+                    amount.toLong() * batches > readAmountFrom(db, "base_storage", resource).toLong()
+                }) return false
             cost.forEach { (resource, amount) ->
+                val totalCost = amount * batches
                 setAmountIn(db, "base_storage", resource,
-                    readAmountFrom(db, "base_storage", resource) - amount)
+                    readAmountFrom(db, "base_storage", resource) - totalCost)
             }
-            setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
+            setAmountIn(db, "inventory", item,
+                readAmountFrom(db, "inventory", item) + count * batches)
             db.setTransactionSuccessful()
             return true
         } finally {
