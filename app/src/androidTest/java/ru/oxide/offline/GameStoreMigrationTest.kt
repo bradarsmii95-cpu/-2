@@ -88,6 +88,34 @@ class GameStoreMigrationTest {
         }
     }
 
+    @Test
+    fun underwaterStartCannotBeDuplicated() {
+        createSchema13Database()
+        val store = GameStore(context)
+        try {
+            store.add("diving_tank", 1)
+            assertEquals("started", store.startUnderwater())
+            assertEquals("busy", store.startUnderwater())
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun radtownStartConsumesOnlyOneCardAndBlocksSecondStart() {
+        createSchema13Database()
+        val store = GameStore(context)
+        try {
+            store.add("keycard_green", 2)
+            store.add("hazmat", 1)
+            assertEquals("started", store.startRadtown("keycard_green"))
+            assertEquals("busy", store.startRadtown("keycard_green"))
+            assertEquals(1, store.amount("keycard_green"))
+        } finally {
+            store.close()
+        }
+    }
+
     private fun createSchema4Database() {
         val file = context.getDatabasePath(DATABASE_NAME)
         file.parentFile?.mkdirs()
