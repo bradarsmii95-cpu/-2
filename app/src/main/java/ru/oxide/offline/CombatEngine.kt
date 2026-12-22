@@ -11,7 +11,8 @@ data class Combatant(
     val name: String,
     var hp: Int,
     val backpack: MutableMap<String, Int>,
-    var context: String = ""
+    var context: String = "",
+    var activeWeapon: String? = null
 ) {
     fun snapshot(): Combatant = copy(backpack = backpack.toMutableMap())
 }
@@ -101,10 +102,33 @@ object CombatEngine {
         }
 
         fun attack(attacker: Combatant, target: Combatant) {
-            val weapon = BackpackCatalog.bestWeapon(
-                attacker.backpack,
-                waterOnly = attacker.context == "water"
-            )
+            var weapon = attacker.activeWeapon
+            if (weapon == null) {
+                weapon = BackpackCatalog.bestWeapon(
+                    attacker.backpack,
+                    waterOnly = attacker.context == "water"
+                )
+                attacker.activeWeapon = weapon
+            }
+            if (weapon != null) {
+                val currentSpec = BackpackCatalog.weapons[weapon]
+                if (currentSpec == null || amount(attacker, weapon) <= 0 || amount(attacker, currentSpec.ammo) <= 0) {
+                    val nextWeapon = BackpackCatalog.bestWeapon(
+                        attacker.backpack,
+                        waterOnly = attacker.context == "water",
+                        exclude = weapon
+                    )
+                    if (nextWeapon != null) {
+                        attacker.activeWeapon = nextWeapon
+                        log += "🔄 ${attacker.name} переключается на $nextWeapon — смена оружия заняла ход."
+                        return
+                    }
+                    attacker.activeWeapon = null
+                    log += "⚠️ У ${attacker.name} закончился боезапас. Дальше он сражается кулаками."
+                    melee(attacker, target)
+                    return
+                }
+            }
             if (weapon == null) {
                 melee(attacker, target)
                 return
@@ -112,6 +136,7 @@ object CombatEngine {
             val spec = BackpackCatalog.weapons.getValue(weapon)
             val shots = minOf(spec.shotsPerRound, amount(attacker, spec.ammo))
             if (shots <= 0) {
+                attacker.activeWeapon = null
                 melee(attacker, target)
                 return
             }
