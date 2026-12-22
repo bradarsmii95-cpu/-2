@@ -969,6 +969,35 @@ class MainActivity : Activity() {
             )
         }
         square.addView(caption, FrameLayout.LayoutParams(-1, dp(38), Gravity.BOTTOM))
+        // Таймер активной вылазки отображается прямо на плитке фарма.
+        if (title == "Фарм") {
+            val startedAt = store.farmStartedAt()
+            if (startedAt > 0L) {
+                val elapsedTimer = TextView(this).apply {
+                    text = formatFarmElapsedTime(startedAt)
+                    textSize = 12f
+                    setTypeface(technicalTypeface, Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(7), dp(4), dp(7), dp(4))
+                    background = GradientDrawable().apply {
+                        setColor(0xD910181C.toInt())
+                        cornerRadius = dp(7).toFloat()
+                        setStroke(dp(1), 0x667F969C)
+                    }
+                    contentDescription = "Время текущей вылазки"
+                }
+                square.addView(elapsedTimer, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                    setMargins(dp(6), dp(6), 0, 0)
+                })
+                val timerText = { formatFarmElapsedTime(startedAt) }
+                liveTimers.add(elapsedTimer to timerText)
+                if (!timerScheduled) {
+                    timerScheduled = true
+                    timerHandler.postDelayed(timerTick, 250L)
+                }
+            }
+        }
         if (farmTileClaimReady(title)) {
             square.addView(claimButton { claimFarmTile(title) }, FrameLayout.LayoutParams(-1, dp(30), Gravity.BOTTOM).apply {
                 setMargins(dp(7), 0, dp(7), dp(44))
@@ -3221,6 +3250,14 @@ class MainActivity : Activity() {
         "bow" -> "Охотничий лук"
         "arrow" -> "Стрелы"
         else -> itemNames[id] ?: id
+    }
+
+    private fun formatFarmElapsedTime(startedAt: Long): String {
+        val elapsed = (System.currentTimeMillis() / 1000L - startedAt).coerceAtLeast(0L)
+        val hours = elapsed / 3600L
+        val minutes = (elapsed % 3600L) / 60L
+        val seconds = elapsed % 60L
+        return String.format("%02d:%02d:%02d", hours, minutes, seconds)
     }
 
     private fun formatEventTime(seconds: Long): String {
