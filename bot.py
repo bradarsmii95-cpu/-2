@@ -3182,7 +3182,7 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
         extra_txt = f" (в рюкзаке ещё {st_lf} шт. 📦)" if st_lf > 0 else ""
         large_furnace_text = f"Установлена 1 шт. {em('large_furnace', '🏭')}{extra_txt}"
     else:
-        large_furnace_text = f"В сундуке ({st_lf} шт.) 📦" if st_lf > 0 else "Не установлена ❌ (Добывается на Красной карте 🔴)"
+        large_furnace_text = f"В рюкзаке ({st_lf} шт.) 🎒" if st_lf > 0 else "Не установлена ❌ (Добывается на Красной карте 🔴)"
     
     has_turret = p["has_turret"] if "has_turret" in p.keys() else 0
     turret_ammo = p["turret_ammo"] if "turret_ammo" in p.keys() else 0
@@ -3306,7 +3306,7 @@ def cmd_chest(message):
     
     text = f"📦 <b>Склад (Сундук) базы игрока {p['first_name']}:</b>\n\n"
     if not rows:
-        text += "<i>Сундук абсолютно пуст... Пора отправиться на вылазку и нафармить ресурсов!</i>"
+        text += "<i>Склад базы хранит только базовые компоненты. Ресурсы и переносимые предметы находятся в едином рюкзаке.</i>"
     else:
         for r in rows:
             info = RES_NAMES.get(r["item_id"], (r["item_id"], ""))
@@ -3324,7 +3324,7 @@ def cmd_chest(message):
             markup.add(types.InlineKeyboardButton("⚡ Монтаж турели (Требуется ветряк + АКБ)", callback_data="install_turret"))
 
     has_lf = p["has_large_furnace"] if "has_large_furnace" in p.keys() else 0
-    st_lf = get_storage_item(message.from_user.id, "large_furnace")
+    st_lf = get_backpack_item(message.from_user.id, "large_furnace")
     if has_lf < 2 and st_lf > 0:
         btn_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в рюкзаке)"
         markup.add(types.InlineKeyboardButton(btn_txt, callback_data="install_large_furnace"))
@@ -5242,7 +5242,7 @@ def on_callback_query(call):
         
         text = f"📦 <b>Склад (Сундук) базы игрока {p['first_name']}:</b>\n\n"
         if not rows:
-            text += "<i>Сундук абсолютно пуст... Пора отправиться на вылазку и нафармить ресурсов!</i>"
+            text += "<i>Склад базы хранит только базовые компоненты. Ресурсы и переносимые предметы находятся в едином рюкзаке.</i>"
         else:
             for r in rows:
                 info = RES_NAMES.get(r["item_id"], (r["item_id"], ""))
