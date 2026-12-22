@@ -575,6 +575,29 @@ def set_backpack_items(user_id, items_dict, conn=None):
         conn.close()
 
 
+def settle_combat_backpacks(combat_result, attacker_uid, defender_uid, conn=None):
+    """Сохранить расход предметов и передать весь рюкзак проигравшего победителю."""
+    attacker_final = combat_result["attacker_final"]
+    defender_final = combat_result["defender_final"]
+    if combat_result["winner"] == "attacker":
+        winner_uid, loser_uid = attacker_uid, defender_uid
+        winner_final, loser_final = attacker_final, defender_final
+    else:
+        winner_uid, loser_uid = defender_uid, attacker_uid
+        winner_final, loser_final = defender_final, attacker_final
+    winner_items = dict(winner_final.get("backpack") or get_backpack_items(winner_uid, conn=conn))
+    loser_items = dict(loser_final.get("backpack") or get_backpack_items(loser_uid, conn=conn))
+    for item_id, count in loser_items.items():
+        if count > 0:
+            winner_items[item_id] = winner_items.get(item_id, 0) + count
+    set_backpack_items(winner_uid, winner_items, conn=conn)
+    set_backpack_items(loser_uid, {}, conn=conn)
+    # Старые блоки отчётов больше не должны повторно начислять переданные предметы.
+    for key in ("ammo_arrows", "ammo_pistol", "ammo_rifle", "ammo_556",
+                "ammo_harpoon", "bandages", "syringes"):
+        loser_final[key] = 0
+
+
 # Совместимые имена на время перевода всех сценариев вылазок на единый рюкзак.
 # Эти функции больше не читают и не записывают excursions.backpack.
 def get_backpack_weapon(user_id, conn=None, water_only=False):
@@ -1222,11 +1245,8 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
 
     target_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
     loot_drop = game_logic.calculate_farm_loot(target_elapsed, pickaxe_key=target_pick) or {}
-    # Добавляем в дроп содержимое рюкзака фармилы (включая трофеи с прошлых убитых охотников!)
-    bp = get_excursion_backpack(target_uid, conn=conn)
-    for k, v in bp.items():
-        loot_drop[k] = loot_drop.get(k, 0) + v
-        
+    # Весь рюкзак проигравшего передаётся победителю через боевую обработку.
+    
     attacker_combat = {
         "name": attacker_row["first_name"] or "Охотник",
         "backpack": get_backpack_items(uid, conn=conn),
@@ -1253,6 +1273,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
     }
     
     combat_res = game_logic.resolve_combat(attacker_combat, defender_combat, is_raid_def=False)
+    settle_combat_backpacks(combat_res, uid, target_uid, conn=conn)
     winner = combat_res["winner"]
     log_text = "\n".join(combat_res["log"])
     
@@ -1697,6 +1718,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     }
 
     combat_res = game_logic.resolve_combat(p1_combat, p2_combat, is_raid_def=False, combat_context="road")
+    settle_combat_backpacks(combat_res, uid, other_uid, conn=conn)
     winner = combat_res["winner"]
     winner_uid = uid if winner == "attacker" else other_uid
     loser_uid = other_uid if winner == "attacker" else uid
@@ -1956,6 +1978,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         }
 
         combat_res = game_logic.resolve_combat(p1_combat, p2_combat, is_raid_def=False, combat_context="water")
+        settle_combat_backpacks(combat_res, uid, other_uid, conn=conn)
         winner = combat_res["winner"]
         winner_uid = uid if winner == "attacker" else other_uid
         loser_uid = other_uid if winner == "attacker" else uid
@@ -2260,6 +2283,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     }
 
     combat_res = game_logic.resolve_combat(attacker_combat, defender_combat, is_raid_def=False)
+    settle_combat_backpacks(combat_res, attacker_uid, target_uid, conn=conn)
     winner = combat_res["winner"]
     log_text = "\n".join(combat_res["log"])
     att_fin = combat_res["attacker_final"]
@@ -2293,15 +2317,8 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     if winner == "attacker":
         # Охотник победил: забирает весь лут вылазки и трофеи с трупа погибшего лутера
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (attacker_uid,))
-        bp = get_excursion_backpack(target_uid, conn=conn)
-        if not bp:
-            bp = stolen_loot
         c.execute("DELETE FROM excursions WHERE user_id = ?", (target_uid,))
         loot_report = []
-        for item_id, count in bp.items():
-            add_backpack_item(attacker_uid, item_id, count, conn=conn)
-            info = RES_NAMES.get(item_id, (item_id, ""))
-            loot_report.append(f"• {info[0]}: <b>+{count}</b>")
 
         # Переносим трофеи с трупа погибшего лутера охотнику
         target_w = defender_row["equipped_weapon"]
@@ -3142,6 +3159,7 @@ def handle_raid_defense(uid, raid_id, call):
 
     # Честный онлайн-бой (без бойниц и бонусов стен)
     combat_res = game_logic.resolve_combat(attacker_combat, defender_combat, is_raid_def=True)
+    settle_combat_backpacks(combat_res, attacker_id, defender_id, conn=conn)
     winner = combat_res["winner"]
     log_text = "\n".join(combat_res["log"])
     att_fin = combat_res["attacker_final"]
@@ -7438,6 +7456,7 @@ def background_ticker():
                             "syringes": p2_row["pocket_syringes"]
                         }
                         duel_res = game_logic.resolve_combat(p1_combat, p2_combat, is_raid_def=False)
+                        settle_combat_backpacks(duel_res, current_champ_uid, challenger_uid, conn=conn)
                         
                         if duel_res["winner"] == "attacker":
                             winner_row = p1_row
