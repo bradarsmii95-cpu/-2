@@ -641,7 +641,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             if (state[1] > 0L) return FarmerSearchResult(false, "Сначала заверши вылазку на дорогу.", emptyList(), emptyMap(), false)
             if (state[2] > 0L || state[3] > 0L) return FarmerSearchResult(false, "Сначала вернись с вылазки на РТ.", emptyList(), emptyMap(), false)
             if (state[4] > now) return FarmerSearchResult(false, "Поиск доступен через ${state[4] - now} сек.", emptyList(), emptyMap(), false)
-            if (state[5] > 0L || state[6] > now) return FarmerSearchResult(false, "Сначала заверши подводную вылазку или дождись восстановления.", emptyList(), emptyMap(), false)
+            if (state[5] > 0L) return FarmerSearchResult(false, "Сначала заверши подводную вылазку.", emptyList(), emptyMap(), false)
 
             // Любая попытка поиска запускает общий двухминутный кулдаун.
             db.execSQL("UPDATE profile SET farm_search_ready_at=? WHERE id=1", arrayOf(now + 120L))
@@ -1302,7 +1302,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             }
             val now = System.currentTimeMillis() / 1000L
             if (state[0] > 0L || state[1] > now || state[2] > 0L ||
-                state[3] > 0L || state[4] > 0L || state[5] > now
+                state[3] > 0L || state[4] > 0L
             ) return "busy"
             if (!ignoreCooldown && state[6] > now) return "cooldown"
 
