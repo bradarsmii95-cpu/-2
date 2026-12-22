@@ -775,6 +775,56 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
         }
     }
 
+    /**
+     * Свободный админский бой: исход определяет обычная боевая система.
+     * Рюкзак не теряется при поражении, но потраченные патроны и медицина
+     * остаются потраченными. Никакой дополнительной добычи за победу нет.
+     */
+    fun adminPracticeFight(): FarmerSearchResult {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val carried = linkedMapOf<String, Int>()
+            db.rawQuery("SELECT item, amount FROM inventory WHERE amount>0", null).use { c ->
+                while (c.moveToNext()) carried[c.getString(0)] = c.getInt(1)
+            }
+            val player = Combatant("Ты", 100, carried.toMutableMap())
+            val botItems = mutableMapOf<String, Int>(
+                "bow" to 1,
+                "arrow" to Random.nextInt(5, 13),
+                "armor_wood" to 1
+            )
+            if (Random.nextBoolean()) botItems["bandage"] = 1
+            val bot = Combatant(
+                if (Random.nextBoolean()) "Бот с луком" else "Боец",
+                Random.nextInt(75, 101),
+                botItems
+            )
+            val fight = CombatEngine.resolve(player, bot, "Админский бой")
+            // Сохраняем именно фактический рюкзак после боя: израсходованные
+            // патроны/медицина вычтены, но при поражении предметы не теряются.
+            replaceInventory(db, fight.playerFinal.backpack)
+            db.execSQL("UPDATE profile SET hp=100 WHERE id=1")
+            db.setTransactionSuccessful()
+            val won = fight.winner == "player"
+            val resultLines = fight.log + if (won)
+                listOf("🏆 Победа. Рюкзак сохранён; расходники и боезапас учтены.")
+            else
+                listOf("☠️ Поражение. Рюкзак сохранён; расходники и боезапас учтены.")
+            return FarmerSearchResult(
+                true,
+                if (won) "Победа!" else "Поражение.",
+                resultLines,
+                emptyMap(),
+                true,
+                emptyMap(),
+                emptyMap()
+            )
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun equipBow(): Boolean {
         val db = writableDatabase
         db.beginTransaction()
