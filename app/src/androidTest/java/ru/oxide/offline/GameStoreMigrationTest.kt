@@ -89,6 +89,38 @@ class GameStoreMigrationTest {
     }
 
     @Test
+    fun workbenchUpgradeConsumesStorageAndAdvancesLevelAtomically() {
+        createSchema13Database()
+        val store = GameStore(context)
+        try {
+            val db = store.writableDatabase
+            db.execSQL("INSERT OR REPLACE INTO base_storage (item, amount) VALUES ('scrap', 50)")
+            db.execSQL("INSERT OR REPLACE INTO base_storage (item, amount) VALUES ('wood', 300)")
+            assertTrue(store.upgradeWorkbench())
+            assertEquals(1, store.workbenchLevel())
+            assertEquals(0, store.storageAmount("scrap"))
+            assertEquals(0, store.storageAmount("wood"))
+            assertEquals(540, store.storageAmount("metal"))
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun rejectedWorkbenchUpgradeDoesNotConsumeStorage() {
+        createSchema13Database()
+        val store = GameStore(context)
+        try {
+            assertTrue(!store.upgradeWorkbench())
+            assertEquals(0, store.workbenchLevel())
+            assertEquals(640, store.storageAmount("metal"))
+            assertEquals(0, store.storageAmount("scrap"))
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun underwaterStartCannotBeDuplicated() {
         createSchema13Database()
         val store = GameStore(context)
