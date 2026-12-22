@@ -31,15 +31,17 @@ class GameStoreMigrationTest {
         createSchema4Database()
 
         val store = GameStore(context)
-        val db = store.writableDatabase
-
-        assertEquals(16, db.version)
-        assertEquals(125, scalarInt(db, "SELECT amount FROM inventory WHERE item='stone'"))
-        assertEquals(2, scalarInt(db, "SELECT amount FROM inventory WHERE item='diving_tank'"))
-        assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM inventory WHERE item='diving_suit'"))
-        assertEquals(61, scalarInt(db, "SELECT hp FROM profile WHERE id=1"))
-        assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM base_storage"))
-        store.close()
+        try {
+            val db = store.writableDatabase
+            assertEquals(16, db.version)
+            assertEquals(125, scalarInt(db, "SELECT amount FROM inventory WHERE item='stone'"))
+            assertEquals(2, scalarInt(db, "SELECT amount FROM inventory WHERE item='diving_tank'"))
+            assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM inventory WHERE item='diving_suit'"))
+            assertEquals(61, scalarInt(db, "SELECT hp FROM profile WHERE id=1"))
+            assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM base_storage"))
+        } finally {
+            store.close()
+        }
     }
 
     private fun createSchema4Database() {
@@ -60,16 +62,18 @@ class GameStoreMigrationTest {
         createSchema13Database()
 
         val store = GameStore(context)
-        val db = store.writableDatabase
-
-        assertEquals(16, db.version)
-        assertEquals(125, scalarInt(db, "SELECT amount FROM inventory WHERE item='stone'"))
-        assertEquals(640, scalarInt(db, "SELECT amount FROM base_storage WHERE item='metal'"))
-        assertEquals(73, scalarInt(db, "SELECT hp FROM profile WHERE id=1"))
-        assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM pending_event_loot"))
-        assertEquals(6, scalarInt(db, "SELECT COUNT(*) FROM raid_npc_bases"))
-        assertTrue(hasColumn(db, "farm_scout_state", "current_target_npc_id"))
-        store.close()
+        try {
+            val db = store.writableDatabase
+            assertEquals(16, db.version)
+            assertEquals(125, scalarInt(db, "SELECT amount FROM inventory WHERE item='stone'"))
+            assertEquals(640, scalarInt(db, "SELECT amount FROM base_storage WHERE item='metal'"))
+            assertEquals(73, scalarInt(db, "SELECT hp FROM profile WHERE id=1"))
+            assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM pending_event_loot"))
+            assertEquals(6, scalarInt(db, "SELECT COUNT(*) FROM raid_npc_bases"))
+            assertTrue(hasColumn(db, "farm_scout_state", "current_target_npc_id"))
+        } finally {
+            store.close()
+        }
     }
 
     @Test
@@ -94,13 +98,15 @@ class GameStoreMigrationTest {
         legacy.close()
 
         val store = GameStore(context)
-        val db = store.writableDatabase
-
-        assertEquals(16, db.version)
-        assertEquals(17, scalarInt(db, "SELECT amount FROM pending_event_loot WHERE event='airdrop' AND item='scrap'"))
-        assertEquals(2, scalarInt(db, "SELECT last_checkpoint FROM farm_scout_state WHERE id=1"))
-        assertTrue(hasColumn(db, "farm_scout_state", "current_target_npc_id"))
-        store.close()
+        try {
+            val db = store.writableDatabase
+            assertEquals(16, db.version)
+            assertEquals(17, scalarInt(db, "SELECT amount FROM pending_event_loot WHERE event='airdrop' AND item='scrap'"))
+            assertEquals(2, scalarInt(db, "SELECT last_checkpoint FROM farm_scout_state WHERE id=1"))
+            assertTrue(hasColumn(db, "farm_scout_state", "current_target_npc_id"))
+        } finally {
+            store.close()
+        }
     }
 
     private fun createSchema13Database() {
