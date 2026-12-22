@@ -15,8 +15,7 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
         "weapon_key": str or None,
         "armor_key": str,
         "ammo_pistol": int,
-        "ammo_rifle": int,
-        "ammo_arrows": int,
+            "ammo_arrows": int,
         "ammo_harpoon": int,
         "bandages": int,
         "syringes": int
@@ -80,12 +79,11 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
 
     def normalize_backpack_fighter(p):
         if "backpack" not in p:
-            p.setdefault("ammo_556", p.get("ammo_rifle", 0))
             return
         bp = dict(p.get("backpack") or {})
         p["backpack"] = bp
         p["ammo_pistol"] = max(0, int(bp.get("ammo_pistol", 0)))
-        p["ammo_556"] = max(0, int(bp.get("ammo_556", bp.get("ammo_rifle", 0))))
+        p["ammo_556"] = max(0, int(bp.get("ammo_556", 0)))
         p["ammo_arrows"] = max(0, int(bp.get("ammo_arrows", 0)))
         p["ammo_harpoon"] = max(0, int(bp.get("ammo_harpoon", 0)))
         p["bandages"] = max(0, int(bp.get("bandage", 0)))
@@ -239,8 +237,8 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
                 return melee_turn(shooter, target, target_armor_bonus)
             ammo_pool_key = {
                 "pistol": "ammo_pistol", "arrows": "ammo_arrows",
-                "harpoon": "ammo_harpoon", "5.56": "ammo_rifle"
-            }.get(w["ammo_type"], "ammo_rifle")
+                "harpoon": "ammo_harpoon", "5.56": "ammo_556"
+            }.get(w["ammo_type"], "ammo_556")
 
         available_ammo = shooter.get(ammo_pool_key, 0)
         shots = min(w["shots_per_round"], available_ammo)
