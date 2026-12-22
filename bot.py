@@ -538,6 +538,13 @@ def get_backpack_item(user_id, item_id, conn=None):
     return row["count"] if row else 0
 
 
+def add_backpack_items(user_id, items_dict, conn=None):
+    """Добавить набор любых найденных предметов и ресурсов в постоянный рюкзак."""
+    for item_id, amount in (items_dict or {}).items():
+        if amount > 0:
+            add_backpack_item(user_id, item_id, amount, conn=conn)
+
+
 def add_backpack_item(user_id, item_id, amount, conn=None):
     """Изменить количество предмета в постоянном рюкзаке; отрицательное значение тратит предмет."""
     if not amount:
@@ -598,8 +605,6 @@ def settle_combat_backpacks(combat_result, attacker_uid, defender_uid, conn=None
         loser_final[key] = 0
 
 
-# Совместимые имена на время перевода всех сценариев вылазок на единый рюкзак.
-# Эти функции больше не читают и не записывают excursions.backpack.
 def get_backpack_weapon(user_id, conn=None, water_only=False):
     items = get_backpack_items(user_id, conn=conn)
     ammo_for = {"pistol":"ammo_pistol", "arrows":"ammo_arrows", "harpoon":"ammo_harpoon", "5.56":"ammo_556"}
@@ -637,7 +642,7 @@ def get_backpack_keycard(user_id, conn=None):
     return None
 
 
-def get_excursion_backpack(user_id, conn=None):
+def get_backpack_items(user_id, conn=None):
     return get_backpack_items(user_id, conn=conn)
 
 
@@ -645,7 +650,7 @@ def set_excursion_backpack(user_id, bp_dict, conn=None):
     set_backpack_items(user_id, bp_dict, conn=conn)
 
 
-def add_excursion_backpack_items(user_id, items_dict, conn=None):
+def add_backpack_items(user_id, items_dict, conn=None):
     """Добыча, ресурсы и предметы с вылазки сразу попадают в постоянный рюкзак."""
     for item_id, amount in (items_dict or {}).items():
         if amount > 0:
@@ -879,7 +884,7 @@ def start_player_excursion(uid, chat_id, ex_type, username="", first_name="Вы�
     pk_row = c.fetchone()
     equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
     initial_loot = game_logic.roll_excursion_loot(ex_type, card_used, has_knife=equipped_k)
-    add_excursion_backpack_items(uid, initial_loot, conn=conn)
+    add_backpack_items(uid, initial_loot, conn=conn)
 
     duration = config.EXCURSIONS[ex_type]["duration"]
     finish_time = now + duration
@@ -1453,7 +1458,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
 
         # Складываем трофеи в походный рюкзак фармилы (не на базу!)
-        add_excursion_backpack_items(target_uid, trophies_dict, conn=conn)
+        add_backpack_items(target_uid, trophies_dict, conn=conn)
 
         # Раздеваем погибшего охотника до голого и сбрасываем карманы
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
@@ -1645,7 +1650,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
         pk_row = c.fetchone()
         equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
         initial_loot = game_logic.roll_excursion_loot("road", None, has_knife=equipped_k)
-        add_excursion_backpack_items(uid, initial_loot, conn=conn)
+        add_backpack_items(uid, initial_loot, conn=conn)
         c.execute("""
         INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
         VALUES (?, 'road', NULL, ?, ?, ?, ?)
@@ -2107,7 +2112,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
     pk_row = c.fetchone()
     equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
     initial_loot = game_logic.roll_excursion_loot("water", None, has_knife=equipped_k)
-    add_excursion_backpack_items(uid, initial_loot, conn=conn)
+    add_backpack_items(uid, initial_loot, conn=conn)
     c.execute("""
     INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
     VALUES (?, 'water', NULL, ?, ?, ?, ?)
@@ -2381,7 +2386,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
 
         # Складываем трофеи охотника в рюкзак вылазки лутера (не на базу!)
-        add_excursion_backpack_items(target_uid, trophies_dict, conn=conn)
+        add_backpack_items(target_uid, trophies_dict, conn=conn)
 
         # Раздеваем погибшего нападавшего до голого
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
@@ -5285,7 +5290,7 @@ def on_callback_query(call):
         pk_row = c.fetchone()
         equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
         initial_loot = game_logic.roll_excursion_loot("radtown", card_used, has_knife=equipped_k)
-        add_excursion_backpack_items(uid, initial_loot, conn=conn)
+        add_backpack_items(uid, initial_loot, conn=conn)
 
         duration = config.EXCURSIONS["radtown"]["duration"]
         finish_time = now + duration
@@ -7014,7 +7019,7 @@ def background_ticker():
                 has_knife = equipped_k if equipped_k else False
 
                 # Достаем накопленный рюкзак вылазки (лут памятников + любые трофеи с убитых врагов)
-                bp = get_excursion_backpack(uid, conn=conn)
+                bp = get_backpack_items(uid, conn=conn)
                 scout_note = ""
                 scout_found = False
                 if ex_type == "farm":
