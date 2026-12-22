@@ -1940,7 +1940,7 @@ class MainActivity : Activity() {
         actionFor: (CraftRecipe) -> String,
         onAction: (CraftRecipe, Int) -> Unit
     ) {
-        recipes.chunked(5).forEach { group ->
+        recipes.chunked(4).forEach { group ->
             val row = tileRow()
             group.forEach { recipe ->
                 val tile = LinearLayout(this).apply {
@@ -1955,18 +1955,18 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     adjustViewBounds = true
                     contentDescription = recipe.name
-                }, LinearLayout.LayoutParams(-1, dp(34)))
+                }, LinearLayout.LayoutParams(-1, dp(36)))
                 tile.addView(label(recipe.name, 8f, true).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
                     minLines = 1
                 }, LinearLayout.LayoutParams(-1, dp(20)))
                 val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                tile.addView(label(cost, 7f, false, 0xFF9FB2B8.toInt()).apply {
+                tile.addView(label(cost, 8f, false, 0xFF9FB2B8.toInt()).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
                     setPadding(dp(2), 0, dp(2), 0)
-                }, LinearLayout.LayoutParams(-1, dp(25)))
+                }, LinearLayout.LayoutParams(-1, dp(28)))
                 tile.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
                 if (actionFor(recipe) == "ИЗУЧИТЬ" || actionFor(recipe) == "ЗАКРЫТО") {
                     tile.addView(button(actionFor(recipe)) { onAction(recipe, 1) }.apply {
@@ -1990,20 +1990,20 @@ class MainActivity : Activity() {
                             textSize = 7f
                             minWidth = 0
                             minimumWidth = 0
-                            minHeight = dp(25)
-                            minimumHeight = dp(25)
+                            minHeight = dp(27)
+                            minimumHeight = dp(27)
                             setPadding(0, 0, 0, 0)
-                        }, LinearLayout.LayoutParams(0, dp(26), 1f).apply {
+                        }, LinearLayout.LayoutParams(0, dp(28), 1f).apply {
                             setMargins(dp(1), 0, dp(1), 0)
                         })
                     }
                     tile.addView(quantities, LinearLayout.LayoutParams(-1, dp(27)))
                 }
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(148), 1f).apply {
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply {
                     setMargins(dp(1), dp(2), dp(1), dp(3))
                 })
             }
-            repeat(5 - group.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(148), 1f)) }
+            repeat(4 - group.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(132), 1f)) }
             target.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
     }
