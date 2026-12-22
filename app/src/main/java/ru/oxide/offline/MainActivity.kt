@@ -1033,7 +1033,7 @@ class MainActivity : Activity() {
                 render()
                 if (loot.isEmpty()) toast("Не удалось получить добычу") else showLootFeed(loot)
             }
-            "Подводный фарм" -> {
+            "Водный фарм" -> {
                 val result = store.claimUnderwater()
                 render()
                 if (result == null) toast("Вылазка ещё не завершена")
@@ -1736,7 +1736,7 @@ class MainActivity : Activity() {
             }
         }
         val underwaterRow = tileRow()
-        addFarmTile(underwaterRow, "Подводный фарм", R.drawable.corrode_underwater_tile, onInfo = {
+        addFarmTile(underwaterRow, "Водный фарм", R.drawable.corrode_underwater_tile, onInfo = {
             showFarmInfo("ПОДВОДНЫЙ ФАРМ · ЗА ВЫЛАЗКУ", listOf("Скрап: 30–60", "Ткань: 20–50", "Топливо: 15–45"))
         }) {
             addView(label("Вылазка на 1 минуту · нужен акваланг", 12f, false, 0xFF9FB2B8.toInt()))
