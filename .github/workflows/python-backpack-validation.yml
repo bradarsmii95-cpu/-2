@@ -40,6 +40,7 @@ jobs:
           import database
           import os
           import tempfile
+          import sqlite3
 
           assert config.get_item_class("ak47") == "weapon"
           assert config.get_item_class("armor_metal") == "armor"
@@ -49,6 +50,12 @@ jobs:
 
           with tempfile.TemporaryDirectory() as tmp:
               database.DB_PATH = os.path.join(tmp, "backpack-test.sqlite")
+              legacy = sqlite3.connect(database.DB_PATH)
+              legacy.execute("CREATE TABLE storage (user_id INTEGER, item_id TEXT, count INTEGER, PRIMARY KEY(user_id, item_id))")
+              legacy.executemany("INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)",
+                                 [(123, "ak47", 1), (123, "ammo_556", 90), (123, "scrap", 40)])
+              legacy.commit()
+              legacy.close()
               database.init_db()
               conn = database.get_connection()
               backpack_columns = {row["name"] for row in conn.execute("PRAGMA table_info(backpack)")}
@@ -61,6 +68,11 @@ jobs:
                            "pocket_pistol_ammo", "pocket_rifle_ammo", "pocket_bandages",
                            "pocket_syringes", "pocket_keycard"} & player_columns)
               assert not storage_columns
+              migrated = {row["item_id"]: (row["item_type"], row["count"])
+                          for row in conn.execute("SELECT item_id, item_type, count FROM backpack WHERE user_id = 123")}
+              assert migrated["ak47"] == ("weapon", 1)
+              assert migrated["ammo_556"] == ("ammo", 90)
+              assert migrated["scrap"] == ("resource", 40)
               conn.close()
 
           random.seed(17)
