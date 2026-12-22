@@ -650,6 +650,35 @@ def get_backpack_keycard(user_id, conn=None):
     return None
 
 
+def format_backpack_items(items):
+    labels = {
+        "weapon": "🔫 Оружие",
+        "armor": "🛡 Броня",
+        "ammo": "🎯 Боеприпасы",
+        "medicine": "🩹 Медицина",
+        "tool": "🛠 Инструменты",
+        "explosive": "💣 Взрывчатка",
+        "keycard": "🗝 Карты доступа",
+        "base_component": "🏗 Компоненты базы",
+        "resource": "📦 Ресурсы",
+    }
+    groups = {}
+    for item_id, count in (items or {}).items():
+        if count > 0:
+            item_class = config.get_item_class(item_id)
+            groups.setdefault(item_class, []).append(
+                f"• {RES_NAMES.get(item_id, (item_id, ''))[0]}: <b>{count}</b>"
+            )
+    order = ("weapon", "armor", "ammo", "medicine", "tool", "explosive",
+             "keycard", "base_component", "resource")
+    result = []
+    for item_class in order:
+        if groups.get(item_class):
+            result.append(f"<b>{labels[item_class]}</b>")
+            result.extend(sorted(groups[item_class]))
+    return "\\n".join(result) if result else "• Пусто"
+
+
 # Постоянная нижняя клавиатура под строкой ввода сообщения (4 главные кнопки)
 def get_persistent_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
@@ -794,7 +823,7 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
         f"• Кирка: <b>{pick_text}</b>\n"
         f"• Нож для бочек: <b>{knife_text}</b>\n\n"
         f"🎒 <b>Единый рюкзак:</b>\n"
-        + ("\n".join([f"• {RES_NAMES.get(k, (k, ''))[0]}: <b>{v}</b>" for k, v in bp_items.items() if v > 0]) or "• Пусто")
+        + format_backpack_items(bp_items)
         + "\n\n"
         "<i>При гибели в поле кирка переходит победителю вместе с остальным снаряжением.</i>"
     )
