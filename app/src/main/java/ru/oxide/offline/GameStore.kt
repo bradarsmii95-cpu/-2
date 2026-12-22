@@ -527,14 +527,54 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
         writableDatabase.execSQL("UPDATE profile SET hp=MIN(100,hp+?) WHERE id=1", arrayOf(amount))
     }
 
+    fun healWithBandage(): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val bandages = readAmount(db, "bandage")
+            if (bandages < 1) return false
+            setAmount(db, "bandage", bandages - 1)
+            db.execSQL("UPDATE profile SET hp=MIN(100,hp+15) WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun baseLevel(): String {
         readableDatabase.rawQuery("SELECT base_level FROM profile WHERE id=1", null).use { c ->
             return if (c.moveToFirst()) c.getString(0) else "wood"
         }
     }
 
-    fun upgradeBase(next: String) {
-        writableDatabase.execSQL("UPDATE profile SET base_level=? WHERE id=1", arrayOf(next))
+    fun upgradeBase(next: String, cost: Map<String, Int>): Boolean {
+        val nextLevel = mapOf(
+            "twig" to "wood",
+            "wood" to "stone",
+            "stone" to "metal",
+            "metal" to "hqm"
+        )
+        if (cost.isEmpty() || cost.any { (item, count) -> item.isBlank() || count <= 0 }) return false
+
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val current = db.rawQuery("SELECT base_level FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getString(0) else return false
+            }
+            if (nextLevel[current] != next) return false
+            if (cost.any { (item, count) -> readAmount(db, item) < count }) return false
+
+            cost.forEach { (item, count) ->
+                setAmount(db, item, readAmount(db, item) - count)
+            }
+            db.execSQL("UPDATE profile SET base_level=? WHERE id=1", arrayOf(next))
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun farmStartedAt(): Long {
