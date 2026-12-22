@@ -3297,11 +3297,11 @@ def cmd_chest(message):
     
     conn = database.get_connection()
     c = conn.cursor()
-    c.execute("SELECT item_id, count FROM storage WHERE user_id = ? AND count > 0", (message.from_user.id,))
+    c.execute("SELECT item_id, count FROM backpack WHERE user_id = ? AND count > 0", (message.from_user.id,))
     rows = c.fetchall()
     conn.close()
     
-    text = f"📦 <b>Склад (Сундук) базы игрока {p['first_name']}:</b>\n\n"
+    text = f"📦 <b>Единый рюкзак игрока {p['first_name']}:</b>\n\n"
     if not rows:
         text += "<i>Склад базы хранит только базовые компоненты. Ресурсы и переносимые предметы находятся в едином рюкзаке.</i>"
     else:
@@ -5233,11 +5233,11 @@ def on_callback_query(call):
     if call.data == "menu_chest":
         conn = database.get_connection()
         c = conn.cursor()
-        c.execute("SELECT item_id, count FROM storage WHERE user_id = ? AND count > 0", (uid,))
+        c.execute("SELECT item_id, count FROM backpack WHERE user_id = ? AND count > 0", (uid,))
         rows = c.fetchall()
         conn.close()
         
-        text = f"📦 <b>Склад (Сундук) базы игрока {p['first_name']}:</b>\n\n"
+        text = f"📦 <b>Единый рюкзак игрока {p['first_name']}:</b>\n\n"
         if not rows:
             text += "<i>Склад базы хранит только базовые компоненты. Ресурсы и переносимые предметы находятся в едином рюкзаке.</i>"
         else:
