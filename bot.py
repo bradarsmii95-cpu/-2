@@ -1263,24 +1263,12 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
     def_fin = combat_res["defender_final"]
     
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, att_fin["hp"]) if winner == "attacker" else 100,
-        att_fin.get("ammo_arrows", 0), att_fin["ammo_pistol"], att_fin["ammo_rifle"], att_fin["bandages"], att_fin["syringes"],
-        uid
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, att_fin["hp"]) if winner == "attacker" else 100, uid))
     
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, def_fin["hp"]) if winner == "defender" else 100,
-        def_fin.get("ammo_arrows", 0), def_fin["ammo_pistol"], def_fin["ammo_rifle"], def_fin["bandages"], def_fin["syringes"],
-        target_uid
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, def_fin["hp"]) if winner == "defender" else 100, target_uid))
     
     if winner == "attacker":
         # Охотник победил! Забирает весь нафармленный лут
@@ -1676,7 +1664,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     c.execute("""
     UPDATE players SET 
         pvp_kills = pvp_kills + 1,
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
     WHERE user_id = ?
     """, (
         max(1, winner_fin["hp"]),
@@ -2177,24 +2165,12 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
 
     # Обновляем HP и патроны
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, att_fin["hp"]) if winner == "attacker" else 100,
-        att_fin.get("ammo_arrows", 0), att_fin["ammo_pistol"], att_fin["ammo_rifle"], att_fin["bandages"], att_fin["syringes"],
-        attacker_uid
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, att_fin["hp"]) if winner == "attacker" else 100, attacker_uid))
 
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, def_fin["hp"]) if winner == "defender" else 100,
-        def_fin.get("ammo_arrows", 0), def_fin["ammo_pistol"], def_fin["ammo_rifle"], def_fin["bandages"], def_fin["syringes"],
-        target_uid
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, def_fin["hp"]) if winner == "defender" else 100, target_uid))
 
     set_user_cooldown(attacker_uid, "hunt", 10, conn=conn)
 
@@ -3008,24 +2984,12 @@ def handle_raid_defense(uid, raid_id, call):
     def_fin = combat_res["defender_final"]
 
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, att_fin["hp"]) if winner == "attacker" else 100,
-        att_fin.get("ammo_arrows", 0), att_fin["ammo_pistol"], att_fin["ammo_rifle"], att_fin["bandages"], att_fin["syringes"],
-        attacker_id
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, att_fin["hp"]) if winner == "attacker" else 100, attacker_id))
 
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, def_fin["hp"]) if winner == "defender" else 100,
-        def_fin.get("ammo_arrows", 0), def_fin["ammo_pistol"], def_fin["ammo_rifle"], def_fin["bandages"], def_fin["syringes"],
-        defender_id
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, def_fin["hp"]) if winner == "defender" else 100, defender_id))
 
     if winner == "defender":
         # Хозяин отбил рейд!
@@ -7256,7 +7220,7 @@ def background_ticker():
                         # Победителю дуэли сохраняем остаток HP и патронов на следующий раунд
                         c.execute("""
                         UPDATE players SET 
-                            hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+                            hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
                         WHERE user_id = ?
                         """, (
                             max(1, winner_fin["hp"]),
