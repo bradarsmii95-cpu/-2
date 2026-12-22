@@ -552,9 +552,13 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
                 if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4), c.getLong(5))
                 else listOf(0L, 0L, 0L, 0L, 0L, 0L)
             }
-            // Одновременно разрешена только одна активная вылазка.
-            if (state.any { it > 0L }) return false
-            val startedAt=System.currentTimeMillis()/1000L
+            // Кулдаун подводной вылазки проверяем по времени: его timestamp
+            // остаётся в БД и после завершения восстановления.
+            val now = System.currentTimeMillis() / 1000L
+            if (state[0] > 0L || state[1] > 0L || state[2] > 0L ||
+                state[3] > 0L || state[4] > 0L || state[5] > now
+            ) return false
+            val startedAt = now
             db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",arrayOf(startedAt))
             db.execSQL("UPDATE farm_scout_state SET farm_started_at=?,last_checkpoint=0,found_this_farm=0,current_target_npc_id=NULL WHERE id=1",arrayOf(startedAt))
             db.setTransactionSuccessful()
@@ -996,6 +1000,11 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
 
     /** Returns and clears event rewards that have not yet been shown to the player. */
     fun takePendingEventLoot(): Map<String, Map<String, Int>> {
+        val hasPendingLoot = readableDatabase.rawQuery(
+            "SELECT 1 FROM pending_event_loot LIMIT 1", null
+        ).use { it.moveToFirst() }
+        if (!hasPendingLoot) return emptyMap()
+
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -1008,7 +1017,7 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
                     result.getOrPut(event) { linkedMapOf() }[item] = amount
                 }
             }
-            db.delete("pending_event_loot", null, null)
+            if (result.isNotEmpty()) db.delete("pending_event_loot", null, null)
             db.setTransactionSuccessful()
             return result.mapValues { it.value.toMap() }
         } finally {
@@ -1068,7 +1077,12 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
                 awardEventLoot(db, loot, "helicopter"); hUntil = 0L; hHp = 0; shooting = 0L; lastShot = 0L
             } else if (readAmountFrom(db, "inventory", "ammo_556") <= 0) { shooting = 0L; lastShot = 0L }
         }
-        db.execSQL("UPDATE event_state SET airdrop_next_at=?, airdrop_active_until=?, airdrop_joined=?, heli_next_at=?, heli_active_until=?, heli_hp=?, heli_shooting=?, heli_last_shot_at=? WHERE id=1", arrayOf<Any?>(aNext, aUntil, joined, hNext, hUntil, hHp, shooting, lastShot))
+        if (aNext != state[0] || aUntil != state[1] || joined != state[2] ||
+            hNext != state[3] || hUntil != state[4] || hHp.toLong() != state[5] ||
+            shooting != state[6] || lastShot != state[7]
+        ) {
+            db.execSQL("UPDATE event_state SET airdrop_next_at=?, airdrop_active_until=?, airdrop_joined=?, heli_next_at=?, heli_active_until=?, heli_hp=?, heli_shooting=?, heli_last_shot_at=? WHERE id=1", arrayOf<Any?>(aNext, aUntil, joined, hNext, hUntil, hHp, shooting, lastShot))
+        }
     }
 
     fun eventsSnapshot(): EventSnapshot {

@@ -85,7 +85,7 @@ class MainActivity : Activity() {
             if (::store.isInitialized && page == "island") {
                 val now = System.currentTimeMillis() / 1000L
                 val farmStarted = store.farmStartedAt()
-                store.processFarmScoutingTick()
+                if (farmStarted > 0L) store.processFarmScoutingTick()
                 val roadStarted = store.roadStartedAt()
                 val radtownStarted = store.radtownStartedAt()
                 val underwaterStarted = store.underwaterStartedAt()
@@ -273,11 +273,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun playActionClickSound() {
+        val inWarehouse = page == "base" && baseSection == "storage" && storageSide == "storage"
+        if (inWarehouse) return
+        val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
+            .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
+        if (volume > 0f) {
+            (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager)
+                .playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
+        }
+    }
+
     private fun setCardClickListener(view: View, action: () -> Unit) {
         view.setOnClickListener {
-            val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
-                .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
-            if (volume > 0f) (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
+            playActionClickSound()
             action()
         }
     }
@@ -565,15 +574,7 @@ class MainActivity : Activity() {
             typeface = primaryUiTypeface
             // Кнопки используют ту же 2K-текстуру, но плотнее, чем обычные плитки.
             background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-            setOnClickListener {
-                val inWarehouse = page == "base" && baseSection == "storage" && storageSide == "storage"
-                if (!inWarehouse) {
-                    val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
-                        .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
-                    if (volume > 0f) (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
-                }
-                action()
-            }
+            setCardClickListener(this) { action() }
         }
 
     private fun texturedIconDrawable(resourceId: Int, selected: Boolean = false): android.graphics.drawable.Drawable {
@@ -1347,7 +1348,7 @@ class MainActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Выдать $title карту"
-                setOnClickListener {
+                setCardClickListener(this) {
                     store.add(key, 1)
                     render()
                     toast("$title карта добавлена в рюкзак")
@@ -1509,7 +1510,7 @@ class MainActivity : Activity() {
                 setStroke(dp(1).coerceAtLeast(1), 0xCC000000.toInt())
             }
             setPadding(dp(5), 0, dp(5), 0)
-            setOnClickListener { action() }
+            setCardClickListener(this) { action() }
         }
 
     private fun addCompactButton(target: LinearLayout, text: String, iconName: String? = null, action: () -> Unit) {
@@ -2490,7 +2491,7 @@ class MainActivity : Activity() {
         // не затрагивая кнопки действий внутри неё.
         tile.isClickable = true
         tile.isFocusable = true
-        tile.setOnClickListener {
+        setCardClickListener(tile) {
             expandedStorageTransferItem = if (expandedStorageTransferItem == id) null else id
             storageTransferAmount = 1
             render()
@@ -2587,7 +2588,7 @@ class MainActivity : Activity() {
                         setColor(0xDD26343A.toInt())
                         setStroke(dp(1), 0xFFE0B66F.toInt())
                     }
-                    setOnClickListener { transfer(amount) }
+                    setCardClickListener(this) { transfer(amount) }
                 }
                 tile.addView(choice, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.END or Gravity.CENTER_VERTICAL).apply {
                     rightMargin = dp(3)
@@ -2653,7 +2654,7 @@ class MainActivity : Activity() {
                         setColor(0xFF34464A.toInt())
                         setStroke(dp(2), 0xFFE9C78E.toInt())
                     }
-                    setOnClickListener { transfer(storageTransferAmount) }
+                    setCardClickListener(this) { transfer(storageTransferAmount) }
                 }
                 controls.addView(confirm, LinearLayout.LayoutParams(dp(32), dp(32)))
                 popupContent.addView(controls, LinearLayout.LayoutParams(-1, dp(36)))
