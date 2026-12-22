@@ -1320,7 +1320,6 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         # Фармила отбился и ликвидировал охотника!
         # Охотник (uid) погибает и роняет ВСЁ экипированное снаряжение и припасы в рюкзак фармилы!
         trophies = []
-        trophies_dict = {}
         for item_id, count in att_fin.get("backpack", {}).items():
             info = RES_NAMES.get(item_id, (item_id, ""))
             trophies.append(f"{info[0]}: +{count}")
@@ -6720,10 +6719,6 @@ def background_ticker():
                     winner_uid = current_champ_uid
                     award_airdrop(winner_uid)
                     
-                    # Дополнительно переносим инструменты, экипированные вне рюкзака
-                    for item_id, count in extra_tool_items:
-                        add_backpack_item(winner_uid, item_id, count, conn=conn)
-
                     # Восстанавливаем победителю здоровье до 100 на базе
                     c.execute("UPDATE players SET hp = 100, airdrops_won = airdrops_won + 1 WHERE user_id = ?", (winner_uid,))
                     conn.commit()
