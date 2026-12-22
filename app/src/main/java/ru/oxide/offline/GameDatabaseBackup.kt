@@ -29,6 +29,7 @@ internal class GameDatabaseBackup(
             check(source.isFile && source.length() > 0L) {
                 "Файл сохранения не найден"
             }
+            validateDatabase(source)
             val output = context.contentResolver.openOutputStream(destination, "w")
                 ?: error("Не удалось открыть место для сохранения файла")
             output.use { target ->
@@ -139,7 +140,10 @@ internal class GameDatabaseBackup(
 
     private fun removeSidecars(databaseFile: File) {
         listOf("-wal", "-shm", "-journal").forEach { suffix ->
-            File(databaseFile.parentFile, databaseFile.name + suffix).delete()
+            val sidecar = File(databaseFile.parentFile, databaseFile.name + suffix)
+            check(!sidecar.exists() || sidecar.delete()) {
+                "Не удалось удалить временный файл базы данных: ${sidecar.name}"
+            }
         }
     }
 
