@@ -34,8 +34,6 @@ def init_db():
         shield_until REAL DEFAULT 0,
         workbench_level INTEGER DEFAULT 0,
         has_furnace INTEGER DEFAULT 0,
-        equipped_pickaxe TEXT DEFAULT NULL,
-        equipped_knife TEXT DEFAULT NULL,
         pvp_kills INTEGER DEFAULT 0,
         raids_won INTEGER DEFAULT 0,
         airdrops_won INTEGER DEFAULT 0,
@@ -231,15 +229,6 @@ def init_db():
     except Exception:
         pass
 
-    # Миграция: добавление инструментов (кирка и нож) в players
-    try:
-        c.execute("ALTER TABLE players ADD COLUMN equipped_pickaxe TEXT DEFAULT NULL")
-    except Exception:
-        pass
-    try:
-        c.execute("ALTER TABLE players ADD COLUMN equipped_knife TEXT DEFAULT NULL")
-    except Exception:
-        pass
 
     # Миграция: статистика и суммарный рейтинг (PvP фраги, рейды, аирдропы)
     try:
@@ -271,9 +260,21 @@ def init_db():
     except Exception:
         pass
 
-    # Удаляем старые поля боевой экипировки и карманов из существующих БД.
+    # Перенос старых инструментов из отдельных колонок в постоянный рюкзак.
+    c.execute("PRAGMA table_info(players)")
+    player_columns = {row[1] for row in c.fetchall()}
+    for tool_column in ("equipped_pickaxe", "equipped_knife"):
+        if tool_column in player_columns:
+            c.execute(f"SELECT user_id, {tool_column} FROM players WHERE {tool_column} IS NOT NULL AND {tool_column} != ''")
+            for tool_user_id, tool_item_id in c.fetchall():
+                c.execute("""
+                    INSERT INTO backpack (user_id, item_id, item_type, count)
+                    VALUES (?, ?, 'tool', 1)
+                    ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + 1, item_type = 'tool'
+                """, (tool_user_id, tool_item_id))
+    # Удаляем старые поля экипировки и карманов из существующих БД.
     for legacy_column in (
-        "equipped_weapon", "equipped_armor", "pocket_arrows", "pocket_harpoon",
+        "equipped_weapon", "equipped_armor", "equipped_pickaxe", "equipped_knife", "pocket_arrows", "pocket_harpoon",
         "pocket_pistol_ammo", "pocket_rifle_ammo", "pocket_bandages",
         "pocket_syringes", "pocket_keycard"
     ):
