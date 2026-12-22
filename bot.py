@@ -562,9 +562,11 @@ def add_backpack_item(user_id, item_id, amount, conn=None):
                   (user_id, item_id))
     else:
         c.execute("""
-            INSERT INTO backpack (user_id, item_id, count) VALUES (?, ?, ?)
-            ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + excluded.count
-        """, (user_id, item_id, amount))
+            INSERT INTO backpack (user_id, item_id, item_type, count) VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id, item_id) DO UPDATE SET
+                count = count + excluded.count,
+                item_type = excluded.item_type
+        """, (user_id, item_id, config.get_item_class(item_id), amount))
     if close_it:
         conn.commit()
         conn.close()
@@ -581,8 +583,8 @@ def set_backpack_items(user_id, items_dict, conn=None):
     for item_id, count in (items_dict or {}).items():
         count = int(count or 0)
         if count > 0:
-            c.execute("INSERT INTO backpack (user_id, item_id, count) VALUES (?, ?, ?)",
-                      (user_id, item_id, count))
+            c.execute("INSERT INTO backpack (user_id, item_id, item_type, count) VALUES (?, ?, ?, ?)",
+                      (user_id, item_id, config.get_item_class(item_id), count))
     if close_it:
         conn.commit()
         conn.close()
@@ -616,7 +618,7 @@ def get_backpack_weapon(user_id, conn=None, water_only=False):
     ammo_for = {"pistol":"ammo_pistol", "arrows":"ammo_arrows", "harpoon":"ammo_harpoon", "5.56":"ammo_556"}
     choices = []
     for key, info in config.WEAPONS.items():
-        if items.get(key, 0) <= 0 or (water_only and key != "harpoon"):
+        if config.get_item_class(key) != "weapon" or items.get(key, 0) <= 0 or (water_only and key != "harpoon"):
             continue
         if items.get(ammo_for.get(info.get("ammo_type"), "ammo_556"), 0) <= 0:
             continue
@@ -634,7 +636,7 @@ def get_backpack_armor(user_id, conn=None, require_hazmat=False, water_only=Fals
     for key, count in items.items():
         if count <= 0:
             continue
-        armor_key = key if key in config.ARMOR_SETS else (f"armor_{key}" if f"armor_{key}" in config.ARMOR_SETS else None)
+        armor_key = key if config.get_item_class(key) == "armor" else None
         if armor_key and armor_key != "naked":
             choices.append((config.ARMOR_SETS[armor_key].get("protection", 0), armor_key))
     return max(choices, default=(0, "naked"))[1]
