@@ -977,12 +977,34 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     fun underwaterReadyAt(): Long = readableDatabase.rawQuery("SELECT underwater_ready_at FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
 
     fun startUnderwater(): String {
-        val now = System.currentTimeMillis() / 1000L
-        if (amount("diving_tank") <= 0) return "no_tank"
-        if (farmStartedAt() > 0L || roadStartedAt() > 0L || radtownStartedAt() > 0L || radDeadline() > now || underwaterStartedAt() > 0L) return "busy"
-        if (underwaterReadyAt() > now) return "cooldown"
-        writableDatabase.execSQL("UPDATE profile SET underwater_started_at=? WHERE id=1", arrayOf(now))
-        return "started"
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, "diving_tank") <= 0) return "no_tank"
+            val state = db.rawQuery(
+                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at, underwater_ready_at FROM profile WHERE id=1",
+                null
+            ).use { c ->
+                if (c.moveToFirst()) LongArray(6) { c.getLong(it) } else return "busy"
+            }
+            val now = System.currentTimeMillis() / 1000L
+            if (state[0] > 0L || state[1] > 0L || state[2] > 0L ||
+                state[3] > now || state[4] > 0L
+            ) return "busy"
+            if (state[5] > now) return "cooldown"
+
+            val updated = db.compileStatement(
+                "UPDATE profile SET underwater_started_at=? WHERE id=1 AND underwater_started_at=0"
+            ).run {
+                bindLong(1, now)
+                executeUpdateDelete()
+            }
+            if (updated != 1) return "busy"
+            db.setTransactionSuccessful()
+            return "started"
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun claimUnderwater(): Triple<Map<String, Int>, Boolean, Boolean>? {
@@ -1268,24 +1290,42 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
 
     fun startRadtown(card: String, ignoreCooldown: Boolean = false): String {
         if (card !in listOf("keycard_green", "keycard_blue", "keycard_red")) return "bad_card"
-        if (amount(card) <= 0) return "no_card"
-        val now = System.currentTimeMillis() / 1000L
-        if (radtownStartedAt() > 0L || radDeadline() > now || farmStartedAt() > 0L || roadStartedAt() > 0L || underwaterStartedAt() > 0L || underwaterReadyAt() > now) return "busy"
-        if (!ignoreCooldown && radtownReadyAt() > now) return "cooldown"
-        if (amount("hazmat") <= 0) {
-            writableDatabase.execSQL("UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1", arrayOf<Any?>(now + 10L, card))
-            return "danger"
-        }
+
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val available = readAmountFrom(db, "inventory", card)
-            if (available <= 0) return "no_card"
-            setAmountIn(db, "inventory", card, available - 1)
-            db.execSQL("UPDATE profile SET radtown_started_at=?, radtown_card=? WHERE id=1", arrayOf<Any?>(now, card))
+            if (readAmount(db, card) <= 0) return "no_card"
+            val state = db.rawQuery(
+                "SELECT radtown_started_at, rad_deadline, farm_started_at, road_started_at, underwater_started_at, underwater_ready_at, radtown_ready_at FROM profile WHERE id=1",
+                null
+            ).use { c ->
+                if (c.moveToFirst()) LongArray(7) { c.getLong(it) } else return "busy"
+            }
+            val now = System.currentTimeMillis() / 1000L
+            if (state[0] > 0L || state[1] > now || state[2] > 0L ||
+                state[3] > 0L || state[4] > 0L || state[5] > now
+            ) return "busy"
+            if (!ignoreCooldown && state[6] > now) return "cooldown"
+
+            if (readAmount(db, "hazmat") <= 0) {
+                db.execSQL(
+                    "UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1",
+                    arrayOf<Any?>(now + 10L, card)
+                )
+                db.setTransactionSuccessful()
+                return "danger"
+            }
+
+            setAmount(db, card, readAmount(db, card) - 1)
+            db.execSQL(
+                "UPDATE profile SET radtown_started_at=?, radtown_card=? WHERE id=1",
+                arrayOf<Any?>(now, card)
+            )
             db.setTransactionSuccessful()
             return "started"
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun escapeRadiation(): Boolean {
