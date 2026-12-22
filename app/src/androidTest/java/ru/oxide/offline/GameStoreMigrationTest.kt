@@ -186,6 +186,9 @@ class GameStoreMigrationTest {
             null,
             SQLiteDatabase.OPEN_READWRITE
         )
+        legacy.execSQL("INSERT INTO inventory (item, amount) VALUES ('revolver', 1)")
+        legacy.execSQL("INSERT INTO inventory (item, amount) VALUES ('armor_wood', 1)")
+        legacy.execSQL("INSERT INTO inventory (item, amount) VALUES ('pickaxe_stone', 1)")
         legacy.execSQL("UPDATE profile SET equipped_weapon='revolver', armor_key='armor_wood', pickaxe_key='pickaxe_stone' WHERE id=1")
         legacy.version = 16
         legacy.close()
