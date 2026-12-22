@@ -9,19 +9,18 @@ on:
         type: string
         default: "0.1.1"
   push:
-    branches: [ android-offline-mvp ]
-    tags: [ "v*" ]
-    paths:
+    branches: [ push-infrastructure ]
+        paths:
       - "app/**"
       - "*.gradle.kts"
       - "gradle.properties"
-      - ".github/workflows/android.yml"
 
 permissions:
   contents: write
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/push-infrastructure'
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
