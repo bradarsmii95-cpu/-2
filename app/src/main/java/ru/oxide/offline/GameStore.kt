@@ -131,14 +131,6 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         db.rawQuery("PRAGMA table_info(profile)", null).use { c ->
             while (c.moveToNext()) columns += c.getString(1)
         }
-        val select = listOf("equipped_weapon", "armor_key", "pickaxe_key").filter { it in columns }
-        if (select.isEmpty()) return
-        val values = mutableMapOf<String, String?>()
-        db.rawQuery("SELECT ${select.joinToString(",")} FROM profile WHERE id=1", null).use { c ->
-            if (c.moveToFirst()) select.forEachIndexed { index, name ->
-                values[name] = if (c.isNull(index)) null else c.getString(index)
-            }
-        }
         // These legacy columns only selected items already owned in inventory.
         // Do not increment counts here: that would duplicate owned weapons/armor/tools.
         if ("equipped_weapon" in columns) db.execSQL("UPDATE profile SET equipped_weapon=NULL WHERE id=1")
