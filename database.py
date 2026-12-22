@@ -53,16 +53,6 @@ def init_db():
     )
     """)
     
-    # 2. Склад / Сундук базы (ресурсы и предметы)
-    c.execute("""
-    CREATE TABLE IF NOT EXISTS storage (
-        user_id INTEGER,
-        item_id TEXT,
-        count INTEGER DEFAULT 0,
-        PRIMARY KEY (user_id, item_id)
-    )
-    """)
-    
     # 3. Единый постоянный рюкзак игрока: все переносимые предметы и ресурсы.
     c.execute("""
     CREATE TABLE IF NOT EXISTS backpack (
@@ -84,8 +74,12 @@ def init_db():
     c.execute("SELECT 1 FROM schema_migrations WHERE migration_id = ?",
               ("unified_backpack_storage_cutover_v1",))
     if not c.fetchone():
-        c.execute("SELECT user_id, item_id, count FROM storage WHERE count > 0")
-        for stored in c.fetchall():
+        try:
+            c.execute("SELECT user_id, item_id, count FROM storage WHERE count > 0")
+            stored_rows = c.fetchall()
+        except sqlite3.OperationalError:
+            stored_rows = []
+        for stored in stored_rows:
             c.execute("""
                 INSERT INTO backpack (user_id, item_id, item_type, count)
                 VALUES (?, ?, ?, ?)
@@ -94,7 +88,7 @@ def init_db():
                     item_type = excluded.item_type
             """, (stored["user_id"], stored["item_id"],
                   config.get_item_class(stored["item_id"]), stored["count"]))
-        c.execute("DELETE FROM storage")
+        c.execute("DROP TABLE IF EXISTS storage")
         c.execute("INSERT INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)",
                   ("unified_backpack_storage_cutover_v1", time.time()))
 
