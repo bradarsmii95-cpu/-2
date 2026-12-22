@@ -2082,27 +2082,27 @@ class MainActivity : Activity() {
             card("🧰 Рецепты без верстака", "Базовые рецепты") {
                 val recipes = craftRecipes.filter { it.tier == 0 }
                 addCraftCardRow(this, recipes, { "СОЗДАТЬ" }, { recipe, batches ->
-                    if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount, batches)) {
-                        toast("Создано: ${recipe.name} × ${recipe.amount * batches}")
-                    } else toast("Не хватает ресурсов на складе базы")
+                    if (!craftFromBaseStorage(recipe.id, 0, recipe.cost, recipe.amount, batches)) {
+                        toast("Не хватает ресурсов на складе базы")
+                    }
                     render()
                 })
             }
             card("⛏️ Инструменты и оружие", "Кирка, лук и стрелы") {
                 addGridRow(this,
                     { r -> addCraftActionTile(r, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня") { batches ->
-                        if (store.craftItem("pickaxe_stone", 0, mapOf("wood" to 150, "stone" to 100), batches = batches)) toast("Кирок создано: $batches") else toast("Не хватает ресурсов на складе базы")
+                        if (!craftFromBaseStorage("pickaxe_stone", 0, mapOf("wood" to 150, "stone" to 100), batches = batches)) toast("Не хватает ресурсов на складе базы")
                         render()
                     } },
                     { r -> addActionTile(r, "Автовыбор кирки", "pickaxe_stone", "+50% к добыче", "🪓 Из рюкзака") { val tool = store.selectedTool("pickaxe"); toast(if (tool == null) "В рюкзаке нет кирки" else if (tool == "pickaxe") "Автоматически выбрана железная кирка" else "Автоматически выбрана каменная кирка") } }
                 )
                 addGridRow(this,
                     { r -> addCraftActionTile(r, "Лук", "bow", "150 дерева · 30 ткани") { batches ->
-                        if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30), batches = batches)) toast("Луков создано: $batches") else toast("Не хватает ресурсов на складе базы")
+                        if (!craftFromBaseStorage("bow", 0, mapOf("wood" to 150, "cloth" to 30), batches = batches)) toast("Не хватает ресурсов на складе базы")
                         render()
                     } },
                     { r -> addCraftActionTile(r, "Стрелы ×10", "arrow", "30 дерева · 10 камня") { batches ->
-                        if (store.craftItem("arrow", 0, mapOf("wood" to 30, "stone" to 10), 10, batches)) toast("Создано стрел: ${10 * batches}") else toast("Не хватает ресурсов на складе базы")
+                        if (!craftFromBaseStorage("arrow", 0, mapOf("wood" to 30, "stone" to 10), 10, batches)) toast("Не хватает ресурсов на складе базы")
                         render()
                     } }
                 )
@@ -2110,7 +2110,7 @@ class MainActivity : Activity() {
             card("❤️ Медицина", "Создание и использование лечения") {
                 addGridRow(this,
                     { r -> addCraftActionTile(r, "Бинт", "bandage", "Стоимость: 10 ткани") { batches ->
-                        if (store.craftItem("bandage", 0, mapOf("cloth" to 10), batches = batches)) toast("Бинтов создано: $batches") else toast("Не хватает ткани на складе базы")
+                        if (!craftFromBaseStorage("bandage", 0, mapOf("cloth" to 10), batches = batches)) toast("Не хватает ткани на складе базы")
                         render()
                     } },
                     { r -> addActionTile(r, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") { if(store.healWithBandage()) toast("Здоровье восстановлено") else toast("Нет бинтов"); render() } }
@@ -2141,8 +2141,9 @@ class MainActivity : Activity() {
                 else if (!store.isBlueprintUnlocked(recipe.id)) {
                     if (store.learnBlueprint(recipe.id, selected, recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен") else toast("Не хватает скрапа на складе базы")
                 } else {
-                    val crafted = store.craftItem(recipe.id, selected, recipe.cost, recipe.amount, batches)
-                    if (crafted) toast("Создано: ${recipe.name} × ${recipe.amount * batches}") else toast("Не хватает ресурсов на складе базы")
+                    if (!craftFromBaseStorage(recipe.id, selected, recipe.cost, recipe.amount, batches)) {
+                        toast("Не хватает ресурсов на складе базы")
+                    }
                 }
                 render()
             })
@@ -3109,6 +3110,75 @@ class MainActivity : Activity() {
             .setView(scroll)
             .setPositiveButton("Закрыть", null)
             .show()
+    }
+
+    private fun showCraftResourceFeed(cost: Map<String, Int>) {
+        val host = screenOverlay ?: return
+        val feed = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.START
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        cost.filterValues { it > 0 }.entries.forEachIndexed { index, (id, count) ->
+            val haze = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(0x337F2925)
+                    cornerRadius = dp(13).toFloat()
+                }
+                alpha = 0f
+                translationX = -dp(150).toFloat()
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(9), dp(6), dp(12), dp(6))
+                background = GradientDrawable().apply {
+                    setColor(0xDD302321.toInt())
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), 0x99C66D62.toInt())
+                }
+            }
+            val iconId = itemIconDrawable(id)
+            row.addView(ImageView(this).apply {
+                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = resourceName(id)
+            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
+            row.addView(label("${resourceName(id)}  −$count", 13f, true, 0xFFFFB0A5.toInt()).apply {
+                maxLines = 1
+            })
+            haze.addView(row)
+            feed.addView(haze, LinearLayout.LayoutParams(-2, -2).apply {
+                setMargins(0, dp(3), 0, dp(3))
+            })
+            haze.animate().alpha(1f).translationX(0f)
+                .setStartDelay(index * 280L)
+                .setDuration(320)
+                .setInterpolator(DecelerateInterpolator()).start()
+        }
+        val params = FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL)
+            .apply { setMargins(dp(6), 0, dp(6), dp(8)) }
+        host.addView(feed, params)
+        feed.postDelayed({
+            feed.animate().alpha(0f).translationX(-dp(100).toFloat())
+                .setDuration(300).withEndAction { host.removeView(feed) }.start()
+        }, 2200L + cost.size * 280L)
+    }
+
+    private fun craftFromBaseStorage(
+        item: String,
+        tier: Int,
+        cost: Map<String, Int>,
+        count: Int = 1,
+        batches: Int = 1
+    ): Boolean {
+        // GameStore.craftItem atomically consumes resources from base_storage and adds output to inventory.
+        val crafted = store.craftItem(item, tier, cost, count, batches)
+        if (crafted) {
+            showLootFeed(mapOf(item to (count * batches)))
+            showCraftResourceFeed(cost.mapValues { (_, amount) -> amount * batches })
+        }
+        return crafted
     }
 
     private fun showLootFeed(loot: Map<String, Int>) {
