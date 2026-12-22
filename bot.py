@@ -676,7 +676,7 @@ def format_backpack_items(items):
         if groups.get(item_class):
             result.append(f"<b>{labels[item_class]}</b>")
             result.extend(sorted(groups[item_class]))
-    return "\\n".join(result) if result else "• Пусто"
+    return "\n".join(result) if result else "• Пусто"
 
 
 # Постоянная нижняя клавиатура под строкой ввода сообщения (4 главные кнопки)
