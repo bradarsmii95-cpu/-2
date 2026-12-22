@@ -11,7 +11,7 @@ data class Combatant(
     val name: String,
     var hp: Int,
     val backpack: MutableMap<String, Int>,
-    val context: String = ""
+    var context: String = ""
 ) {
     fun snapshot(): Combatant = copy(backpack = backpack.toMutableMap())
 }
@@ -54,6 +54,13 @@ object CombatEngine {
     fun resolve(playerInput: Combatant, opponentInput: Combatant, context: String): CombatResult {
         val player = playerInput.snapshot()
         val opponent = opponentInput.snapshot()
+        val combatContext = when {
+            context.contains("подвод", ignoreCase = true) || context.contains("water", ignoreCase = true) -> "water"
+            context.contains("РТ", ignoreCase = true) || context.contains("radtown", ignoreCase = true) -> "radtown"
+            else -> ""
+        }
+        player.context = combatContext
+        opponent.context = combatContext
         val log = mutableListOf<String>()
         val initiativeChance = if (context == "Дорога") 0.50 else 0.75
         var turn = if (Random.nextDouble() < initiativeChance) "player" else "opponent"
