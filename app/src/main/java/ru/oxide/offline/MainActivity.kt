@@ -2962,7 +2962,7 @@ class MainActivity : Activity() {
                 card.addView(technicalLabel(title, 14f, true, Color.WHITE))
                 val reportText = android.text.SpannableStringBuilder()
                 lines.forEachIndexed { lineIndex, line ->
-                    if (lineIndex > 0) reportText.append("\\n")
+                    if (lineIndex > 0) reportText.append("\n")
                     val start = reportText.length
                     reportText.append(line)
                     val isAction = listOf(" использовал ", " попал ", " нанёс ", " промахнулся ", " выстрелил ", " закончились ").any { line.contains(it) }
