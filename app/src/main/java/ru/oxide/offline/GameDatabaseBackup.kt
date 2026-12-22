@@ -62,7 +62,10 @@ internal class GameDatabaseBackup(
             val input = context.contentResolver.openInputStream(sourceUri)
                 ?: error("Не удалось прочитать выбранный файл")
             input.use { source ->
-                FileOutputStream(staged).use { target -> source.copyTo(target) }
+                FileOutputStream(staged).use { target ->
+                    source.copyTo(target)
+                    target.fd.sync()
+                }
             }
             check(staged.isFile && staged.length() > 0L) { "Выбранный файл пуст" }
             validateDatabase(staged)
