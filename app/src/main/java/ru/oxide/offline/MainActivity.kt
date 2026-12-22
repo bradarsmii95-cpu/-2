@@ -749,7 +749,7 @@ class MainActivity : Activity() {
         if (page == "island") {
             val backpackShortcutRow = tileRow().apply { gravity = Gravity.END }
             backpackShortcutRow.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 2f))
-            addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "") {
+            addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "", titleSize = 15f) {
                 page = "base"
                 baseSection = "inventory"
                 storageSide = "inventory"
@@ -940,7 +940,7 @@ class MainActivity : Activity() {
         }, FrameLayout.LayoutParams(-1, -1))
         val caption = TextView(this).apply {
             text = title
-            textSize = 12f
+            textSize = 15f
             setTypeface(primaryUiTypeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -986,7 +986,7 @@ class MainActivity : Activity() {
             "Фарм" -> store.farmStartedAt() > 0L && now - store.farmStartedAt() >= 10L
             "Фарм дороги" -> store.roadStartedAt() > 0L && now - store.roadStartedAt() >= 60L
             "Поход на РТ" -> store.radtownStartedAt() > 0L && now - store.radtownStartedAt() >= 180L
-            "Подводный фарм" -> store.underwaterStartedAt() > 0L && now - store.underwaterStartedAt() >= 60L
+            "Водный фарм" -> store.underwaterStartedAt() > 0L && now - store.underwaterStartedAt() >= 60L
             else -> false
         }
     }
@@ -1396,7 +1396,7 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String, action: (() -> Unit)? = null) {
+    private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String, titleSize: Float = 11f, action: (() -> Unit)? = null) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -1415,7 +1415,7 @@ class MainActivity : Activity() {
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(52)))
-        tile.addView(label(title, 11f, true).apply {
+        tile.addView(label(title, titleSize, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
             setPadding(0, dp(1), 0, 0)
@@ -1752,7 +1752,7 @@ class MainActivity : Activity() {
             } else {
                 addCompactButton(this, "🤿 Начать подводный фарм") {
                     when (store.startUnderwater()) {
-                        "started" -> toast("Подводная вылазка началась")
+                        "started" -> toast("Водная вылазка началась")
                         "no_tank" -> toast("Нужен акваланг")
                         "cooldown" -> toast("Подводный фарм ещё восстанавливается")
                         else -> toast("Сначала заверши текущую вылазку")
