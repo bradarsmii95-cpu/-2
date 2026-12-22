@@ -54,6 +54,20 @@ jobs:
               legacy.execute("CREATE TABLE storage (user_id INTEGER, item_id TEXT, count INTEGER, PRIMARY KEY(user_id, item_id))")
               legacy.executemany("INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)",
                                  [(123, "ak47", 1), (123, "ammo_556", 90), (123, "scrap", 40)])
+              legacy.execute("""
+                  CREATE TABLE excursions (
+                      user_id INTEGER PRIMARY KEY,
+                      excursion_type TEXT,
+                      card_used TEXT,
+                      start_time REAL,
+                      finish_time REAL,
+                      chat_id INTEGER,
+                      message_id INTEGER DEFAULT 0,
+                      intercepted_by INTEGER DEFAULT NULL,
+                      backpack TEXT DEFAULT NULL,
+                      last_scout_checkpoint INTEGER DEFAULT 0
+                  )
+              """)
               legacy.commit()
               legacy.close()
               database.init_db()
