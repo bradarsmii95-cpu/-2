@@ -558,11 +558,10 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
                 if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4), c.getLong(5))
                 else listOf(0L, 0L, 0L, 0L, 0L, 0L)
             }
-            // Кулдаун подводной вылазки проверяем по времени: его timestamp
-            // остаётся в БД и после завершения восстановления.
+            // underwater_ready_at блокирует только повторный подводный фарм.
             val now = System.currentTimeMillis() / 1000L
             if (state[0] > 0L || state[1] > 0L || state[2] > 0L ||
-                state[3] > 0L || state[4] > 0L || state[5] > now
+                state[3] > 0L || state[4] > 0L
             ) return false
             val startedAt = now
             db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",arrayOf(startedAt))
@@ -833,8 +832,8 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
                 else listOf(0L, 0L, 0L, 0L, 0L, 0L, 0L)
             }
             val now = System.currentTimeMillis() / 1000L
-            // Нельзя начинать дорогу во время другой вылазки.
-            if (state[0] > 0L || state[1] > now || state[2] > 0L || state[3] > 0L || state[4] > 0L || state[5] > 0L || state[6] > now) return false
+            // underwater_ready_at относится только к повторному подводному фарму.
+            if (state[0] > 0L || state[1] > now || state[2] > 0L || state[3] > 0L || state[4] > 0L || state[5] > 0L) return false
             db.execSQL("UPDATE profile SET road_started_at=? WHERE id=1", arrayOf(now))
             db.setTransactionSuccessful()
             return true
