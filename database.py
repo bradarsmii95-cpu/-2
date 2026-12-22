@@ -372,6 +372,26 @@ def init_db():
     )
     """)
 
+    # Одноразовый сброс старых полей карманов и ручной боевой экипировки.
+    # Новая игровая логика читает только backpack; тестовые старые значения не мигрируются.
+    c.execute("CREATE TABLE IF NOT EXISTS schema_migrations (migration_id TEXT PRIMARY KEY, applied_at REAL)")
+    c.execute("SELECT 1 FROM schema_migrations WHERE migration_id = ?", ("unified_backpack_cutover_v1",))
+    if not c.fetchone():
+        c.execute("""
+            UPDATE players SET
+                equipped_weapon = NULL,
+                equipped_armor = 'naked',
+                pocket_arrows = 0,
+                pocket_harpoon = 0,
+                pocket_pistol_ammo = 0,
+                pocket_rifle_ammo = 0,
+                pocket_bandages = 0,
+                pocket_syringes = 0,
+                pocket_keycard = NULL
+        """)
+        c.execute("INSERT INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)",
+                  ("unified_backpack_cutover_v1", time.time()))
+
     conn.commit()
     conn.close()
 
