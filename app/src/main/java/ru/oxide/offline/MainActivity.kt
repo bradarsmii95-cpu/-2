@@ -277,7 +277,7 @@ class MainActivity : Activity() {
         view.setOnClickListener {
             val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
                 .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
-            if (volume > 0f) view.playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
+            if (volume > 0f) (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
             action()
         }
     }
@@ -570,7 +570,7 @@ class MainActivity : Activity() {
                 if (!inWarehouse) {
                     val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
                         .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
-                    if (volume > 0f) playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
+                    if (volume > 0f) (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
                 }
                 action()
             }
