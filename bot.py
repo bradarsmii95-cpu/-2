@@ -1336,8 +1336,8 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         conn.commit()
         conn.close()
         
-        if attacker_combat["weapon_key"]:
-            w_obj = config.WEAPONS.get(attacker_combat["weapon_key"])
+        if att_fin.get("weapon_key"):
+            w_obj = config.WEAPONS.get(att_fin["weapon_key"])
             w_name = w_obj["name"] if w_obj else "оружие"
             intro_action = f"Ты вскинул <b>{w_name}</b> и открыл огонь на поражение!"
         else:
