@@ -1,0 +1,45 @@
+name: Validate CORRODE integration
+on:
+  push:
+    branches:
+      - integration/corrode-android-offline-mvp-20261222
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+      - name: Prepare generated resources required by the Android source
+        run: |
+          git fetch --no-tags origin main
+          mkdir -p app/src/main/res/raw
+          git show origin/main:20261221_012043.mp4 > /tmp/corrode-battle-source.mp4
+          ffmpeg -hide_banner -loglevel error -ss 1 -i /tmp/corrode-battle-source.mp4 -map 0:v:0 -map 0:a? -c:v libx264 -preset veryfast -crf 24 -c:a aac -b:a 128k -metadata title="CORRODE — бой на кулаках" -metadata comment="Рукопашный бой без оружия" -movflags +faststart -y app/src/main/res/raw/battle_video.mp4
+          test -s app/src/main/res/raw/battle_video.mp4
+          git fetch --no-tags origin "refs/heads/загруженные-файлы:refs/remotes/origin/загруженные-файлы"
+          mkdir -p app/src/main/res/drawable-nodpi
+          git show "refs/remotes/origin/загруженные-файлы:фарм.jpg" > app/src/main/res/drawable-nodpi/corrode_farm_tile.jpg
+          git show "refs/remotes/origin/загруженные-файлы:дорога.jpg" > app/src/main/res/drawable-nodpi/corrode_road_tile.jpg
+          git show "refs/remotes/origin/загруженные-файлы:рт.jpeg" > app/src/main/res/drawable-nodpi/corrode_radtown_tile.jpeg
+          git show "refs/remotes/origin/загруженные-файлы:водный_мир.webp" > app/src/main/res/drawable-nodpi/corrode_underwater_tile.webp
+          git show "refs/remotes/origin/загруженные-файлы:oxidised-iron-2k-orange.jpg" > app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k_orange.jpg
+          test -s app/src/main/res/drawable-nodpi/corrode_farm_tile.jpg
+          test -s app/src/main/res/drawable-nodpi/corrode_road_tile.jpg
+          test -s app/src/main/res/drawable-nodpi/corrode_radtown_tile.jpeg
+          test -s app/src/main/res/drawable-nodpi/corrode_underwater_tile.webp
+          test -s app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k_orange.jpg
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug
