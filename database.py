@@ -78,8 +78,27 @@ def init_db():
         c.execute("ALTER TABLE backpack ADD COLUMN item_type TEXT NOT NULL DEFAULT 'resource'")
     except Exception:
         pass
+    # Одноразовый перенос старого складского инвентаря в единый рюкзак.
+    # После перехода storage больше не является источником предметов.
+    c.execute("CREATE TABLE IF NOT EXISTS schema_migrations (migration_id TEXT PRIMARY KEY, applied_at REAL)")
+    c.execute("SELECT 1 FROM schema_migrations WHERE migration_id = ?",
+              ("unified_backpack_storage_cutover_v1",))
+    if not c.fetchone():
+        c.execute("SELECT user_id, item_id, count FROM storage WHERE count > 0")
+        for stored in c.fetchall():
+            c.execute("""
+                INSERT INTO backpack (user_id, item_id, item_type, count)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(user_id, item_id) DO UPDATE SET
+                    count = count + excluded.count,
+                    item_type = excluded.item_type
+            """, (stored["user_id"], stored["item_id"],
+                  config.get_item_class(stored["item_id"]), stored["count"]))
+        c.execute("DELETE FROM storage")
+        c.execute("INSERT INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)",
+                  ("unified_backpack_storage_cutover_v1", time.time()))
+
     # Поддерживаем типы строк в соответствии с актуальным реестром предметов.
-    import config
     c.execute("SELECT item_id FROM backpack")
     for item_row in c.fetchall():
         c.execute("UPDATE backpack SET item_type = ? WHERE item_id = ?",
