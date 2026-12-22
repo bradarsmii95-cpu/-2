@@ -20,6 +20,7 @@ data class FurnaceSnapshot(
 }
 
 class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 16) {
+    private val inventoryStorage = InventoryStorageRepository()
     companion object {
         // Base wall HP and the minimum dedicated explosive raid requirement.
         // Twig is exactly half the wooden base and costs two Molotovs.
@@ -289,116 +290,36 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    fun inventory(): Map<String, Int> {
-        val result = linkedMapOf<String, Int>()
-        readableDatabase.rawQuery("SELECT item, amount FROM inventory ORDER BY item", null).use { c ->
-            while (c.moveToNext()) result[c.getString(0)] = c.getInt(1)
-        }
-        return result
-    }
+    fun inventory(): Map<String, Int> = inventoryStorage.inventory(readableDatabase)
 
-    fun amount(item: String): Int = inventory()[item] ?: 0
+    fun amount(item: String): Int = inventoryStorage.amount(readableDatabase, item)
 
-    fun storageInventory(): Map<String, Int> {
-        val result = linkedMapOf<String, Int>()
-        readableDatabase.rawQuery("SELECT item, amount FROM base_storage ORDER BY item", null).use { c ->
-            while (c.moveToNext()) result[c.getString(0)] = c.getInt(1)
-        }
-        return result
-    }
-    fun storageAmount(item: String): Int = storageInventory()[item] ?: 0
+    fun storageInventory(): Map<String, Int> = inventoryStorage.storageInventory(readableDatabase)
 
-    fun isOnOuting(): Boolean {
-        readableDatabase.rawQuery(
-            "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at FROM profile WHERE id=1", null
-        ).use { c ->
-            return c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L || c.getLong(4) > 0L)
-        }
-    }
+    fun storageAmount(item: String): Int = inventoryStorage.storageAmount(readableDatabase, item)
 
-    fun moveItem(item: String, amount: Int, toStorage: Boolean): Boolean {
-        if (amount <= 0) return false
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            // Во время любой активной вылазки склад недоступен в обе стороны.
-            val outing = db.rawQuery(
-                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at FROM profile WHERE id=1", null
-            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L || c.getLong(4) > 0L) }
-            if (outing) return false
-            val source = if (toStorage) "inventory" else "base_storage"
-            val destination = if (toStorage) "base_storage" else "inventory"
-            val available = readAmountFrom(db, source, item)
-            if (available < amount) return false
-            setAmountIn(db, source, item, available - amount)
-            setAmountIn(db, destination, item, readAmountFrom(db, destination, item) + amount)
-            db.setTransactionSuccessful()
-            return true
-        } finally { db.endTransaction() }
-    }
+    fun isOnOuting(): Boolean = inventoryStorage.isOnOuting(readableDatabase)
 
-    fun depositAll(): Int {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            // Нельзя выгружать рюкзак на склад, пока персонаж находится в вылазке.
-            val outing = db.rawQuery(
-                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at FROM profile WHERE id=1", null
-            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L || c.getLong(4) > 0L) }
-            if (outing) return 0
-            val items = mutableListOf<Pair<String, Int>>()
-            db.rawQuery("SELECT item, amount FROM inventory WHERE amount > 0", null).use { c ->
-                while (c.moveToNext()) items.add(c.getString(0) to c.getInt(1))
-            }
-            items.forEach { (item, count) ->
-                setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + count)
-            }
-            db.execSQL("DELETE FROM inventory")
-            db.setTransactionSuccessful()
-            return items.size
-        } finally { db.endTransaction() }
-    }
+    fun moveItem(item: String, amount: Int, toStorage: Boolean): Boolean =
+        inventoryStorage.moveItem(writableDatabase, item, amount, toStorage)
 
-    private fun readAmountFrom(db: SQLiteDatabase, table: String, item: String): Int {
-        require(table == "inventory" || table == "base_storage")
-        db.rawQuery("SELECT amount FROM $table WHERE item=?", arrayOf(item)).use { c ->
-            return if (c.moveToFirst()) c.getInt(0) else 0
-        }
-    }
-    private fun setAmountIn(db: SQLiteDatabase, table: String, item: String, amount: Int) {
-        require(table == "inventory" || table == "base_storage")
-        db.insertWithOnConflict(table, null, ContentValues().apply {
-            put("item", item); put("amount", amount.coerceAtLeast(0))
-        }, SQLiteDatabase.CONFLICT_REPLACE)
-    }
+    fun depositAll(): Int = inventoryStorage.depositAll(writableDatabase)
 
-    fun add(item: String, amount: Int) {
-        if (amount <= 0) return
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            setAmount(db, item, readAmount(db, item) + amount)
-            db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
-    }
+    private fun readAmountFrom(db: SQLiteDatabase, table: String, item: String): Int =
+        inventoryStorage.readAmountFrom(db, table, item)
 
-    fun spend(cost: Map<String, Int>): Boolean {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            if (cost.any { (item, count) -> readAmount(db, item) < count }) return false
-            cost.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) - count) }
-            db.setTransactionSuccessful()
-            return true
-        } finally { db.endTransaction() }
-    }
+    private fun setAmountIn(db: SQLiteDatabase, table: String, item: String, amount: Int) =
+        inventoryStorage.setAmountIn(db, table, item, amount)
 
-    private fun readAmount(db: SQLiteDatabase, item: String): Int {
-        db.rawQuery("SELECT amount FROM inventory WHERE item=?", arrayOf(item)).use { c ->
-            return if (c.moveToFirst()) c.getInt(0) else 0
-        }
-    }
+    fun add(item: String, amount: Int) = inventoryStorage.add(writableDatabase, item, amount)
 
+    fun spend(cost: Map<String, Int>): Boolean = inventoryStorage.spend(writableDatabase, cost)
+
+    private fun readAmount(db: SQLiteDatabase, item: String): Int =
+        inventoryStorage.readInventoryAmount(db, item)
+
+    private fun setAmount(db: SQLiteDatabase, item: String, amount: Int) =
+        inventoryStorage.setInventoryAmount(db, item, amount)
 
     fun furnaceSnapshot(large: Boolean = false): FurnaceSnapshot {
         val db = readableDatabase
