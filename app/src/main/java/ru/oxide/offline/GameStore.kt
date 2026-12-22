@@ -143,7 +143,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
     val raidCount: Int
 )
 
-data class RaidTarget(val nickname: String, val baseTier: String?, val sightings: Int, val isAlive: Boolean)
+data class RaidTarget(val nickname: String, val baseTier: String?, val sightings: Int, val isAlive: Boolean, val npcId: Int = -1)
+
+data class RaidResult(val success: Boolean, val message: String, val loot: Map<String, Int> = emptyMap(), val defended: Boolean = false)
     data class FarmScoutNotice(val checkpoint: Int, val chancePercent: Int, val message: String, val target: RaidTarget?)
     data class FarmScoutingReport(val checkpoints: Int, val target: RaidTarget?)
 
@@ -167,8 +169,53 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
 
     fun raidTargets(): List<RaidTarget> {
         val rows = mutableListOf<RaidTarget>()
-        readableDatabase.rawQuery("SELECT n.nickname, CASE WHEN s.material_known=1 THEN n.base_tier ELSE NULL END, s.sightings, n.is_alive FROM scouted_bases s JOIN raid_npc_bases n ON n.npc_id=s.npc_id ORDER BY s.last_seen_at DESC", null).use { c -> while (c.moveToNext()) rows.add(RaidTarget(c.getString(0), c.getString(1), c.getInt(2), c.getInt(3)==1)) }
+        readableDatabase.rawQuery("SELECT n.nickname, CASE WHEN s.material_known=1 THEN n.base_tier ELSE NULL END, s.sightings, n.is_alive, n.npc_id FROM scouted_bases s JOIN raid_npc_bases n ON n.npc_id=s.npc_id ORDER BY s.last_seen_at DESC", null).use { c ->
+            while (c.moveToNext()) rows.add(RaidTarget(c.getString(0), c.getString(1), c.getInt(2), c.getInt(3) == 1, c.getInt(4)))
+        }
         return rows
+    }
+
+    fun performRaid(npcId: Int): RaidResult {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val target = db.rawQuery(
+                "SELECT n.nickname, n.base_tier, n.is_alive, s.material_known FROM raid_npc_bases n JOIN scouted_bases s ON s.npc_id=n.npc_id WHERE n.npc_id=?",
+                arrayOf(npcId.toString())
+            ).use { c ->
+                if (c.moveToFirst()) listOf(c.getString(0), c.getString(1), c.getInt(2).toString(), c.getInt(3).toString()) else null
+            } ?: return RaidResult(false, "Эта база больше не найдена в разведданных.")
+            val nickname = target[0]
+            val tier = target[1]
+            if (target[2] != "1") return RaidResult(false, "Эта база уже была разграблена.")
+            if (target[3] != "1") return RaidResult(false, "Сначала нужно определить материал стен повторным сканированием.")
+            val rule = RAID_BASE_RULES.firstOrNull { it.tier == tier }
+                ?: return RaidResult(false, "Не удалось определить тип стен этой базы.")
+            val available = readAmount(db, rule.raidItem)
+            if (available < rule.raidCount) {
+                val itemName = when (rule.raidItem) {
+                    "molotov" -> "коктейлей Молотова"
+                    "satchel" -> "сачелей"
+                    "rocket" -> "ракет"
+                    "c4" -> "зарядов С4"
+                    else -> rule.raidItem
+                }
+                return RaidResult(false, "Для штурма базы «$nickname» нужно ${rule.raidCount} $itemName. В рюкзаке: $available.")
+            }
+            setAmount(db, rule.raidItem, available - rule.raidCount)
+            val defended = Random.nextInt(100) < 35
+            if (defended) {
+                db.setTransactionSuccessful()
+                return RaidResult(false, "Защитник базы «$nickname» успел выйти навстречу. Он отбил атаку, взрывчатка израсходована.", defended = true)
+            }
+            val loot = linkedMapOf("wood" to 35, "stone" to 20, "metal_fragments" to 8)
+            loot.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) + count) }
+            db.execSQL("UPDATE raid_npc_bases SET is_alive=0 WHERE npc_id=?", arrayOf(npcId))
+            db.setTransactionSuccessful()
+            return RaidResult(true, "База «$nickname» пробита. Защитник не смог удержать стены — добыча доставлена в рюкзак.", loot)
+        } finally {
+            db.endTransaction()
+        }
     }
     fun processFarmScoutingTick(): FarmScoutNotice? {
         val db = writableDatabase
@@ -511,11 +558,10 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
                 if (c.moveToFirst()) listOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4), c.getLong(5))
                 else listOf(0L, 0L, 0L, 0L, 0L, 0L)
             }
-            // Кулдаун подводной вылазки проверяем по времени: его timestamp
-            // остаётся в БД и после завершения восстановления.
+            // underwater_ready_at блокирует только повторный подводный фарм.
             val now = System.currentTimeMillis() / 1000L
             if (state[0] > 0L || state[1] > 0L || state[2] > 0L ||
-                state[3] > 0L || state[4] > 0L || state[5] > now
+                state[3] > 0L || state[4] > 0L
             ) return false
             val startedAt = now
             db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",arrayOf(startedAt))
@@ -595,7 +641,7 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
             if (state[1] > 0L) return FarmerSearchResult(false, "Сначала заверши вылазку на дорогу.", emptyList(), emptyMap(), false)
             if (state[2] > 0L || state[3] > 0L) return FarmerSearchResult(false, "Сначала вернись с вылазки на РТ.", emptyList(), emptyMap(), false)
             if (state[4] > now) return FarmerSearchResult(false, "Поиск доступен через ${state[4] - now} сек.", emptyList(), emptyMap(), false)
-            if (state[5] > 0L || state[6] > now) return FarmerSearchResult(false, "Сначала заверши подводную вылазку или дождись восстановления.", emptyList(), emptyMap(), false)
+            if (state[5] > 0L) return FarmerSearchResult(false, "Сначала заверши подводную вылазку.", emptyList(), emptyMap(), false)
 
             // Любая попытка поиска запускает общий двухминутный кулдаун.
             db.execSQL("UPDATE profile SET farm_search_ready_at=? WHERE id=1", arrayOf(now + 120L))
@@ -786,8 +832,8 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
                 else listOf(0L, 0L, 0L, 0L, 0L, 0L, 0L)
             }
             val now = System.currentTimeMillis() / 1000L
-            // Нельзя начинать дорогу во время другой вылазки.
-            if (state[0] > 0L || state[1] > now || state[2] > 0L || state[3] > 0L || state[4] > 0L || state[5] > 0L || state[6] > now) return false
+            // underwater_ready_at относится только к повторному подводному фарму.
+            if (state[0] > 0L || state[1] > now || state[2] > 0L || state[3] > 0L || state[4] > 0L || state[5] > 0L) return false
             db.execSQL("UPDATE profile SET road_started_at=? WHERE id=1", arrayOf(now))
             db.setTransactionSuccessful()
             return true
@@ -1256,7 +1302,7 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
             }
             val now = System.currentTimeMillis() / 1000L
             if (state[0] > 0L || state[1] > now || state[2] > 0L ||
-                state[3] > 0L || state[4] > 0L || state[5] > now
+                state[3] > 0L || state[4] > 0L
             ) return "busy"
             if (!ignoreCooldown && state[6] > now) return "cooldown"
 

@@ -1790,7 +1790,6 @@ class MainActivity : Activity() {
     }
 
     private fun showRaidHeadquarters() {
-        // raidTargets() читает JOIN с scouted_bases: скрытые NPC-кандидаты сюда не попадают.
         val targets = store.raidTargets()
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1822,14 +1821,57 @@ class MainActivity : Activity() {
                 entry.addView(label(target.nickname, 16f, true, 0xFFF2F5F5.toInt()))
                 entry.addView(label(material, 12f, false, 0xFFB8C7CB.toInt()))
                 entry.addView(label("Повторных обнаружений: ${target.sightings}", 11f, false, 0xFF9FB2B8.toInt()))
-                entry.addView(label(if (target.isAlive) "Цель активна" else "База больше не активна", 11f, true,
-                    if (target.isAlive) 0xFF9CC7A5.toInt() else 0xFFD49A8F.toInt()))
-                body.addView(entry, LinearLayout.LayoutParams(-1, -2).apply {
-                    topMargin = dp(7)
-                })
+                entry.addView(label(if (target.isAlive) "Цель активна" else "База уже разграблена",
+                    11f, true, if (target.isAlive) 0xFF9CC7A5.toInt() else 0xFFD49A8F.toInt()))
+                if (target.baseTier != null && target.isAlive) {
+                    addCompactButton(entry, "💥 РЕЙД") {
+                        val result = store.performRaid(target.npcId)
+                        farmActionDialog?.dismiss()
+                        render()
+                        showRaidResult(result)
+                    }
+                } else if (!target.isAlive) {
+                    entry.addView(label("Повторный штурм недоступен", 10f, false, 0xFF9FB2B8.toInt()))
+                } else {
+                    entry.addView(label("Повторно просканируй базу, чтобы открыть рейд.", 10f, false, 0xFFE0B47A.toInt()))
+                }
+                body.addView(entry, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
             }
         }
         farmActionDialog = showFarmPopup("RAID · РАЗВЕДАННЫЕ БАЗЫ", body)
+    }
+
+    private fun showRaidResult(result: GameStore.RaidResult) {
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        body.addView(label(when { result.success -> "💥 РЕЙД УСПЕШЕН"; result.defended -> "🛡 АТАКА ОТБИТА"; else -> "⚠️ РЕЙД НЕВОЗМОЖЕН" },
+            16f, true, if (result.success) 0xFF9BD2AC.toInt() else 0xFFE0B47A.toInt()))
+        body.addView(label(result.message, 13f, false, 0xFFE1E9EC.toInt()))
+        if (result.loot.isNotEmpty()) {
+            body.addView(label("ДОБЫЧА", 12f, true, 0xFFB8D5D0.toInt()).apply {
+                setPadding(0, dp(10), 0, dp(5))
+            })
+            result.loot.forEach { (item, count) ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(6), dp(5), dp(6), dp(5))
+                }
+                val icon = itemIconDrawable(item)
+                row.addView(ImageView(this).apply {
+                    setImageResource(if (icon != 0) icon else R.drawable.ic_item_placeholder)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = resourceName(item)
+                }, LinearLayout.LayoutParams(dp(34), dp(34)))
+                row.addView(label("${resourceName(item)}  ×$count", 13f, true, 0xFF9BD2AC.toInt()).apply {
+                    setPadding(dp(8), 0, 0, 0)
+                })
+                body.addView(row, LinearLayout.LayoutParams(-1, -2))
+            }
+        }
+        farmActionDialog = showFarmPopup("РЕЗУЛЬТАТ РЕЙДА", body)
     }
 
     private fun enterRadtown(card: String) {
