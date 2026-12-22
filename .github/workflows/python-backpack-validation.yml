@@ -47,6 +47,8 @@ jobs:
           assert config.get_item_class("ammo_556") == "ammo"
           assert config.get_item_class("syringe") == "medicine"
           assert config.get_item_class("keycard_green") == "keycard"
+          assert config.get_item_class("pickaxe") == "tool"
+          assert config.get_item_class("knife_bone") == "tool"
 
           with tempfile.TemporaryDirectory() as tmp:
               database.DB_PATH = os.path.join(tmp, "backpack-test.sqlite")
@@ -87,6 +89,24 @@ jobs:
               assert migrated["ak47"] == ("weapon", 1)
               assert migrated["ammo_556"] == ("ammo", 90)
               assert migrated["scrap"] == ("resource", 40)
+              conn.close()
+
+              # Simulate an existing installation with the two legacy equipment columns.
+              legacy = database.get_connection()
+              legacy.execute("ALTER TABLE players ADD COLUMN equipped_pickaxe TEXT DEFAULT NULL")
+              legacy.execute("ALTER TABLE players ADD COLUMN equipped_knife TEXT DEFAULT NULL")
+              legacy.execute("INSERT INTO players (user_id, equipped_pickaxe, equipped_knife) VALUES (456, 'pickaxe', 'knife_bone')")
+              legacy.commit()
+              legacy.close()
+              database.init_db()
+              conn = database.get_connection()
+              player_columns = {row["name"] for row in conn.execute("PRAGMA table_info(players)")}
+              assert "equipped_pickaxe" not in player_columns
+              assert "equipped_knife" not in player_columns
+              migrated_tools = {row["item_id"]: (row["item_type"], row["count"])
+                                for row in conn.execute("SELECT item_id, item_type, count FROM backpack WHERE user_id = 456")}
+              assert migrated_tools["pickaxe"] == ("tool", 1)
+              assert migrated_tools["knife_bone"] == ("tool", 1)
               conn.close()
 
           random.seed(17)
