@@ -483,32 +483,6 @@ def is_chat_authorized(chat_id):
     conn.close()
     return bool(res)
 
-def get_storage_item(user_id, item_id, conn=None):
-    close_it = False
-    if conn is None:
-        conn = database.get_connection()
-        close_it = True
-    c = conn.cursor()
-    c.execute("SELECT count FROM storage WHERE user_id = ? AND item_id = ?", (user_id, item_id))
-    row = c.fetchone()
-    if close_it:
-        conn.close()
-    return row["count"] if row else 0
-
-def add_storage_item(user_id, item_id, amount, conn=None):
-    close_it = False
-    if conn is None:
-        conn = database.get_connection()
-        close_it = True
-    c = conn.cursor()
-    c.execute("""
-    INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-    ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-    """, (user_id, item_id, amount, amount))
-    if close_it:
-        conn.commit()
-        conn.close()
-
 def get_backpack_items(user_id, conn=None):
     """Получить единый постоянный рюкзак игрока: item_id -> count."""
     close_it = False
