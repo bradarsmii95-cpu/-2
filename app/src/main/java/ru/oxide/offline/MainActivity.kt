@@ -1761,7 +1761,7 @@ class MainActivity : Activity() {
         }
         // RAID занимает третью ячейку этой строки: размер совпадает с плитками активностей.
         // Список открывается сразу по нажатию и содержит только сохранённые результаты разведки.
-        addFarmTile(underwaterRow, "RAID", R.drawable.raid_card, onTileClick = {
+        addFarmTile(underwaterRow, "РЕЙД", R.drawable.raid_card, onTileClick = {
             showRaidHeadquarters()
         }) { }
         repeat(1) { underwaterRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
