@@ -1305,14 +1305,6 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             loot_report.append(f"⛏ <b>ТРОФЕЙ: Отобрана {pick_title}!</b>")
 
         # Переносим всё оружие, броню и припасы с погибшего фармилы охотнику
-        target_w = defender_row["equipped_weapon"]
-        if target_w:
-            add_backpack_item(uid, target_w, 1, conn=conn)
-            loot_report.append(f"🔫 <b>ТРОФЕЙ: Снято {config.WEAPONS.get(target_w, {}).get('name', 'Оружие')}!</b>")
-        target_a = defender_row["equipped_armor"]
-        if target_a and target_a != "naked":
-            add_backpack_item(uid, target_a, 1, conn=conn)
-            loot_report.append(f"🛡 <b>ТРОФЕЙ: Снята {get_armor_info(target_a).get('name', 'Броня')}!</b>")
         target_knife = defender_row["equipped_knife"] if "equipped_knife" in defender_row.keys() else None
         if target_knife:
             add_backpack_item(uid, target_knife, 1, conn=conn)
@@ -1411,14 +1403,6 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         # Охотник (uid) погибает и роняет ВСЁ экипированное снаряжение и припасы в рюкзак фармилы!
         trophies = []
         trophies_dict = {}
-        att_w = attacker_row["equipped_weapon"]
-        if att_w:
-            trophies_dict[att_w] = trophies_dict.get(att_w, 0) + 1
-            trophies.append(f"🔫 {config.WEAPONS.get(att_w, {}).get('name', 'Оружие')}")
-        att_a = attacker_row["equipped_armor"]
-        if att_a and att_a != "naked":
-            trophies_dict[att_a] = trophies_dict.get(att_a, 0) + 1
-            trophies.append(f"🛡 {get_armor_info(att_a).get('name', 'Броня')}")
         att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
         if att_pick:
             trophies_dict[att_pick] = trophies_dict.get(att_pick, 0) + 1
@@ -1738,14 +1722,6 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
 
     # Переносим трофеи с трупа проигравшего победителю
     trophies = []
-    l_w = loser_row["equipped_weapon"]
-    if l_w:
-        add_backpack_item(winner_uid, l_w, 1, conn=conn)
-        trophies.append(f"🔫 {config.WEAPONS.get(l_w, {}).get('name', 'Оружие')}")
-    l_a = loser_row["equipped_armor"]
-    if l_a and l_a != "naked":
-        add_backpack_item(winner_uid, l_a, 1, conn=conn)
-        trophies.append(f"🛡 {get_armor_info(l_a).get('name', 'Броня')}")
     l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
     if l_pick:
         add_storage_item(winner_uid, l_pick, 1, conn=conn)
@@ -1980,14 +1956,6 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
 
         # Переносим трофеи с трупа проигравшего победителю
         trophies = []
-        l_w = loser_row["equipped_weapon"]
-        if l_w:
-            add_backpack_item(winner_uid, l_w, 1, conn=conn)
-            trophies.append(f"🔱 {config.WEAPONS.get(l_w, {}).get('name', 'Оружие')}")
-        l_a = loser_row["equipped_armor"]
-        if l_a and l_a != "naked":
-            add_backpack_item(winner_uid, l_a, 1, conn=conn)
-            trophies.append(f"🤿 {config.ARMOR_SETS.get(l_a, {}).get('name', 'Броня')}")
         l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
         if l_pick:
             add_storage_item(winner_uid, l_pick, 1, conn=conn)
@@ -2261,14 +2229,6 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         loot_report = []
 
         # Переносим трофеи с трупа погибшего лутера охотнику
-        target_w = defender_row["equipped_weapon"]
-        if target_w:
-            add_storage_item(attacker_uid, target_w, 1, conn=conn)
-            loot_report.append(f"🔫 <b>ТРОФЕЙ: Снят {config.WEAPONS.get(target_w, {}).get('name', 'Оружие')}!</b>")
-        target_a = defender_row["equipped_armor"]
-        if target_a and target_a != "naked":
-            add_storage_item(attacker_uid, target_a, 1, conn=conn)
-            loot_report.append(f"🛡 <b>ТРОФЕЙ: Снят {get_armor_info(target_a).get('name', 'Броня')}!</b>")
         target_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
         if target_pick:
             add_storage_item(attacker_uid, target_pick, 1, conn=conn)
@@ -2339,14 +2299,6 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         # Лутер отбился от засады и уничтожил нападавшего!
         trophies = []
         trophies_dict = {}
-        att_w = attacker_row["equipped_weapon"]
-        if att_w:
-            trophies_dict[att_w] = trophies_dict.get(att_w, 0) + 1
-            trophies.append(f"🔫 {config.WEAPONS.get(att_w, {}).get('name', 'Оружие')}")
-        att_a = attacker_row["equipped_armor"]
-        if att_a and att_a != "naked":
-            trophies_dict[att_a] = trophies_dict.get(att_a, 0) + 1
-            trophies.append(f"🛡 {get_armor_info(att_a).get('name', 'Броня')}")
         att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
         if att_pick:
             trophies_dict[att_pick] = trophies_dict.get(att_pick, 0) + 1
@@ -3130,14 +3082,6 @@ def handle_raid_defense(uid, raid_id, call):
         """, (attacker_id,))
 
         trophies = []
-        att_w = attacker_row["equipped_weapon"]
-        if att_w:
-            add_backpack_item(defender_id, att_w, 1, conn=conn)
-            trophies.append(f"🔫 {config.WEAPONS.get(att_w, {}).get('name', 'Оружие')}")
-        att_a = attacker_row["equipped_armor"]
-        if att_a and att_a != "naked":
-            add_backpack_item(defender_id, att_a, 1, conn=conn)
-            trophies.append(f"🛡 {get_armor_info(att_a).get('name', 'Броня')}")
         att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
         if att_pick:
             add_storage_item(defender_id, att_pick, 1, conn=conn)
@@ -3209,14 +3153,6 @@ def handle_raid_defense(uid, raid_id, call):
         """, (defender_id,))
 
         trophies = []
-        def_w = defender_row["equipped_weapon"]
-        if def_w:
-            add_backpack_item(attacker_id, def_w, 1, conn=conn)
-            trophies.append(f"🔫 {config.WEAPONS.get(def_w, {}).get('name', 'Оружие')}")
-        def_a = defender_row["equipped_armor"]
-        if def_a and def_a != "naked":
-            add_backpack_item(attacker_id, def_a, 1, conn=conn)
-            trophies.append(f"🛡 {get_armor_info(def_a).get('name', 'Броня')}")
         def_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
         if def_pick:
             add_storage_item(attacker_id, def_pick, 1, conn=conn)
