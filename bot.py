@@ -2763,24 +2763,9 @@ def handle_raid_defense(uid, raid_id, call):
             add_backpack_item(defender_id, att_knife, 1, conn=conn)
             trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
 
-        rem_arr = att_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            add_backpack_item(defender_id, "ammo_arrows", rem_arr, conn=conn)
-            trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = att_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            add_backpack_item(defender_id, "ammo_pistol", rem_p, conn=conn)
-            trophies.append(f"🔫 9мм: +{rem_p} шт.")
-        rem_r = att_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            add_backpack_item(defender_id, "ammo_556", rem_r, conn=conn)
-            trophies.append(f"🎯 5.56: +{rem_r} шт.")
-        rem_band = att_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_backpack_item(defender_id, "bandage", rem_band, conn=conn)
-        rem_syr = att_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_backpack_item(defender_id, "syringe", rem_syr, conn=conn)
+        for item_id, count in att_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            trophies.append(f"{info[0]}: +{count}")
 
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (defender_id,))
         conn.commit()
