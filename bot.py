@@ -5516,7 +5516,7 @@ def on_callback_query(call):
             else:
                 markup.add(types.InlineKeyboardButton("⛏ Пойти фармить ресурсы", callback_data="menu_excursions"))
         elif wb_lvl == 1:
-            c_scrap = get_backpack_item(uid, "scrap")
+            c_scrap = get_storage_item(uid, "scrap")
             c_metal = get_storage_item(uid, "metal")
             c_hqm = get_storage_item(uid, "hqm")
             has_all = (c_scrap >= 250 and c_metal >= 500 and c_hqm >= 15)
@@ -6708,7 +6708,7 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"✅ Чертёж «{bp_info['name']}» уже изучен!", show_alert=True)
             return
             
-        c_scrap = get_storage_item(uid, "scrap")
+        c_scrap = get_backpack_item(uid, "scrap")
         if c_scrap < cost:
             bot.answer_callback_query(call.id, f"❌ Недостаточно скрапа! Нужно {cost} ⚙️, в рюкзаке {c_scrap} ⚙️.", show_alert=True)
             return
