@@ -1934,7 +1934,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun addCraftCardRow(target: LinearLayout, recipes: List<CraftRecipe>, actionFor: (CraftRecipe) -> String, onAction: (CraftRecipe) -> Unit) {
+    private fun addCraftCardRow(
+        target: LinearLayout,
+        recipes: List<CraftRecipe>,
+        actionFor: (CraftRecipe) -> String,
+        onAction: (CraftRecipe, Int) -> Unit
+    ) {
         recipes.chunked(5).forEach { group ->
             val row = tileRow()
             group.forEach { recipe ->
@@ -1950,21 +1955,107 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     adjustViewBounds = true
                     contentDescription = recipe.name
-                }, LinearLayout.LayoutParams(-1, dp(36)))
-                tile.addView(label(recipe.name, 8f, true).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 1 }, LinearLayout.LayoutParams(-1, dp(20)))
+                }, LinearLayout.LayoutParams(-1, dp(34)))
+                tile.addView(label(recipe.name, 8f, true).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    minLines = 1
+                }, LinearLayout.LayoutParams(-1, dp(20)))
                 val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                tile.addView(label(cost, 7f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2; setPadding(dp(2), 0, dp(2), 0); translationY = -dp(4).toFloat() }, LinearLayout.LayoutParams(-1, dp(25)))
+                tile.addView(label(cost, 7f, false, 0xFF9FB2B8.toInt()).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    setPadding(dp(2), 0, dp(2), 0)
+                }, LinearLayout.LayoutParams(-1, dp(25)))
                 tile.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
-                tile.addView(button(actionFor(recipe)) { onAction(recipe) }.apply {
-                    textSize = 7f; minWidth = 0; minimumWidth = 0; minHeight = dp(26); minimumHeight = dp(26)
-                    setPadding(dp(1), 0, dp(1), 0)
-                }, LinearLayout.LayoutParams(-1, dp(28)).apply { bottomMargin = dp(1) })
-                row.addView(tile, LinearLayout.LayoutParams(0, dp(132), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(3)) })
+                if (actionFor(recipe) == "ИЗУЧИТЬ" || actionFor(recipe) == "ЗАКРЫТО") {
+                    tile.addView(button(actionFor(recipe)) { onAction(recipe, 1) }.apply {
+                        textSize = 7f
+                        minWidth = 0
+                        minimumWidth = 0
+                        minHeight = dp(26)
+                        minimumHeight = dp(26)
+                        setPadding(dp(1), 0, dp(1), 0)
+                    }, LinearLayout.LayoutParams(-1, dp(28)))
+                } else {
+                    tile.addView(label("КОЛИЧЕСТВО", 6f, true, 0xFF9FB2B8.toInt()).apply {
+                        gravity = Gravity.CENTER
+                    }, LinearLayout.LayoutParams(-1, dp(12)))
+                    val quantities = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER
+                    }
+                    listOf(1, 10, 100).forEach { amount ->
+                        quantities.addView(button("×$amount") { onAction(recipe, amount) }.apply {
+                            textSize = 7f
+                            minWidth = 0
+                            minimumWidth = 0
+                            minHeight = dp(25)
+                            minimumHeight = dp(25)
+                            setPadding(0, 0, 0, 0)
+                        }, LinearLayout.LayoutParams(0, dp(26), 1f).apply {
+                            setMargins(dp(1), 0, dp(1), 0)
+                        })
+                    }
+                    tile.addView(quantities, LinearLayout.LayoutParams(-1, dp(27)))
+                }
+                row.addView(tile, LinearLayout.LayoutParams(0, dp(148), 1f).apply {
+                    setMargins(dp(1), dp(2), dp(1), dp(3))
+                })
             }
-            repeat(5 - group.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(132), 1f)) }
+            repeat(5 - group.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(148), 1f)) }
             target.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
     }
+
+    private fun addCraftActionTile(
+        target: LinearLayout,
+        title: String,
+        iconName: String,
+        detail: String,
+        onCraft: (Int) -> Unit
+    ) {
+        val tile = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(3), dp(4), dp(4))
+            background = corrodeTileBackground()
+        }
+        val iconId = itemIconDrawable(iconName)
+        tile.addView(ImageView(this).apply {
+            setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = title
+        }, LinearLayout.LayoutParams(-1, dp(54)))
+        tile.addView(label(title, 10f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(descriptionLabel(detail, 8f, false, 0xFF9FB2B8.toInt()).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+        })
+        tile.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
+        tile.addView(label("КОЛИЧЕСТВО", 7f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER })
+        val quantities = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf(1, 10, 100).forEach { amount ->
+            quantities.addView(button("×$amount") { onCraft(amount) }.apply {
+                textSize = 8f
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = dp(28)
+                minimumHeight = dp(28)
+                setPadding(0, 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, dp(29), 1f).apply {
+                setMargins(dp(1), 0, dp(1), 0)
+            })
+        }
+        tile.addView(quantities, LinearLayout.LayoutParams(-1, dp(30)))
+        target.addView(tile, LinearLayout.LayoutParams(0, dp(148), 1f).apply {
+            setMargins(dp(2), dp(2), dp(2), dp(3))
+        })
+    }
+
     private fun showCraft() {
         val bench = store.workbenchLevel()
         val selected = craftSection
@@ -1990,24 +2081,38 @@ class MainActivity : Activity() {
         if (selected == 0) {
             card("🧰 Рецепты без верстака", "Базовые рецепты") {
                 val recipes = craftRecipes.filter { it.tier == 0 }
-                addCraftCardRow(this, recipes, { "СОЗДАТЬ" }, { recipe ->
-                    if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount)) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы")
+                addCraftCardRow(this, recipes, { "СОЗДАТЬ" }, { recipe, batches ->
+                    if (store.craftItem(recipe.id, 0, recipe.cost, recipe.amount, batches)) {
+                        toast("Создано: ${recipe.name} × ${recipe.amount * batches}")
+                    } else toast("Не хватает ресурсов на складе базы")
                     render()
                 })
             }
             card("⛏️ Инструменты и оружие", "Кирка, лук и стрелы") {
                 addGridRow(this,
-                    { r -> addActionTile(r, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня", "⛏️ Создать") { if (store.craftItem("pickaxe_stone", 0, mapOf("wood" to 150, "stone" to 100))) toast("Кирка создана") else toast("Не хватает ресурсов на складе базы"); render() } },
+                    { r -> addCraftActionTile(r, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня") { batches ->
+                        if (store.craftItem("pickaxe_stone", 0, mapOf("wood" to 150, "stone" to 100), batches = batches)) toast("Кирок создано: $batches") else toast("Не хватает ресурсов на складе базы")
+                        render()
+                    } },
                     { r -> addActionTile(r, "Автовыбор кирки", "pickaxe_stone", "+50% к добыче", "🪓 Из рюкзака") { val tool = store.selectedTool("pickaxe"); toast(if (tool == null) "В рюкзаке нет кирки" else if (tool == "pickaxe") "Автоматически выбрана железная кирка" else "Автоматически выбрана каменная кирка") } }
                 )
                 addGridRow(this,
-                    { r -> addActionTile(r, "Лук", "bow", "150 дерева · 30 ткани", "🏹 Создать") { if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30))) toast("Лук создан") else toast("Не хватает ресурсов на складе базы"); render() } },
-                    { r -> addActionTile(r, "Стрелы ×10", "arrow", "30 дерева · 10 камня", "➶ Создать") { if (store.craftItem("arrow", 0, mapOf("wood" to 30, "stone" to 10), 10)) toast("Создано 10 стрел") else toast("Не хватает ресурсов на складе базы"); render() } }
+                    { r -> addCraftActionTile(r, "Лук", "bow", "150 дерева · 30 ткани") { batches ->
+                        if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30), batches = batches)) toast("Луков создано: $batches") else toast("Не хватает ресурсов на складе базы")
+                        render()
+                    } },
+                    { r -> addCraftActionTile(r, "Стрелы ×10", "arrow", "30 дерева · 10 камня") { batches ->
+                        if (store.craftItem("arrow", 0, mapOf("wood" to 30, "stone" to 10), 10, batches)) toast("Создано стрел: ${10 * batches}") else toast("Не хватает ресурсов на складе базы")
+                        render()
+                    } }
                 )
             }
             card("❤️ Медицина", "Создание и использование лечения") {
                 addGridRow(this,
-                    { r -> addActionTile(r, "Бинт", "bandage", "Стоимость: 10 ткани", "🩹 Создать") { if(store.craftItem("bandage",0,mapOf("cloth" to 10))) toast("Бинт создан") else toast("Не хватает ткани на складе базы"); render() } },
+                    { r -> addCraftActionTile(r, "Бинт", "bandage", "Стоимость: 10 ткани") { batches ->
+                        if (store.craftItem("bandage", 0, mapOf("cloth" to 10), batches = batches)) toast("Бинтов создано: $batches") else toast("Не хватает ткани на складе базы")
+                        render()
+                    } },
                     { r -> addActionTile(r, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") { if(store.healWithBandage()) toast("Здоровье восстановлено") else toast("Нет бинтов"); render() } }
                 )
             }
@@ -2031,14 +2136,13 @@ class MainActivity : Activity() {
             if(recipes.isEmpty()) addView(label("Для этого уровня рецепты пока не добавлены.",12f))
             addCraftCardRow(this, recipes, { recipe ->
                 if (bench < selected) "ЗАКРЫТО" else if (!store.isBlueprintUnlocked(recipe.id)) "ИЗУЧИТЬ" else "СОЗДАТЬ"
-            }, { recipe ->
+            }, { recipe, batches ->
                 if (bench < selected) toast("Нужен верстак Т$selected")
                 else if (!store.isBlueprintUnlocked(recipe.id)) {
                     if (store.learnBlueprint(recipe.id, selected, recipe.researchCost)) toast("Чертёж «${recipe.name}» изучен") else toast("Не хватает скрапа на складе базы")
                 } else {
-                    val crafted = if (recipe.id == "hazmat") store.craftHazmat()
-                        else store.craftItem(recipe.id, selected, recipe.cost, recipe.amount)
-                    if (crafted) toast("Создано: ${recipe.name}") else toast("Не хватает ресурсов на складе базы")
+                    val crafted = store.craftItem(recipe.id, selected, recipe.cost, recipe.amount, batches)
+                    if (crafted) toast("Создано: ${recipe.name} × ${recipe.amount * batches}") else toast("Не хватает ресурсов на складе базы")
                 }
                 render()
             })
