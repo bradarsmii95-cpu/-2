@@ -672,7 +672,7 @@ def get_main_menu_markup():
         types.InlineKeyboardButton("☢️ Радтаун (РТ, элитные ящики) — 3 мин", callback_data="go_radtown")
     )
     markup.row(
-        types.InlineKeyboardButton("📦 Склад базы", callback_data="menu_chest"),
+        types.InlineKeyboardButton("🎒 Рюкзак", callback_data="menu_inventory"),
         types.InlineKeyboardButton("🔥 Печь", callback_data="menu_furnace")
     )
     markup.row(
@@ -777,7 +777,7 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
     if on_ex:
         ex_warning = (
             "🚨 <b>ТЫ НАХОДИШЬСЯ НА ВЫЛАЗКЕ!</b>\n"
-            "<i>Склад базы и смена инструментов недоступны до возвращения. Всё найденное сразу учитывается в едином рюкзаке.</i>\n\n"
+            "<i>Крафт и установка базы недоступны до возвращения. Всё найденное сразу учитывается в едином рюкзаке.</i>\n\n"
         )
 
     champ_badge = get_player_champion_badge(user_id)
@@ -1042,7 +1042,7 @@ def cmd_start(message):
             types.InlineKeyboardButton("☢️ Радтаун (РТ, элитные ящики) — 3 мин", callback_data="go_radtown")
         )
         start_markup.row(
-            types.InlineKeyboardButton("📦 Склад базы", callback_data="menu_chest"),
+            types.InlineKeyboardButton("🎒 Рюкзак", callback_data="menu_inventory"),
             types.InlineKeyboardButton("🔥 Печь", callback_data="menu_furnace")
         )
         start_markup.row(
@@ -1350,7 +1350,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
             f"🏆 <b>ПОБЕДА!</b> Ты ликвидировал фармилу и забрал весь его рюкзак:\n"
             f"{loot_str}\n\n"
-            f"<i>(Вся добыча сгружена в твой сундук базы!)</i>"
+            f"<i>(Вся добыча уже находится в твоём рюкзаке.)</i>"
         )
         markup_win = types.InlineKeyboardMarkup(row_width=1)
         markup_win.add(
@@ -1739,7 +1739,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
         f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
         f"🏆 <b>ТЫ ОДЕРЖАЛ ПОБЕДУ!</b>\n"
         f"Враг уничтожен и возродился голым на пляже!\n\n"
-        f"🛢 <b>ЛУТ С БОЧЕК (сгружен в сундук базы):</b>\n{loot_str}\n\n"
+        f"🛢 <b>ДОБЫЧА С БОЧЕК (в едином рюкзаке):</b>\n{loot_str}\n\n"
         f"📦 <b>ДОБЫЧА С БОЯ С ТРУПА ВРАГА:</b>\n{trophies_str}\n\n"
         f"❤️ Твоё здоровье: <b>{winner_fin['hp']} HP</b>"
     )
@@ -1954,7 +1954,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
             f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
             f"🏆 <b>ТЫ ОДЕРЖАЛ ПОБЕДУ!</b>\n"
             f"Пробитый гидрокостюм врага пошёл на дно, а сам он очнулся на базе голым!\n\n"
-            f"🌊 <b>ЛУТ С ЗАТОНУВШИХ ЯЩИКОВ (сгружен в сундук базы):</b>\n{loot_str}\n\n"
+            f"🌊 <b>ДОБЫЧА С ЗАТОНУВШИХ ЯЩИКОВ (в едином рюкзаке):</b>\n{loot_str}\n\n"
             f"📦 <b>ДОБЫЧА С БОЯ С ТРУПА ВОДОЛАЗА:</b>\n{trophies_str}\n\n"
             f"❤️ Твоё здоровье: <b>{winner_fin['hp']} HP</b>"
         )
@@ -3233,7 +3233,7 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
             )
             
     markup.add(
-        types.InlineKeyboardButton("📦 Склад базы", callback_data="menu_chest"),
+        types.InlineKeyboardButton("🎒 Рюкзак", callback_data="menu_inventory"),
         types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
     )
     conn.close()
@@ -3277,7 +3277,7 @@ def cmd_chest(message):
     
     text = f"📦 <b>Единый рюкзак игрока {p['first_name']}:</b>\n\n"
     if not rows:
-        text += "<i>Склад базы хранит только базовые компоненты. Ресурсы и переносимые предметы находятся в едином рюкзаке.</i>"
+        text += "<i>Все предметы и ресурсы хранятся в едином рюкзаке.</i>"
     else:
         for r in rows:
             info = RES_NAMES.get(r["item_id"], (r["item_id"], ""))
@@ -3317,7 +3317,7 @@ def get_top_leaderboard():
                p.pvp_kills, p.raids_won, p.airdrops_won, COALESCE(p.helis_downed, 0) as helis_downed,
                COALESCE(s.count, 0) as scrap_count
         FROM players p
-        LEFT JOIN storage s ON p.user_id = s.user_id AND s.item_id = 'scrap'
+        LEFT JOIN backpack s ON p.user_id = s.user_id AND s.item_id = 'scrap'
     """)
     rows = c.fetchall()
     conn.close()
@@ -3957,9 +3957,9 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
             text = (
                 "🏭 <b>БОЛЬШАЯ ПЕЧЬ: ПЛАВКА ПОЛНОСТЬЮ ЗАВЕРШЕНА!</b>\n\n"
                 f"Готова гигантская партия: <b>{s1['data']['ore_type']} ({s1['data']['ore_in']} шт.)</b> и тонны угля!\n"
-                "Жми кнопку ниже, чтобы забрать ресурсы в сундук базы."
+                "Жми кнопку ниже, чтобы забрать ресурсы в единый рюкзак."
             )
-            markup.add(types.InlineKeyboardButton("📥 Забрать готовую плавку в сундук", callback_data="collect_large_furnace_1"))
+            markup.add(types.InlineKeyboardButton("📥 Забрать готовую плавку в рюкзак", callback_data="collect_large_furnace_1"))
         else:
             text = (
                 "🏭 <b>БОЛЬШАЯ ПЕЧЬ ДЛЯ МАССОВОЙ ПЛАВКИ</b>\n\n"
@@ -4026,7 +4026,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
         idle_slots = [s for s in (1, 2) if slots_info[s]["status"] == "idle"]
         if idle_slots:
             target_slot = idle_slots[0]
-            lines.append(f"📦 <b>Склад базы:</b> 🪵 {wood_cnt} | 🪨 Жел: {ore_m} | Сер: {ore_s} | МВК: {ore_h}\n")
+            lines.append(f"🎒 <b>Ресурсы в рюкзаке:</b> 🪵 {wood_cnt} | 🪨 Жел: {ore_m} | Сер: {ore_s} | МВК: {ore_h}\n")
             lines.append(f"⚡ <b>Загрузить свободную Печь №{target_slot}:</b>")
 
             if ore_m >= 500 and wood_cnt >= 500:
@@ -5046,7 +5046,7 @@ def on_callback_query(call):
         markup = types.InlineKeyboardMarkup(row_width=2)
         markup.add(
             types.InlineKeyboardButton("⛏ Фармить ещё", callback_data="menu_excursions"),
-            types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_chest"),
+            types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_inventory"),
             types.InlineKeyboardButton("🏰 Моя база", callback_data="menu_base")
         )
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=True)
@@ -5850,14 +5850,14 @@ def on_callback_query(call):
         bot.answer_callback_query(call.id, "🎉 Плавка выгружена в твой рюкзак!")
         text = (
             "🎉 <b>ПЛАВКА УСПЕШНО ЗАВЕРШЕНА!</b>\n\n"
-            "<b>Все ресурсы перенесены в сундук базы:</b>\n"
+            "<b>Все ресурсы перенесены в единый рюкзак:</b>\n"
             + "\n".join(out_desc) + "\n\n"
             "<i>Теперь можно крафтить патроны, верстаки или улучшать стены!</i>"
         )
         markup = types.InlineKeyboardMarkup(row_width=2)
         markup.add(
             types.InlineKeyboardButton("🔥 Плавить ещё", callback_data="menu_furnace"),
-            types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_chest"),
+            types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_inventory"),
             types.InlineKeyboardButton("🔨 Меню крафта", callback_data="menu_craft"),
             types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
         )
@@ -6898,7 +6898,7 @@ def background_ticker():
                     markup.add(types.InlineKeyboardButton("💣 Штаб рейдов (/raid)", callback_data="menu_raid"))
                 markup.add(
                     types.InlineKeyboardButton("⛏ Фармить ещё", callback_data="menu_excursions"),
-                    types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_chest"),
+                    types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_inventory"),
                     types.InlineKeyboardButton("🏰 Моя база", callback_data="menu_base")
                 )
                 try:
@@ -7261,7 +7261,7 @@ def background_ticker():
                         f"У контейнера снабжения разгорелась яростная перестрелка:\n"
                         f"{fight_summary}\n\n"
                         f"🏆 <b>ПОБЕДИТЕЛЬ:</b> <b>{w_name}</b> перебил всех конкурентов и забрал военный контейнер!\n\n"
-                        f"📦 <b>Сгружено в сундук базы победителя (Военный груз):</b>\n{loot_str}\n\n"
+                        f"📦 <b>Военный груз помещён в рюкзак победителя:</b>\n{loot_str}\n\n"
                         f"💀 <b>ДОБЫЧА С БОЯ С ТРУПОВ ПОВЕРЖЕННЫХ ВРАГОВ:</b>\n{trophies_str}"
                     )
                     try:
