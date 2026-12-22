@@ -1754,7 +1754,7 @@ class MainActivity : Activity() {
                     when (store.startUnderwater()) {
                         "started" -> toast("Водная вылазка началась")
                         "no_tank" -> toast("Нужен акваланг")
-                        "cooldown" -> toast("Подводный фарм ещё восстанавливается")
+                        "cooldown" -> toast("Водный фарм ещё восстанавливается")
                         else -> toast("Сначала заверши текущую вылазку")
                     }
                     render()
