@@ -1,5 +1,7 @@
 package ru.oxide.offline
 
+import ru.oxide.offline.platform.updater.CorrodeUpdater
+
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent

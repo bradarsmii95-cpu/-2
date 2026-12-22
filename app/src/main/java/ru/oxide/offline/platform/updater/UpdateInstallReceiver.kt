@@ -1,4 +1,4 @@
-package ru.oxide.offline
+package ru.oxide.offline.platform.updater
 
 import android.content.BroadcastReceiver
 import android.content.Context
