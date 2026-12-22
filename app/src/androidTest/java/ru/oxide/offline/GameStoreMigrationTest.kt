@@ -248,7 +248,7 @@ class GameStoreMigrationTest {
         val store = GameStore(context)
         try {
             val db = store.writableDatabase
-            assertEquals(16, db.version)
+            assertEquals(17, db.version)
             assertEquals(125, scalarInt(db, "SELECT amount FROM inventory WHERE item='stone'"))
             assertEquals(640, scalarInt(db, "SELECT amount FROM base_storage WHERE item='metal'"))
             assertEquals(73, scalarInt(db, "SELECT hp FROM profile WHERE id=1"))
@@ -284,7 +284,7 @@ class GameStoreMigrationTest {
         val store = GameStore(context)
         try {
             val db = store.writableDatabase
-            assertEquals(16, db.version)
+            assertEquals(17, db.version)
             assertEquals(17, scalarInt(db, "SELECT amount FROM pending_event_loot WHERE event='airdrop' AND item='scrap'"))
             assertEquals(2, scalarInt(db, "SELECT last_checkpoint FROM farm_scout_state WHERE id=1"))
             assertTrue(hasColumn(db, "farm_scout_state", "current_target_npc_id"))
