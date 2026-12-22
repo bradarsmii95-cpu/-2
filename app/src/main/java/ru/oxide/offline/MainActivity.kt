@@ -1,6 +1,7 @@
 package ru.oxide.offline
 
 import ru.oxide.offline.platform.updater.CorrodeUpdater
+import ru.oxide.offline.platform.audio.CorrodeAudioController
 
 import android.app.Activity
 import android.app.AlertDialog
