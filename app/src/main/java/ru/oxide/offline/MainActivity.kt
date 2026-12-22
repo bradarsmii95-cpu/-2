@@ -273,6 +273,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun setCardClickListener(view: View, action: () -> Unit) {
+        view.setOnClickListener {
+            val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
+                .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
+            if (volume > 0f) view.playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
+            action()
+        }
+    }
+
     private fun updateBackgroundMusicVolume(progress: Int) {
         val volume = progress.coerceIn(0, 100) / 100f
         backgroundMusic?.setVolume(volume, volume)
@@ -598,7 +607,7 @@ class MainActivity : Activity() {
                 setTextColor(0xFFFFFFFF.toInt())
                 contentDescription = "События острова"
                 background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-                setOnClickListener { showEventsDialog() }
+                setCardClickListener(this) { showEventsDialog() }
             }
             titleRow.addView(eventsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL).apply {
                 rightMargin = dp(49)
@@ -610,7 +619,7 @@ class MainActivity : Activity() {
                 setTextColor(0xFFFFFFFF.toInt())
                 contentDescription = "Настройки"
                 background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-                setOnClickListener { showSettingsDialog() }
+                setCardClickListener(this) { showSettingsDialog() }
             }
             titleRow.addView(settingsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
             header.addView(titleRow, LinearLayout.LayoutParams(-1, dp(44)))
@@ -726,7 +735,7 @@ class MainActivity : Activity() {
                 minimumHeight = 0
                 setPadding(0, 0, 0, 0)
                 background = corrodeNavBackground(page == key)
-                setOnClickListener {
+                setCardClickListener(this) {
                     mainScrollView?.scrollTo(0, 0)
                     page = key
                     if (key == "base") { baseSection = null; storageCategory = null; expandedEquipmentSide = null }
@@ -778,7 +787,7 @@ class MainActivity : Activity() {
                 }
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { showBattleMessages() }
+                setCardClickListener(this) { showBattleMessages() }
             }
             updateBattleMessageNotice()
             // Компактная кнопка сообщений в левом верхнем углу хаба.
@@ -803,7 +812,7 @@ class MainActivity : Activity() {
                 }
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { action() }
+                setCardClickListener(this) { action() }
                 setPadding(dp(4), dp(4), dp(8), dp(4))
             }
             notice.addView(ImageView(this).apply {
@@ -930,7 +939,7 @@ class MainActivity : Activity() {
             clipToOutline = true
             isClickable = true
             isFocusable = true
-            setOnClickListener { if (onTileClick != null) onTileClick.invoke() else showFarmActions(title, body) }
+            setCardClickListener(this) { if (onTileClick != null) onTileClick.invoke() else showFarmActions(title, body) }
         }
         square.addView(ImageView(this).apply {
             setImageResource(resourceId)
@@ -969,7 +978,7 @@ class MainActivity : Activity() {
                     setStroke(dp(1), 0x667F969C)
                 }
                 contentDescription = "Информация и требования"
-                setOnClickListener { onInfo() }
+                setCardClickListener(this) { onInfo() }
             }
             square.addView(more, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.TOP or Gravity.END).apply {
                 setMargins(0, dp(6), dp(6), 0)
@@ -1162,7 +1171,7 @@ class MainActivity : Activity() {
             background = corrodeTileBackground()
             isClickable = true
             isFocusable = true
-            setOnClickListener { action() }
+            setCardClickListener(this) { action() }
         }
         val iconId = workbenchIconDrawable(tier)
         if (iconId != 0) {
@@ -1191,7 +1200,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = corrodeTileBackground()
-            isClickable = true; isFocusable = true; setOnClickListener { action() }
+            isClickable = true; isFocusable = true; setCardClickListener(this) { action() }
         }
         val menuIcon = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
@@ -1212,7 +1221,7 @@ class MainActivity : Activity() {
             background = corrodeTileBackground()
             isClickable = true
             isFocusable = true
-            setOnClickListener { action() }
+            setCardClickListener(this) { action() }
         }
         tile.addView(ImageView(this).apply {
             setImageResource(imageRes)
@@ -1241,7 +1250,7 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
             contentDescription = "Админ-меню"
-            setOnClickListener { showAdminMenu() }
+            setCardClickListener(this) { showAdminMenu() }
         }
         tile.addView(TextView(this).apply {
             text = "⚙"
@@ -1405,7 +1414,7 @@ class MainActivity : Activity() {
             if (action != null) {
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { action() }
+                setCardClickListener(this) { action() }
             }
         }
         val iconId = itemIconDrawable(iconName.removePrefix("icon_"))
