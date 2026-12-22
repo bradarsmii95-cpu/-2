@@ -789,6 +789,8 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
 
     fun equippedWeapon(): String? = BackpackCatalog.bestWeapon(inventory())
 
+    fun selectedTool(type: String): String? = BackpackCatalog.bestTool(inventory(), type)
+
     fun roadStartedAt(): Long {
         readableDatabase.rawQuery("SELECT road_started_at FROM profile WHERE id=1", null).use { c ->
             return if (c.moveToFirst()) c.getLong(0) else 0L
