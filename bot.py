@@ -642,21 +642,6 @@ def get_backpack_keycard(user_id, conn=None):
     return None
 
 
-def get_backpack_items(user_id, conn=None):
-    return get_backpack_items(user_id, conn=conn)
-
-
-def set_excursion_backpack(user_id, bp_dict, conn=None):
-    set_backpack_items(user_id, bp_dict, conn=conn)
-
-
-def add_backpack_items(user_id, items_dict, conn=None):
-    """Добыча, ресурсы и предметы с вылазки сразу попадают в постоянный рюкзак."""
-    for item_id, amount in (items_dict or {}).items():
-        if amount > 0:
-            add_backpack_item(user_id, item_id, amount, conn=conn)
-
-
 # Постоянная нижняя клавиатура под строкой ввода сообщения (4 главные кнопки)
 def get_persistent_reply_keyboard():
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
