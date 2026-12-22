@@ -4253,7 +4253,7 @@ def on_callback_query(call):
             )
             return
 
-    # Защита от действий на базе во время вылазок (смена брони/оружия, сундук базы, инструменты и крафт)
+    # Защита от действий на базе во время вылазок (смена брони/оружия, рюкзак, инструменты и крафт)
     base_only_prefixes = (
         "set_armor_", "set_weapon_", "set_keycard_", "set_pickaxe_", "set_knife_",
         "ammo_take_", "ammo_drop_", "smelt_", "craft_cat_", "do_craft_", "collect_large_",
@@ -4406,7 +4406,7 @@ def on_callback_query(call):
                 return
             add_backpack_item(uid, new_val, -1, conn=conn)
 
-        # Если в руках уже была кирка — возвращаем её в сундук базы
+        # Если в руках уже была кирка — возвращаем её в рюкзак
         if cur_p:
             add_backpack_item(uid, cur_p, 1, conn=conn)
 
@@ -4462,7 +4462,7 @@ def on_callback_query(call):
                 return
             add_backpack_item(uid, new_val, -1, conn=conn)
 
-        # Если в руках уже был нож — возвращаем его в сундук базы
+        # Если в руках уже был нож — возвращаем его в рюкзак
         if cur_k:
             add_backpack_item(uid, cur_k, 1, conn=conn)
 
@@ -6891,7 +6891,7 @@ def background_ticker():
                     f"<b>Добыча находится в постоянном рюкзаке:</b>\n"
                     + "\n".join(loot_desc) + "\n"
                     f"{scout_note}\n"
-                    "<i>Открой инвентарь, чтобы увидеть рюкзак, или /chest — склад базы, /furnace — плавку руды.</i>"
+                    "<i>Открой инвентарь, чтобы увидеть рюкзак, или /chest — просмотр рюкзака, /furnace — плавку руды.</i>"
                 )
                 markup = types.InlineKeyboardMarkup(row_width=2)
                 if scout_found:
