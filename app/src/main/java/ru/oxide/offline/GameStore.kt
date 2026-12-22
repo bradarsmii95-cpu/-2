@@ -1198,24 +1198,31 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun upgradeWorkbench(): Boolean {
-        val level = workbenchLevel()
-        if (level >= 3) return false
-        val cost = when (level) {
-            0 -> mapOf("scrap" to 50, "wood" to 300, "metal" to 100)
-            1 -> mapOf("scrap" to 250, "metal" to 500, "hqm" to 15)
-            else -> mapOf("scrap" to 750, "metal" to 1000, "hqm" to 50)
-        }
         val db = writableDatabase
         db.beginTransaction()
         try {
+            val level = db.rawQuery(
+                "SELECT workbench_level FROM profile WHERE id=1",
+                null
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else return false }
+            if (level >= 3) return false
+
+            val cost = when (level) {
+                0 -> mapOf("scrap" to 50, "wood" to 300, "metal" to 100)
+                1 -> mapOf("scrap" to 250, "metal" to 500, "hqm" to 15)
+                else -> mapOf("scrap" to 750, "metal" to 1000, "hqm" to 50)
+            }
             if (cost.any { (item, count) -> readAmountFrom(db, "base_storage", item) < count }) return false
+
             cost.forEach { (item, count) ->
                 setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) - count)
             }
             db.execSQL("UPDATE profile SET workbench_level=? WHERE id=1", arrayOf(level + 1))
             db.setTransactionSuccessful()
             return true
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun spendStorage(cost: Map<String, Int>): Boolean {
