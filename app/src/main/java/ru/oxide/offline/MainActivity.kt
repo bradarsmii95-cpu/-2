@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.Context
 import android.net.Uri
 import android.media.MediaPlayer
 import android.os.Build
@@ -53,8 +54,13 @@ class MainActivity : Activity() {
     private var updateStatus: TextView? = null
     @Volatile private var updateCheckInProgress = false
     private var screenOverlay: FrameLayout? = null
-    private var dropNotice: TextView? = null
+    private var dropNotice: FrameLayout? = null
+    private var dropNoticeTimer: TextView? = null
+    private var heliNotice: FrameLayout? = null
+    private var heliNoticeTimer: TextView? = null
     private var messageNotice: TextView? = null
+    private var pushNotificationsCheckbox: android.widget.CheckBox? = null
+    private val pushNotificationPermissionRequest = 7401
     private var backgroundMusic: MediaPlayer? = null
     private var uiSoundPlayer: MediaPlayer? = null
     private var storageCategory: String? = null
@@ -79,6 +85,7 @@ class MainActivity : Activity() {
             if (::store.isInitialized && page == "island") {
                 val now = System.currentTimeMillis() / 1000L
                 val farmStarted = store.farmStartedAt()
+                store.processFarmScoutingTick()
                 val roadStarted = store.roadStartedAt()
                 val radtownStarted = store.radtownStartedAt()
                 val underwaterStarted = store.underwaterStartedAt()
@@ -117,19 +124,32 @@ class MainActivity : Activity() {
                 }
                 if (furnaceKey == null && lastTimerRefreshKey?.startsWith("furnace:") == true) lastTimerRefreshKey = null
             }
-            if (::store.isInitialized && dropNotice?.isAttachedToWindow == true) {
+            if (::store.isInitialized && page == "island") {
                 val event = store.eventsSnapshot()
-                val active = event.airdropJoined && event.airdropActiveUntil > System.currentTimeMillis() / 1000L
-                if (!active) {
-                    val notice = dropNotice
-                    if (notice != null) screenOverlay?.removeView(notice)
-                    dropNotice = null
+                store.takePendingEventLoot().forEach { (eventKey, loot) ->
+                    // Награда уже лежит в рюкзаке; показываем её общей боковой лентой.
+                    showLootFeed(loot)
                 }
+                val now = System.currentTimeMillis() / 1000L
+                val dropActive = event.airdropActiveUntil > now
+                val heliActive = event.heliActiveUntil > now
+                if (dropActive != (dropNotice?.isAttachedToWindow == true) ||
+                    heliActive != (heliNotice?.isAttachedToWindow == true)) {
+                    timerScheduled = false
+                    render()
+                    return
+                }
+                dropNoticeTimer?.text = if (event.airdropJoined)
+                    "ЗАРЕГИСТРИРОВАН · " + formatEventTime(event.airdropActiveUntil - now)
+                else "РЕГИСТРАЦИЯ · " + formatEventTime(event.airdropActiveUntil - now)
+                heliNoticeTimer?.text = if (event.heliShooting)
+                    "АТАКА · " + event.heliHp + "/300 HP · " + formatEventTime(event.heliActiveUntil - now)
+                else "В НЕБЕ · " + formatEventTime(event.heliActiveUntil - now)
             }
             liveTimers.toList().forEach { (view, textProvider) ->
                 if (view.isAttachedToWindow) view.text = textProvider()
             }
-            if (liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || (::store.isInitialized && page == "base" && (store.furnaceSnapshot().burning || store.furnaceSnapshot(true).burning))) {
+            if (page == "island" || liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || heliNotice?.isAttachedToWindow == true || (::store.isInitialized && page == "base" && (store.furnaceSnapshot().burning || store.furnaceSnapshot(true).burning))) {
                 timerHandler.postDelayed(this, 1000L)
             } else {
                 timerScheduled = false
@@ -144,6 +164,7 @@ class MainActivity : Activity() {
             store = GameStore(this)
             loadBattleMessages()
             render()
+            CorrodeRuStorePushRegistration.sync(this)
             checkForUpdates(silent = true)
         } catch (error: Throwable) {
             android.util.Log.e("OxideOffline", "Startup crash", error)
@@ -161,6 +182,20 @@ class MainActivity : Activity() {
                 addView(message)
             }
             setContentView(scroll)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == pushNotificationPermissionRequest) {
+            val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            pushNotificationsCheckbox?.isChecked = granted
+            CorrodeRuStorePushRegistration.setEnabled(this, granted)
+            if (!granted) toast("Разрешение на push-уведомления не выдано")
         }
     }
 
@@ -235,6 +270,15 @@ class MainActivity : Activity() {
             android.util.Log.e("OxideOffline", "UI sound playback failed", error)
             uiSoundPlayer?.release()
             uiSoundPlayer = null
+        }
+    }
+
+    private fun setCardClickListener(view: View, action: () -> Unit) {
+        view.setOnClickListener {
+            val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
+                .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
+            if (volume > 0f) view.playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
+            action()
         }
     }
 
@@ -521,7 +565,15 @@ class MainActivity : Activity() {
             typeface = primaryUiTypeface
             // Кнопки используют ту же 2K-текстуру, но плотнее, чем обычные плитки.
             background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-            setOnClickListener { action() }
+            setOnClickListener {
+                val inWarehouse = page == "base" && baseSection == "storage" && storageSide == "storage"
+                if (!inWarehouse) {
+                    val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
+                        .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
+                    if (volume > 0f) playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
+                }
+                action()
+            }
         }
 
     private fun texturedIconDrawable(resourceId: Int, selected: Boolean = false): android.graphics.drawable.Drawable {
@@ -563,7 +615,7 @@ class MainActivity : Activity() {
                 setTextColor(0xFFFFFFFF.toInt())
                 contentDescription = "События острова"
                 background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-                setOnClickListener { showEventsDialog() }
+                setCardClickListener(this) { showEventsDialog() }
             }
             titleRow.addView(eventsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL).apply {
                 rightMargin = dp(49)
@@ -575,7 +627,7 @@ class MainActivity : Activity() {
                 setTextColor(0xFFFFFFFF.toInt())
                 contentDescription = "Настройки"
                 background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-                setOnClickListener { showSettingsDialog() }
+                setCardClickListener(this) { showSettingsDialog() }
             }
             titleRow.addView(settingsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
             header.addView(titleRow, LinearLayout.LayoutParams(-1, dp(44)))
@@ -646,7 +698,6 @@ class MainActivity : Activity() {
         if (page == "island") {
             // Main-screen HUD: 44dp title row + 40dp update row = 84dp content height.
             header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(40)))
-            header.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
         } else if (page == "craft") {
             // Workbench tiers are listed vertically, matching the Base HUD text scale.
             val craftHub = LinearLayout(this).apply {
@@ -665,7 +716,11 @@ class MainActivity : Activity() {
             }
             header.addView(craftHub, LinearLayout.LayoutParams(-1, dp(84)))
         }
-        root.addView(header)
+        // Верхний хаб: единая внешняя высота 104dp на всех вкладках и уровнях убежища.
+        root.addView(header, LinearLayout.LayoutParams(-1, dp(104)))
+        if (page == "island") {
+            root.addView(updateStatus, LinearLayout.LayoutParams(-1, -2))
+        }
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -688,7 +743,7 @@ class MainActivity : Activity() {
                 minimumHeight = 0
                 setPadding(0, 0, 0, 0)
                 background = corrodeNavBackground(page == key)
-                setOnClickListener {
+                setCardClickListener(this) {
                     mainScrollView?.scrollTo(0, 0)
                     page = key
                     if (key == "base") { baseSection = null; storageCategory = null; expandedEquipmentSide = null }
@@ -711,7 +766,7 @@ class MainActivity : Activity() {
         if (page == "island") {
             val backpackShortcutRow = tileRow().apply { gravity = Gravity.END }
             backpackShortcutRow.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 2f))
-            addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "Предметы") {
+            addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "", titleSize = 15f) {
                 page = "base"
                 baseSection = "inventory"
                 storageSide = "inventory"
@@ -740,7 +795,7 @@ class MainActivity : Activity() {
                 }
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { showBattleMessages() }
+                setCardClickListener(this) { showBattleMessages() }
             }
             updateBattleMessageNotice()
             // Компактная кнопка сообщений в левом верхнем углу хаба.
@@ -750,19 +805,60 @@ class MainActivity : Activity() {
             })
         }
         dropNotice = null
+        dropNoticeTimer = null
+        heliNotice = null
+        heliNoticeTimer = null
         val eventStateForNotice = store.eventsSnapshot()
-        if (eventStateForNotice.airdropJoined && eventStateForNotice.airdropActiveUntil > System.currentTimeMillis() / 1000L) {
-            dropNotice = label("ЧЕКАЕШЬ ДРОП", 11f, true, Color.WHITE).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(14), dp(5), dp(14), dp(5))
+        val eventNow = System.currentTimeMillis() / 1000L
+        fun eventNotice(imageRes: Int, title: String, timerText: String, accent: Int, action: () -> Unit): Pair<FrameLayout, TextView> {
+            val timer = label(timerText, 10f, true, 0xFFFFD18B.toInt())
+            val notice = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
-                    setColor(0xE620292D.toInt())
-                    cornerRadius = dp(18).toFloat()
-                    setStroke(dp(1), 0xCCFF8738.toInt())
+                    setColor(0xED20292D.toInt())
+                    cornerRadius = dp(9).toFloat()
+                    setStroke(dp(1), accent)
                 }
+                isClickable = true
+                isFocusable = true
+                setCardClickListener(this) { action() }
+                setPadding(dp(4), dp(4), dp(8), dp(4))
             }
-            val notice = dropNotice!!
-            screen.addView(notice, FrameLayout.LayoutParams(-2, dp(34), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
+            notice.addView(ImageView(this).apply {
+                setImageResource(imageRes)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                contentDescription = title
+            }, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START or Gravity.CENTER_VERTICAL))
+            val textBox = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(50), 0, 0, 0)
+                addView(label(title, 11f, true, Color.WHITE))
+                addView(timer)
+            }
+            notice.addView(textBox, FrameLayout.LayoutParams(-1, -1))
+            return notice to timer
+        }
+        if (page == "island" && eventStateForNotice.airdropActiveUntil > eventNow) {
+            val remaining = eventStateForNotice.airdropActiveUntil - eventNow
+            val pair = eventNotice(R.drawable.corrode_airdrop_event, "АИРДРОП",
+                if (eventStateForNotice.airdropJoined) "ЗАРЕГИСТРИРОВАН · " + formatEventTime(remaining) else "РЕГИСТРАЦИЯ · " + formatEventTime(remaining),
+                0xFFFF8738.toInt()) { showAirdropDetails() }
+            dropNotice = pair.first
+            dropNoticeTimer = pair.second
+            screen.addView(pair.first, FrameLayout.LayoutParams(dp(176), dp(50), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(10); rightMargin = dp(10)
+            })
+        }
+        if (page == "island" && eventStateForNotice.heliActiveUntil > eventNow) {
+            val remaining = eventStateForNotice.heliActiveUntil - eventNow
+            val pair = eventNotice(R.drawable.corrode_heli_event, "БОЕВОЙ ВЕРТОЛЁТ",
+                if (eventStateForNotice.heliShooting) "АТАКА · " + eventStateForNotice.heliHp + "/300 HP · " + formatEventTime(remaining) else "В НЕБЕ · " + formatEventTime(remaining),
+                0xFF75A9C8.toInt()) { showHeliDetails() }
+            heliNotice = pair.first
+            heliNoticeTimer = pair.second
+            screen.addView(pair.first, FrameLayout.LayoutParams(dp(176), dp(50), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(66); rightMargin = dp(10)
+            })
         }
         screenOverlay = screen
         if (dropNotice != null && !timerScheduled) {
@@ -797,7 +893,7 @@ class MainActivity : Activity() {
 
     private fun startLiveTimers() {
         val furnaceActive = ::store.isInitialized && page == "base" && (store.furnaceSnapshot().burning || store.furnaceSnapshot(true).burning)
-        if ((liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || furnaceActive) && !timerScheduled) {
+        if ((page == "island" || liveTimers.isNotEmpty() || dropNotice?.isAttachedToWindow == true || heliNotice?.isAttachedToWindow == true || furnaceActive) && !timerScheduled) {
             timerScheduled = true
             timerHandler.post(timerTick)
         }
@@ -839,7 +935,7 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, onInfo: (() -> Unit)? = null, body: LinearLayout.() -> Unit) {
+    private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, onInfo: (() -> Unit)? = null, onTileClick: (() -> Unit)? = null, body: LinearLayout.() -> Unit) {
         // На главном экране плитка остаётся чисто визуальной: изображение и меню из трёх точек.
         val square = object : FrameLayout(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -851,7 +947,7 @@ class MainActivity : Activity() {
             clipToOutline = true
             isClickable = true
             isFocusable = true
-            setOnClickListener { showFarmActions(title, body) }
+            setCardClickListener(this) { if (onTileClick != null) onTileClick.invoke() else showFarmActions(title, body) }
         }
         square.addView(ImageView(this).apply {
             setImageResource(resourceId)
@@ -861,7 +957,7 @@ class MainActivity : Activity() {
         }, FrameLayout.LayoutParams(-1, -1))
         val caption = TextView(this).apply {
             text = title
-            textSize = 12f
+            textSize = 15f
             setTypeface(primaryUiTypeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -873,6 +969,35 @@ class MainActivity : Activity() {
             )
         }
         square.addView(caption, FrameLayout.LayoutParams(-1, dp(38), Gravity.BOTTOM))
+        // Таймер активной вылазки отображается прямо на плитке фарма.
+        if (title == "Фарм") {
+            val startedAt = store.farmStartedAt()
+            if (startedAt > 0L) {
+                val elapsedTimer = TextView(this).apply {
+                    text = formatFarmElapsedTime(startedAt)
+                    textSize = 12f
+                    setTypeface(technicalTypeface, Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(7), dp(4), dp(7), dp(4))
+                    background = GradientDrawable().apply {
+                        setColor(0xD910181C.toInt())
+                        cornerRadius = dp(7).toFloat()
+                        setStroke(dp(1), 0x667F969C)
+                    }
+                    contentDescription = "Время текущей вылазки"
+                }
+                square.addView(elapsedTimer, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                    setMargins(dp(6), dp(6), 0, 0)
+                })
+                val timerText = { formatFarmElapsedTime(startedAt) }
+                liveTimers.add(elapsedTimer to timerText)
+                if (!timerScheduled) {
+                    timerScheduled = true
+                    timerHandler.postDelayed(timerTick, 250L)
+                }
+            }
+        }
         if (farmTileClaimReady(title)) {
             square.addView(claimButton { claimFarmTile(title) }, FrameLayout.LayoutParams(-1, dp(30), Gravity.BOTTOM).apply {
                 setMargins(dp(7), 0, dp(7), dp(44))
@@ -890,7 +1015,7 @@ class MainActivity : Activity() {
                     setStroke(dp(1), 0x667F969C)
                 }
                 contentDescription = "Информация и требования"
-                setOnClickListener { onInfo() }
+                setCardClickListener(this) { onInfo() }
             }
             square.addView(more, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.TOP or Gravity.END).apply {
                 setMargins(0, dp(6), dp(6), 0)
@@ -907,7 +1032,7 @@ class MainActivity : Activity() {
             "Фарм" -> store.farmStartedAt() > 0L && now - store.farmStartedAt() >= 10L
             "Фарм дороги" -> store.roadStartedAt() > 0L && now - store.roadStartedAt() >= 60L
             "Поход на РТ" -> store.radtownStartedAt() > 0L && now - store.radtownStartedAt() >= 180L
-            "Подводный фарм" -> store.underwaterStartedAt() > 0L && now - store.underwaterStartedAt() >= 60L
+            "Водный фарм" -> store.underwaterStartedAt() > 0L && now - store.underwaterStartedAt() >= 60L
             else -> false
         }
     }
@@ -915,9 +1040,27 @@ class MainActivity : Activity() {
     private fun claimFarmTile(title: String) {
         when (title) {
             "Фарм" -> {
+                // Перед возвратом обработать все уже наступившие точки разведки,
+                // даже если приложение было закрыто в момент их наступления.
+                while (store.processFarmScoutingTick() != null) { /* обработать пропущенные контрольные точки */ }
+                val scouting = store.farmScoutingReport()
                 val loot = store.claimFarm()
                 render()
                 if (store.farmStartedAt() == 0L) {
+                    val reportLines = buildList {
+                        add("Контрольных точек разведки пройдено: ${scouting.checkpoints}/4.")
+                        val target = scouting.target
+                        if (target == null) {
+                            add("Маршрут прошёл без визуального контакта с чужими постройками.")
+                            add("Разведданных для штаба пока нет. В следующий выход стоит сменить маршрут.")
+                        } else {
+                            add("Объект наблюдения: ${target.nickname}.")
+                            add("Повторных визуальных контактов: ${target.sightings}.")
+                            add(if (target.baseTier != null) "Материал стен определён: ${baseName(target.baseTier)}." else "Материал стен пока скрыт — требуется повторное наблюдение.")
+                            add(if (target.isAlive) "По последним данным, база ещё активна." else "По последним данным, объект больше не активен.")
+                        }
+                    }
+                    addBattleMessage("РАЗВЕДСВОДКА · ВОЗВРАЩЕНИЕ С ФАРМА", reportLines)
                     toast("🏠 Комфорт базы: здоровье восстановлено до 100%")
                     if (loot.isNotEmpty()) showLootFeed(loot)
                 } else toast("Вылазка ещё не завершена")
@@ -936,7 +1079,7 @@ class MainActivity : Activity() {
                 render()
                 if (loot.isEmpty()) toast("Не удалось получить добычу") else showLootFeed(loot)
             }
-            "Подводный фарм" -> {
+            "Водный фарм" -> {
                 val result = store.claimUnderwater()
                 render()
                 if (result == null) toast("Вылазка ещё не завершена")
@@ -1065,7 +1208,7 @@ class MainActivity : Activity() {
             background = corrodeTileBackground()
             isClickable = true
             isFocusable = true
-            setOnClickListener { action() }
+            setCardClickListener(this) { action() }
         }
         val iconId = workbenchIconDrawable(tier)
         if (iconId != 0) {
@@ -1094,7 +1237,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = corrodeTileBackground()
-            isClickable = true; isFocusable = true; setOnClickListener { action() }
+            isClickable = true; isFocusable = true; setCardClickListener(this) { action() }
         }
         val menuIcon = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
@@ -1115,7 +1258,7 @@ class MainActivity : Activity() {
             background = corrodeTileBackground()
             isClickable = true
             isFocusable = true
-            setOnClickListener { action() }
+            setCardClickListener(this) { action() }
         }
         tile.addView(ImageView(this).apply {
             setImageResource(imageRes)
@@ -1144,7 +1287,7 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
             contentDescription = "Админ-меню"
-            setOnClickListener { showAdminMenu() }
+            setCardClickListener(this) { showAdminMenu() }
         }
         tile.addView(TextView(this).apply {
             text = "⚙"
@@ -1175,17 +1318,55 @@ class MainActivity : Activity() {
         addAdminAction("ВЫЗВАТЬ ДРОП") {
             val loot = store.adminAirdrop()
             render()
-            toast("Дроп получен: " + loot.entries.joinToString { "${resourceName(it.key)} ×${it.value}" })
+            showLootFeed(loot)
         }
         addAdminAction("ВЫЗВАТЬ ВЕРТОЛЁТ") {
             val loot = store.adminHelicopter()
             render()
-            toast("Лут с вертолёта получен: " + loot.entries.joinToString { "${resourceName(it.key)} ×${it.value}" })
+            showLootFeed(loot)
         }
         addAdminAction("ВЫДАТЬ БОЛЬШУЮ ПЕЧЬ") {
             store.add("large_furnace", 1)
             render()
             toast("Большая печь добавлена в рюкзак")
+        }
+        val cardRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf(
+            Triple("keycard_green", "ЗЕЛЁНАЯ", 0xFF63B86A.toInt()),
+            Triple("keycard_blue", "СИНЯЯ", 0xFF4D9BD8.toInt()),
+            Triple("keycard_red", "КРАСНАЯ", 0xFFD95B55.toInt())
+        ).forEach { (key, title, tint) ->
+            val cardTile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(5), dp(6), dp(5), dp(6))
+                background = corrodeTileBackground()
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Выдать $title карту"
+                setOnClickListener {
+                    store.add(key, 1)
+                    render()
+                    toast("$title карта добавлена в рюкзак")
+                }
+            }
+            val iconId = itemIconDrawable(key)
+            cardTile.addView(ImageView(this).apply {
+                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "$title карта"
+            }, LinearLayout.LayoutParams(-1, dp(54)))
+            cardTile.addView(label(title, 9f, true, tint).apply { gravity = Gravity.CENTER })
+            cardRow.addView(cardTile, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
+                setMargins(dp(3), 0, dp(3), dp(8))
+            })
+        }
+        actions.addView(cardRow, LinearLayout.LayoutParams(-1, dp(96)))
+        addAdminAction("ПОХОД НА РТ БЕЗ КУЛДАУНА") {
+            showAdminRadtownPicker()
         }
         addAdminAction("ПРОВЕРИТЬ АНИМАЦИЮ БОЯ") {
             val demoLog = listOf(
@@ -1216,15 +1397,52 @@ class MainActivity : Activity() {
             render()
             showBattleReport("БОЙ С БОТОМ", result.log, result.lootGained, result.lootLost)
         }
+        addAdminAction("СКОПИРОВАТЬ PUSH-ТОКЕН") {
+            val token = getSharedPreferences("corrode_push", MODE_PRIVATE)
+                .getString("registered_rustore_token", null)
+            if (token.isNullOrBlank()) {
+                toast("Push-токен пока не получен. Проверь включение push-уведомлений и открой игру ещё раз.")
+            } else {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CORRODE RuStore Push token", token))
+                toast("Push-токен скопирован")
+            }
+        }
+        val adminScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(actions)
+        }
         dialog = AlertDialog.Builder(this)
             .setTitle("АДМИН-МЕНЮ")
-            .setView(actions)
+            .setView(adminScroll)
             .setNegativeButton("ЗАКРЫТЬ", null)
             .create()
         dialog.show()
     }
 
-    private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String, action: (() -> Unit)? = null) {
+    private fun showAdminRadtownPicker() {
+        val cards = listOf(
+            "keycard_green" to "🟩 Зелёная карта",
+            "keycard_blue" to "🟦 Синяя карта",
+            "keycard_red" to "🟥 Красная карта"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("ПОХОД НА РТ БЕЗ КУЛДАУНА")
+            .setItems(cards.map { it.second }.toTypedArray()) { _, which ->
+                val card = cards[which].first
+                when (store.startRadtown(card, ignoreCooldown = true)) {
+                    "started" -> { toast("☢️ Вход на РТ без ожидания кулдауна."); render() }
+                    "danger" -> { render(); showRadiationAlert() }
+                    "no_card" -> toast("Сначала выдай себе выбранную карту в админ-меню")
+                    "busy" -> toast("Сначала заверши другую вылазку")
+                    else -> toast("Не удалось начать поход на РТ")
+                }
+            }
+            .setNegativeButton("ОТМЕНА", null)
+            .show()
+    }
+
+    private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String, titleSize: Float = 11f, action: (() -> Unit)? = null) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -1233,7 +1451,7 @@ class MainActivity : Activity() {
             if (action != null) {
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { action() }
+                setCardClickListener(this) { action() }
             }
         }
         val iconId = itemIconDrawable(iconName.removePrefix("icon_"))
@@ -1243,16 +1461,18 @@ class MainActivity : Activity() {
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(52)))
-        tile.addView(label(title, 11f, true).apply {
+        tile.addView(label(title, titleSize, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
             setPadding(0, dp(1), 0, 0)
         })
-        tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply {
-            gravity = Gravity.CENTER
-            maxLines = 1
-            setPadding(0, 0, 0, 0)
-        })
+        if (detail.isNotBlank()) {
+            tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(0, 0, 0, 0)
+            })
+        }
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
@@ -1440,7 +1660,7 @@ class MainActivity : Activity() {
 
     private fun showIsland() {
         content.addView(TextView(this).apply {
-            text = "Ты на острове. Здесь начинается твоя история.\\nСобирай материалы, развивай убежище и готовься к вылазкам."
+            text = "Ты на острове. Здесь начинается твоя история.\nСобирай материалы, развивай убежище и готовься к вылазкам."
             textSize = 13f
             setTextColor(0xFFD0D8DA.toInt())
             typeface = Typeface.create("serif", Typeface.NORMAL)
@@ -1494,7 +1714,7 @@ class MainActivity : Activity() {
                 this.getChildAt(childCount - 1).isEnabled = false
             }
         }
-        addFarmTile(farmRow, "Фарм дороги", R.drawable.corrode_road_tile, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс хазмата: 10%", "Шанс акваланга: 10%")) }) {
+        addFarmTile(farmRow, "Фарм дороги", R.drawable.corrode_road_tile, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс противогаза: 10%", "Шанс акваланга: 10%")) }) {
             addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val started = store.roadStartedAt()
@@ -1544,7 +1764,7 @@ class MainActivity : Activity() {
             } else if (readyAt > now) {
                 addLiveTimer(this, 12f, true) { "РТ восстанавливается: ${(readyAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
             } else {
-                addView(label(if (store.amount("hazmat") > 0) "☣️ Хазмат найден — можно входить" else "⚠️ Хазмата нет. Вход запустит 10-секундную тревогу!", 11f, true,
+                addView(label(if (store.amount("hazmat") > 0) "☣️ Противогаз найден — можно входить" else "⚠️ Противогаза нет. Вход запустит 10-секундную тревогу!", 11f, true,
                     if (store.amount("hazmat") > 0) 0xFF9FB2B8.toInt() else 0xFFFFB45C.toInt()))
                 val cards = listOf(
                     "keycard_green" to "🟩 Войти с зелёной картой",
@@ -1562,7 +1782,7 @@ class MainActivity : Activity() {
             }
         }
         val underwaterRow = tileRow()
-        addFarmTile(underwaterRow, "Подводный фарм", R.drawable.corrode_underwater_tile, onInfo = {
+        addFarmTile(underwaterRow, "Водный фарм", R.drawable.corrode_underwater_tile, onInfo = {
             showFarmInfo("ПОДВОДНЫЙ ФАРМ · ЗА ВЫЛАЗКУ", listOf("Скрап: 30–60", "Ткань: 20–50", "Топливо: 15–45"))
         }) {
             addView(label("Вылазка на 1 минуту · нужен акваланг", 12f, false, 0xFF9FB2B8.toInt()))
@@ -1578,17 +1798,21 @@ class MainActivity : Activity() {
             } else {
                 addCompactButton(this, "🤿 Начать подводный фарм") {
                     when (store.startUnderwater()) {
-                        "started" -> toast("Подводная вылазка началась")
+                        "started" -> toast("Водная вылазка началась")
                         "no_tank" -> toast("Нужен акваланг")
-                        "cooldown" -> toast("Подводный фарм ещё восстанавливается")
+                        "cooldown" -> toast("Водный фарм ещё восстанавливается")
                         else -> toast("Сначала заверши текущую вылазку")
                     }
                     render()
                 }
             }
         }
-        // Keep the new underwater tile the same width as the three existing farm tiles.
-        repeat(2) { underwaterRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
+        // RAID занимает третью ячейку этой строки: размер совпадает с плитками активностей.
+        // Список открывается сразу по нажатию и содержит только сохранённые результаты разведки.
+        addFarmTile(underwaterRow, "РЕЙД", R.drawable.raid_card, onTileClick = {
+            showRaidHeadquarters()
+        }) { }
+        repeat(1) { underwaterRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) }
         content.addView(farmRow, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(3), 0, dp(5))
         })
@@ -1596,9 +1820,52 @@ class MainActivity : Activity() {
 
     }
 
+    private fun showRaidHeadquarters() {
+        // raidTargets() читает JOIN с scouted_bases: скрытые NPC-кандидаты сюда не попадают.
+        val targets = store.raidTargets()
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        if (targets.isEmpty()) {
+            body.addView(label("Ты пока никого не видел.", 15f, true, 0xFFE1E9EC.toInt()))
+            body.addView(label("Во время фарма ещё не удалось обнаружить ни одной чужой базы. Когда разведка найдёт цель, она появится здесь автоматически.", 12f, false, 0xFF9FB2B8.toInt()))
+        } else {
+            body.addView(label("Обнаруженные во время фарма базы: ${targets.size}", 12f, true, 0xFFB8D5D0.toInt()))
+            targets.forEach { target ->
+                val material = when (target.baseTier) {
+                    "twig" -> "Соломенная"
+                    "wood" -> "Деревянная"
+                    "stone" -> "Каменная"
+                    "metal" -> "Железная"
+                    "hqm" -> "МВК"
+                    else -> "Материал стен пока неизвестен"
+                }
+                val entry = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    background = GradientDrawable().apply {
+                        setColor(0x553C494F)
+                        cornerRadius = dp(10).toFloat()
+                        setStroke(dp(1), 0x557F9298)
+                    }
+                }
+                entry.addView(label(target.nickname, 16f, true, 0xFFF2F5F5.toInt()))
+                entry.addView(label(material, 12f, false, 0xFFB8C7CB.toInt()))
+                entry.addView(label("Повторных обнаружений: ${target.sightings}", 11f, false, 0xFF9FB2B8.toInt()))
+                entry.addView(label(if (target.isAlive) "Цель активна" else "База больше не активна", 11f, true,
+                    if (target.isAlive) 0xFF9CC7A5.toInt() else 0xFFD49A8F.toInt()))
+                body.addView(entry, LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = dp(7)
+                })
+            }
+        }
+        farmActionDialog = showFarmPopup("RAID · РАЗВЕДАННЫЕ БАЗЫ", body)
+    }
+
     private fun enterRadtown(card: String) {
         when (store.startRadtown(card)) {
-            "started" -> { toast("☢️ Вход на РТ. Хазмат проверен, карта использована."); render() }
+            "started" -> { toast("☢️ Вход на РТ. Противогаз проверен, карта использована."); render() }
             "danger" -> { render(); showRadiationAlert() }
             "no_card" -> toast("Этой карты нет в рюкзаке")
             "cooldown" -> toast("РТ ещё восстанавливается")
@@ -1614,7 +1881,7 @@ class MainActivity : Activity() {
         val tickerHandlers = mutableListOf<Handler>()
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle("☢️ РАДИАЦИОННАЯ ТРЕВОГА")
-            .setMessage("Ты вломился на РТ без хазмата. У тебя 10 секунд, чтобы свалить обратно на базу. Иначе персонаж погибнет от радиации, а рюкзак будет потерян.")
+            .setMessage("Ты вломился на РТ без противогаза. У тебя 10 секунд, чтобы свалить обратно на базу. Иначе персонаж погибнет от радиации, а рюкзак будет потерян.")
             .setCancelable(false)
             .setPositiveButton("🏃 БЫСТРО НА БАЗУ", null)
             .create()
@@ -1635,7 +1902,7 @@ class MainActivity : Activity() {
         dialog.show()
         val timer = object : CountDownTimer(((deadline - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)) * 1000L, 250L) {
             override fun onTick(millisUntilFinished: Long) {
-                if (dialog.isShowing) dialog.setMessage("Ты вломился на РТ без хазмата. Осталось ${(millisUntilFinished + 999L) / 1000L} сек. Беги на базу, пока не поздно!")
+                if (dialog.isShowing) dialog.setMessage("Ты вломился на РТ без противогаза. Осталось ${(millisUntilFinished + 999L) / 1000L} сек. Беги на базу, пока не поздно!")
             }
             override fun onFinish() {
                 if (dialog.isShowing) {
@@ -1951,7 +2218,7 @@ class MainActivity : Activity() {
                     isEnabled = enabled
                     isClickable = enabled
                     isFocusable = enabled
-                    if (enabled) setOnClickListener { action() }
+                    if (enabled) setCardClickListener(this) { action() }
                 }
                 tile.addView(ImageView(this).apply {
                     setImageResource(icon)
@@ -2029,7 +2296,7 @@ class MainActivity : Activity() {
         CraftRecipe("knife", "Боевой нож", 2, 125, mapOf("cloth" to 20, "metal" to 100)),
         CraftRecipe("syringe", "Медшприц", 2, 125, mapOf("cloth" to 15, "metal" to 10, "fuel" to 10)),
         CraftRecipe("satchel", "Сачель", 2, 150, mapOf("gunpowder" to 240, "metal" to 80, "cloth" to 10)),
-        CraftRecipe("hazmat", "Хазмат", 2, 75, mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10)),
+        CraftRecipe("hazmat", "Противогаз", 2, 75, mapOf("cloth" to 40, "fuel" to 15, "metal" to 50, "scrap" to 10)),
         CraftRecipe("ak47", "АК-47", 3, 750, mapOf("rifle_body" to 1, "pipe" to 2, "wood" to 200, "hqm" to 50, "scrap" to 50)),
         CraftRecipe("ammo_556", "Патроны 5.56 ×10", 3, 250, mapOf("metal" to 30, "gunpowder" to 20), 10),
         CraftRecipe("armor_roadsign", "Сет дорожных знаков", 3, 350, mapOf("roadsign" to 3, "cloth" to 40, "metal" to 150)),
@@ -2054,10 +2321,10 @@ class MainActivity : Activity() {
         "wood" to "Дерево","stone" to "Камень","cloth" to "Ткань","scrap" to "Скрап","metal" to "Металл","hqm" to "МВК","fuel" to "Топливо","food" to "Еда",
         "ore_metal" to "Металлическая руда","ore_sulfur" to "Серная руда","ore_hqm" to "МВК-руда","metal_fragments" to "Фрагменты металла","metal_ore" to "Металлическая руда","hq_metal_ore" to "МВК-руда","lowgradefuel" to "Топливо",
         "bandage" to "Бинт","medkit" to "Аптечка","syringe" to "Шприц","pickaxe_stone" to "Каменная кирка","pickaxe" to "Металлическая кирка","knife" to "Нож","harpoon" to "Гарпун",
-        "bow" to "Лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
-        "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Хазмат","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
+        "bow" to "Охотничий лук","arrow" to "Стрелы","wood_armor" to "Деревянная броня","roadsign_armor" to "Броня из дорожных знаков","metal_armor" to "Металлическая броня",
+        "keycard_green" to "Зелёная карта","keycard_blue" to "Синяя карта","keycard_red" to "Красная карта","hazmat" to "Противогаз","pipe" to "Труба","roadsign" to "Дорожный знак","gears" to "Шестерни","metal_blade" to "Металлическое лезвие","metal_spring" to "Пружина","propanetank" to "Баллон пропана",
         "diving_suit" to "Акваланг","diving_tank" to "Акваланг","large_furnace" to "Большая печь","armor_cloth" to "Тканевая одежда","armor_wood" to "Деревянная броня","armor_roadsign" to "Сет дорожных знаков","armor_metal" to "МВК-броня",
-        "revolver" to "Пистолет","ammo_pistol" to "Патроны 9мм","molotov" to "Коктейль Молотова","semi_rifle" to "ПЭшка","smg" to "СМГ","harpoon" to "Подводный гарпун","ammo_harpoon" to "Гарпунные стрелы","pickaxe" to "Железная кирка","knife_bone" to "Костяной нож","satchel" to "Сачель","ak47" to "АК-47","ammo_556" to "Патроны 5.56","rocket" to "Ракета","c4" to "Взрывчатка С4","windmill" to "Ветрогенератор","battery" to "Большой аккумулятор","gunpowder" to "Порох",
+        "revolver" to "Револьвер","ammo_pistol" to "Патроны 9мм","molotov" to "Коктейль Молотова","semi_rifle" to "ПЭшка","smg" to "СМГ","harpoon" to "Подводный гарпун","ammo_harpoon" to "Гарпунные стрелы","pickaxe" to "Железная кирка","knife_bone" to "Костяной нож","satchel" to "Сачель","ak47" to "АК-47","ammo_556" to "Патроны 5.56","rocket" to "Ракета","c4" to "Взрывчатка С4","windmill" to "Ветрогенератор","battery" to "Большой аккумулятор","gunpowder" to "Порох",
         "sulfur" to "Сера","charcoal" to "Древесный уголь","rifle_body" to "Корпус винтовки","smg_body" to "Корпус ПП","semi_body" to "Полуавтоматический корпус","sewing_kit" to "Швейный набор","sheet_metal" to "Листовой металл","rope" to "Верёвка","tarp" to "Брезент","tech_parts" to "Технические детали",
         "basic_blueprint_fragment" to "Фрагмент чертежа","advanced_blueprint_fragment" to "Продвинутый фрагмент чертежа","bed" to "Кровать","sleepingbag" to "Спальник","stash_small" to "Малый тайник","dropbox" to "Ящик для сброса"
     )
@@ -2070,7 +2337,7 @@ class MainActivity : Activity() {
         "ore_metal" to "metal_ore", "ore_sulfur" to "sulfur_ore", "sulfur" to "sulfur", "charcoal" to "charcoal", "metal_ore" to "metal_ore",
         "ore_hqm" to "hq_metal_ore",
         "bandage" to "bandage", "pickaxe_stone" to "stone_pickaxe", "pickaxe" to "pickaxe",
-        "bow" to "bow_hunting", "arrow" to "arrow", "keycard_green" to "keycard_green", "keycard_blue" to "keycard_blue", "keycard_red" to "keycard_red", "hazmat" to "hazmatsuit",
+        "bow" to "bow_hunting", "arrow" to "arrow", "harpoon" to "harpoon", "ammo_harpoon" to "ammo_harpoon", "keycard_green" to "keycard_green", "keycard_blue" to "keycard_blue", "keycard_red" to "keycard_red", "hazmat" to "hazmatsuit",
         "pipe" to "metalpipe", "roadsign" to "roadsigns", "gears" to "gears",
         "metal_blade" to "metalblade", "metal_spring" to "metalspring",
         "propanetank" to "propanetank", "rifle_body" to "riflebody",
@@ -2079,10 +2346,11 @@ class MainActivity : Activity() {
         "rope" to "rope", "tarp" to "tarp", "tech_parts" to "techparts",
         "basic_blueprint_fragment" to "basicblueprintfragment",
         "advanced_blueprint_fragment" to "advancedblueprintfragment",
-        "large_furnace" to "furnace_large", "rocket" to "ammo_rocket_basic", "revolver" to "pistol_semiauto",
+        "large_furnace" to "furnace_large", "rocket" to "ammo_rocket_basic", "revolver" to "pistol_revolver", "semi_rifle" to "pistol_semiauto",
+        "arrow" to "arrow", "ammo_pistol" to "ammo_pistol", "ammo_556" to "ammo_rifle",
         "c4" to "explosive_timed", "satchel" to "explosive_satchel",
         "molotov" to "grenade_molotov", "ak47" to "rifle_ak",
-        "smg" to "smg_mp5", "medkit" to "largemedkit",
+        "smg" to "smg", "medkit" to "largemedkit",
         "syringe" to "syringe_medical", "knife" to "knife_combat", "diving_tank" to "diving_suit", "windmill" to "generator_wind_scrap"
     )
     private fun amountForSide(item: String, side: String): Int = if (side == "storage") store.storageAmount(item) else store.amount(item)
@@ -2649,6 +2917,14 @@ class MainActivity : Activity() {
             .apply()
     }
 
+    private fun addBattleMessage(title: String, lines: List<String>) {
+        battleMessages.add(0, title to lines.toList())
+        while (battleMessages.size > 10) battleMessages.removeAt(battleMessages.lastIndex)
+        unreadBattleMessages = (unreadBattleMessages + 1).coerceAtMost(battleMessages.size)
+        saveBattleMessages()
+        updateBattleMessageNotice()
+    }
+
     private fun updateBattleMessageNotice() {
         val notice = messageNotice ?: return
         notice.text = "✉"
@@ -2670,7 +2946,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }
         if (battleMessages.isEmpty()) {
-            body.addView(technicalLabel("Боевых сообщений пока нет.", 13f, false, 0xFFB8C3C7.toInt()))
+            body.addView(technicalLabel("Оперативных сообщений пока нет.", 13f, false, 0xFFB8C3C7.toInt()))
         } else {
             battleMessages.forEachIndexed { index, entry ->
                 val (title, lines) = entry
@@ -2686,7 +2962,7 @@ class MainActivity : Activity() {
                 card.addView(technicalLabel(title, 14f, true, Color.WHITE))
                 val reportText = android.text.SpannableStringBuilder()
                 lines.forEachIndexed { lineIndex, line ->
-                    if (lineIndex > 0) reportText.append("\\n")
+                    if (lineIndex > 0) reportText.append("\n")
                     val start = reportText.length
                     reportText.append(line)
                     val isAction = listOf(" использовал ", " попал ", " нанёс ", " промахнулся ", " выстрелил ", " закончились ").any { line.contains(it) }
@@ -2718,7 +2994,7 @@ class MainActivity : Activity() {
             isFillViewport = true
         }
         val dialog = AlertDialog.Builder(this)
-            .setCustomTitle(technicalLabel("СООБЩЕНИЯ · БОЕВЫЕ ОТЧЁТЫ", 14f, true, Color.WHITE))
+            .setCustomTitle(technicalLabel("СООБЩЕНИЯ · ОПЕРАТИВНЫЕ СВОДКИ", 14f, true, Color.WHITE))
             .setView(scroll)
             .setPositiveButton("ЗАКРЫТЬ", null)
             .create()
@@ -2738,11 +3014,7 @@ class MainActivity : Activity() {
         lootLost: Map<String, Int> = emptyMap()
     ) {
         // Полный боевой журнал сохраняется в карточке сообщений; на экране боя остаётся только видео.
-        battleMessages.add(0, title to battleLog.toList())
-        while (battleMessages.size > 10) battleMessages.removeAt(battleMessages.lastIndex)
-        unreadBattleMessages = (unreadBattleMessages + 1).coerceAtMost(battleMessages.size)
-        saveBattleMessages()
-        updateBattleMessageNotice()
+        addBattleMessage(title, battleLog)
 
         val videoFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply {
@@ -2821,9 +3093,9 @@ class MainActivity : Activity() {
         dialog.setOnDismissListener {
             try { if (player.isPlaying) player.stop() } catch (_: Exception) {}
             player.release()
-            if (lootGained.isNotEmpty() || lootLost.isNotEmpty()) {
-                showBattleLootCard(lootGained, lootLost)
-            }
+            // Карточка нужна только для потерь. Полученная добыча идёт в боковую ленту.
+            if (lootLost.isNotEmpty()) showBattleLootCard(emptyMap(), lootLost)
+            if (lootGained.isNotEmpty()) showLootFeed(lootGained)
         }
         dialog.setOnShowListener {
             val windowWidth = (resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(280))
@@ -2835,7 +3107,12 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    private fun showBattleLootCard(lootGained: Map<String, Int>, lootLost: Map<String, Int>) {
+    private fun showBattleLootCard(
+        lootGained: Map<String, Int>,
+        lootLost: Map<String, Int>,
+        dialogTitle: String = if (lootLost.isNotEmpty()) "ПРОЁБАННЫЙ ЛУТ" else "ЗАЛУТАЛ",
+        gainedLabel: String = "ВЫБИЛ"
+    ) {
         val entries = lootGained.map { Triple(it.key, it.value, true) } +
             lootLost.map { Triple(it.key, it.value, false) }
         if (entries.isEmpty()) return
@@ -2867,7 +3144,7 @@ class MainActivity : Activity() {
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
                 maxLines = 2
             }, LinearLayout.LayoutParams(-1, dp(25)))
-            card.addView(label(if (gained) "ВЫБИЛ ×$count" else "ПРОЕБАЛ ×$count",
+            card.addView(label(if (gained) "$gainedLabel ×$count" else "ПРОЕБАЛ ×$count",
                 7f, true, if (gained) 0xFF9BD2AC.toInt() else 0xFFFF9A8D.toInt()).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
@@ -2887,7 +3164,7 @@ class MainActivity : Activity() {
             isFillViewport = true
         }
         android.app.AlertDialog.Builder(this)
-            .setTitle(if (lootLost.isNotEmpty()) "ПРОЁБАННЫЙ ЛУТ" else "ЗАЛУТАЛ")
+            .setTitle(dialogTitle)
             .setView(scroll)
             .setPositiveButton("Закрыть", null)
             .show()
@@ -2963,16 +3240,24 @@ class MainActivity : Activity() {
         "keycard_green" -> "Зелёная карта"
         "keycard_blue" -> "Синяя карта"
         "keycard_red" -> "Красная карта"
-        "hazmat" -> "Хазмат"
+        "hazmat" -> "Противогаз"
         "roadsign" -> "Дорожный знак"
         "gears" -> "Шестерни"
         "metal_blade" -> "Металлическое лезвие"
         "metal_spring" -> "Пружина"
         "propanetank" -> "Баллон пропана"
         "bandage" -> "Бинт"
-        "bow" -> "Лук"
+        "bow" -> "Охотничий лук"
         "arrow" -> "Стрелы"
         else -> itemNames[id] ?: id
+    }
+
+    private fun formatFarmElapsedTime(startedAt: Long): String {
+        val elapsed = (System.currentTimeMillis() / 1000L - startedAt).coerceAtLeast(0L)
+        val hours = elapsed / 3600L
+        val minutes = (elapsed % 3600L) / 60L
+        val seconds = elapsed % 60L
+        return String.format("%02d:%02d:%02d", hours, minutes, seconds)
     }
 
     private fun formatEventTime(seconds: Long): String {
@@ -2994,7 +3279,7 @@ class MainActivity : Activity() {
                 clipToOutline = true
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { action() }
+                setCardClickListener(this) { action() }
             }
             card.addView(ImageView(this).apply {
                 setImageResource(imageRes)
@@ -3064,7 +3349,7 @@ class MainActivity : Activity() {
 
     private fun showAirdropDetails() {
         val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L; val active = state.airdropActiveUntil > now
-        val message = "Военный контейнер появляется каждые 5 часов. Активная фаза длится 3 минуты. Если зарегистрироваться до завершения события, награда автоматически поступит на склад базы.\n\n" +
+        val message = "Военный контейнер появляется каждые 5 часов. Регистрация открыта 5 минут (300 секунд). Если зарегистрироваться до завершения таймера, награда автоматически поступит на склад базы.\n\n" +
             "ГАРАНТИРОВАНО:\n• Скрап: 150–300\n• Пистолетные патроны: 20–40\n• Патроны 5.56: 20–40\n\n" +
             "СЛУЧАЙНЫЙ ДРОП:\n• СМГ — 50% / ПЭшка — 50%\n• Броня дорожных знаков — 70% / МВК-броня — 30%\n• Взрывчатка — 20%; внутри этого шанса С4 и ракета — по 50% (по 10% от общего броска)."
         val dialog = AlertDialog.Builder(this).setTitle("✈️ АИРДРОП").setMessage(message).setNegativeButton("Назад", null).setPositiveButton(if (state.airdropJoined) "Уже зарегистрирован" else "Бежать к контейнеру", null).create()
@@ -3085,7 +3370,7 @@ class MainActivity : Activity() {
 
     private fun showHeliDetails() {
         val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L; val active = state.heliActiveUntil > now
-        val message = "Патрульный вертолёт появляется каждые 6 часов. Прочность — 300 HP.\n\n" +
+        val message = "Боевой вертолёт появляется каждые 6 часов и остаётся в небе 10 минут (600 секунд). Прочность — 300 HP.\n\n" +
             "ДЛЯ АТАКИ:\n• Нужен экипированный АК-47\n• Нужны патроны 5.56\n• Автоматический огонь: 5 патронов каждые 3 секунды, каждый патрон снимает 1 HP\n• Во время атаки вертолёт не улетает. При прекращении огня таймер ухода запускается заново на 3 минуты.\n\n" +
             "НАГРАДА ЗА СБИТИЕ:\n• Скрап: 300–600\n• МВК: 150–250\n• Патроны 5.56: 100–200\n• Ракета или С4: 50/50\n• Автоматическая турель: 50%\n\nНаграда поступает на склад базы."
         val actionLabel = when { !active -> "Закрыть"; state.heliShooting -> "Прекратить огонь"; state.equippedWeapon != "ak47" && store.amount("ak47") > 0 -> "Экипировать АК-47"; state.equippedWeapon != "ak47" -> "Нужен АК-47"; state.heliAmmo <= 0 -> "Нет патронов"; else -> "Открыть огонь" }
@@ -3104,6 +3389,42 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), dp(4))
         }
+
+        val savedPushEnabled = getSharedPreferences("corrode_push", MODE_PRIVATE)
+            .getBoolean(CorrodeRuStorePushRegistration.KEY_NOTIFICATIONS_ENABLED, false)
+        val notificationPermissionGranted = Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val pushCheckbox = android.widget.CheckBox(this).apply {
+            text = "Push-уведомления"
+            setTextColor(0xFFEAF0F2.toInt())
+            isChecked = savedPushEnabled && notificationPermissionGranted
+            contentDescription = "Включить игровые push-уведомления CORRODE"
+        }
+        pushNotificationsCheckbox = pushCheckbox
+        if (savedPushEnabled && !notificationPermissionGranted) {
+            CorrodeRuStorePushRegistration.setEnabled(this, false)
+        }
+        pushCheckbox.setOnCheckedChangeListener { _, checked ->
+            if (
+                checked &&
+                Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(
+                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                    pushNotificationPermissionRequest
+                )
+            } else {
+                CorrodeRuStorePushRegistration.setEnabled(this, checked)
+            }
+        }
+        layout.addView(pushCheckbox, LinearLayout.LayoutParams(-1, dp(44)))
+        layout.addView(
+            label("Оповещения о рейдах, событиях мира и важных сообщениях.", 13f, false, 0xFFB8C2C8.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
+        )
 
         fun addVolumeControl(title: String, key: String, initialValue: Int) {
             val valueLabel = label("$title: $initialValue%", 14f, true, 0xFFEAF0F2.toInt())

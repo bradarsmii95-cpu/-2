@@ -1,9 +1,15 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
 val releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
+val rustorePushProjectId = providers.gradleProperty("rustorePushProjectId").orElse("").get()
+val escapedRuStoreProjectId = rustorePushProjectId
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
 
 android {
     namespace = "ru.oxide.offline"
@@ -15,6 +21,11 @@ android {
         targetSdk = 35
         versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("APP_VERSION") ?: "0.1.0"
+        buildConfigField("String", "RUSTORE_PUSH_PROJECT_ID", "\"$escapedRuStoreProjectId\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
@@ -39,5 +50,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation("ru.rustore.sdk:pushclient:7.6.1")
+    implementation("androidx.core:core:1.16.0")
 }

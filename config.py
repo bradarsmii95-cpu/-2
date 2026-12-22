@@ -388,6 +388,19 @@ def get_blueprint_info(item_id):
 
 # Характеристики баз
 BASE_TIERS = {
+    "twig": {
+        "name": "Соломенная хата",
+        "hp": 125,
+        "upgrade_cost": {"wood": 500},
+        "upkeep_res": "wood",
+        "upkeep_rate_per_hour": 5,
+        "max_cabinet_hours": 12,
+        "max_cabinet_res": 60,
+        "chest_limits": {"res": 1500, "weapons": 2, "armor": 2},
+        "decay_time_seconds": 1 * 3600,
+        "raid_item": "molotov",
+        "raid_count": 2
+    },
     "wood": {
         "name": "Деревянная хата",
         "hp": 250,

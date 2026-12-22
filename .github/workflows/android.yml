@@ -20,7 +20,7 @@ on:
         required: false
         type: string
   push:
-    branches: [ android-offline-mvp ]
+    branches: [ android-offline-mvp, push-infrastructure ]
     paths:
       - "app/**"
       - "*.gradle.kts"
@@ -46,15 +46,22 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       DISPATCH_VERSION: ${{ inputs.release_version }}
+      RUSTORE_PUSH_PROJECT_ID: "sQHC2xfD3Pr1HTp5n4ieHFbDFVCRC20t"
       APP_VERSION: "0.1.0"
       APP_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Firebase has been removed from Android
+        run: |
+          if grep -R -n -E 'com\\.google\\.firebase|firebase-bom|google-services|FirebaseMessaging|FirebaseAuth|FirebaseFunctions' app/src/main app/build.gradle.kts build.gradle.kts; then
+            echo "Firebase reference found in Android source or Gradle configuration"
+            exit 1
+          fi
       # Исходник 20261221_012043.mp4: сцена боя на кулаках (рукопашный бой, без оружия).
       - name: Set up FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install --yes ffmpeg
+          sudo apt-get install --yes --no-install-recommends ffmpeg
           ffmpeg -version
       - name: Install trimmed battle video
         run: |
@@ -150,6 +157,29 @@ jobs:
                       image.thumbnail((512, 512), Image.Resampling.LANCZOS)
                       image.save(out / f"icon_{stem}.webp", "WEBP", quality=88, method=4)
                       count += 1
+          # Apply correct artwork to two distinct inventory items:
+          # semi_rifle is the in-game "ПЭшка"; revolver is the pistol item.
+          for source_name, target_name in (
+              ("rifle.semiauto.png", "icon_rifle_semiauto.webp"),
+              ("pistol.semiauto.png", "icon_pistol_semiauto.webp"),
+              ("pistol.revolver.png", "icon_pistol_revolver.webp"),
+              ("ammo.rocket.basic.png", "icon_ammo_rocket_basic.webp"),
+              ("smg.2.png", "icon_smg.webp"),
+              ("speargun.png", "icon_harpoon.webp"),
+              ("speargun.spear.png", "icon_ammo_harpoon.webp"),
+          ):
+              source = Path("app/src/main/assets/item_icons") / source_name
+              if not source.is_file():
+                  raise SystemExit(f"Missing selected item artwork: {source}")
+              image = Image.open(source).convert("RGBA")
+              image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+              image.save(out / target_name, "WEBP", quality=88, method=4)
+              print(f"Applied item artwork: {source_name} -> {target_name}")
+          # Verify the semi-automatic rifle and revolver remain separate item artworks.
+          for required in ("icon_rifle_semiauto.webp", "icon_pistol_revolver.webp"):
+              target_file = out / required
+              if not target_file.is_file() or target_file.stat().st_size == 0:
+                  raise SystemExit(f"Missing selected weapon artwork: {required}")
           aliases = {
               "bow": "bow_hunting",
               "large_furnace": "furnace_large",
@@ -161,8 +191,9 @@ jobs:
               "syringe": "syringe_medical",
               "knife": "knife_combat",
               "pickaxe_stone": "stone_pickaxe",
-              "revolver": "pistol_semiauto",
-              "smg": "smg_mp5",
+              "revolver": "pistol_revolver",
+              "semi_rifle": "rifle_semiauto",
+              "smg": "smg",
           }
           for alias, source in aliases.items():
               source_file = out / f"icon_{source}.webp"
@@ -172,9 +203,12 @@ jobs:
                   count += 1
           # Resolve the rocket item to the rocket projectile icon, never the launcher.
           # The existing inventory key "revolver" is used for the pistol slot.
+          # A rocket projectile is NOT the rocket launcher. Never use rocket_launcher
+          # as a fallback for either inventory key. If projectile art is absent,
+          # leave the normal placeholder instead of displaying the launcher.
           icon_candidates = {
-              "rocket": ("ammo_rocket_basic", "rocket", "rocket_launcher", "rocket_ammo"),
-              "ammo_rocket_basic": ("rocket", "ammo_rocket_basic", "rocket_launcher", "rocket_ammo"),
+              "rocket": ("ammo_rocket_basic", "rocket", "rocket_ammo"),
+              "ammo_rocket_basic": ("rocket", "ammo_rocket_basic", "rocket_ammo"),
               "arrow": ("arrow_wooden", "arrow"),
               "ammo_556": ("ammo_rifle", "ammo_rifle_556", "ammo_556"),
               "ammo_pistol": ("ammo_pistol", "ammo_pistol_9mm", "ammo_9mm"),
@@ -221,6 +255,69 @@ jobs:
                       break
           print(f"Installed {count} game icons")
           PY
+      # Source artwork is committed in app/src/main/assets; no intake branch is read by this workflow.
+      - name: Apply gas mask to the existing inventory item
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          source = Path("app/src/main/assets/gas_mask.png")
+          target = Path("app/src/main/res/drawable-nodpi/icon_hazmatsuit.webp")
+          if not source.is_file():
+              raise SystemExit(f"Missing project gas-mask artwork: {source}")
+          image = Image.open(source).convert("RGBA")
+          image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+          target.parent.mkdir(parents=True, exist_ok=True)
+          image.save(target, "WEBP", quality=88, method=4)
+          if not target.is_file() or target.stat().st_size == 0:
+              raise SystemExit("Failed to prepare the existing inventory icon")
+          print(f"Applied gas-mask artwork to {target}")
+          PY
+      # Armor icons use the explicitly selected source images; no gameplay or item IDs change.
+      - name: Apply selected armor helmet icons
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          pairs = {
+              "burlap.headwrap.png": "icon_armor_cloth.webp",
+              "coffeecan.helmet.png": "icon_armor_roadsign.webp",
+              "wood.armor.helmet.png": "icon_armor_wood.webp",
+              "metal.facemask.png": "icon_armor_metal.webp",
+          }
+          source_dir = Path("app/src/main/assets/armor_icons")
+          target_dir = Path("app/src/main/res/drawable-nodpi")
+          target_dir.mkdir(parents=True, exist_ok=True)
+          for source_name, target_name in pairs.items():
+              source = source_dir / source_name
+              if not source.is_file():
+                  raise SystemExit(f"Missing selected armor artwork: {source}")
+              image = Image.open(source).convert("RGBA")
+              image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+              target = target_dir / target_name
+              image.save(target, "WEBP", quality=88, method=4)
+              if not target.is_file() or target.stat().st_size == 0:
+                  raise SystemExit(f"Failed to prepare armor icon: {target}")
+              print(f"Applied {source_name} -> {target_name}")
+          PY
+      # The existing diving_tank item resolves to the diving_suit drawable; no item ID or gameplay changes.
+      - name: Apply diving tank artwork to the existing inventory item
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          source = Path("app/src/main/assets/item_icons/diving.wetsuit.png")
+          target = Path("app/src/main/res/drawable-nodpi/icon_diving_suit.webp")
+          if not source.is_file():
+              raise SystemExit(f"Missing diving artwork: {source}")
+          image = Image.open(source).convert("RGBA")
+          image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+          target.parent.mkdir(parents=True, exist_ok=True)
+          image.save(target, "WEBP", quality=88, method=4)
+          if not target.is_file() or target.stat().st_size == 0:
+              raise SystemExit("Failed to prepare the diving tank icon")
+          print(f"Applied diving artwork to {target}")
+          PY
       - name: Cut full-resolution hazmat artwork into registered rig layers
         run: |
           python -m pip install --quiet Pillow
@@ -258,8 +355,11 @@ jobs:
           echo "RELEASE_TAG=v$VERSION" >> "$GITHUB_ENV"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Validate RuStore Push project configuration
+        run: |
+          test -n "$RUSTORE_PUSH_PROJECT_ID" || (echo "Missing RUSTORE_PUSH_PROJECT_ID" && exit 1)
       - name: Build signed release APK
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon -PrustorePushProjectId="$RUSTORE_PUSH_PROJECT_ID" assembleRelease
       - name: Verify APK signature
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"

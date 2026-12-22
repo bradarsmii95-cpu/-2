@@ -19,7 +19,18 @@ data class FurnaceSnapshot(
     val secondsLeft: Long get() = (finishAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)
 }
 
-class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 13) {
+class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 16) {
+    companion object {
+        // Base wall HP and the minimum dedicated explosive raid requirement.
+        // Twig is exactly half the wooden base and costs two Molotovs.
+        val RAID_BASE_RULES = listOf(
+            RaidBaseRule("twig", "Соломенная", 125, "molotov", 2),
+            RaidBaseRule("wood", "Деревянная", 250, "molotov", 3),
+            RaidBaseRule("stone", "Каменная", 500, "satchel", 14),
+            RaidBaseRule("metal", "Железная", 1000, "rocket", 8),
+            RaidBaseRule("hqm", "МВК", 2000, "c4", 8)
+        )
+    }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
@@ -29,6 +40,8 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         db.execSQL("CREATE TABLE large_furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("INSERT INTO large_furnace_state (id) VALUES (1)")
         db.execSQL("CREATE TABLE event_state (id INTEGER PRIMARY KEY CHECK(id=1), airdrop_next_at INTEGER NOT NULL, airdrop_active_until INTEGER NOT NULL DEFAULT 0, airdrop_joined INTEGER NOT NULL DEFAULT 0, heli_next_at INTEGER NOT NULL, heli_active_until INTEGER NOT NULL DEFAULT 0, heli_hp INTEGER NOT NULL DEFAULT 300, heli_shooting INTEGER NOT NULL DEFAULT 0, heli_last_shot_at INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE pending_event_loot (event TEXT NOT NULL, item TEXT NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY(event, item))")
+        createRaidScoutingTables(db)
         val eventNow = System.currentTimeMillis() / 1000L
         db.execSQL("INSERT INTO event_state (id, airdrop_next_at, heli_next_at) VALUES (1, ?, ?)", arrayOf(eventNow + 5 * 3600L, eventNow + 6 * 3600L))
         db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0, farm_search_ready_at INTEGER NOT NULL DEFAULT 0, equipped_weapon TEXT, armor_key TEXT NOT NULL DEFAULT 'naked', workbench_level INTEGER NOT NULL DEFAULT 0, has_furnace INTEGER NOT NULL DEFAULT 0, has_large_furnace INTEGER NOT NULL DEFAULT 0, rad_deadline INTEGER NOT NULL DEFAULT 0, rad_card TEXT, radtown_started_at INTEGER NOT NULL DEFAULT 0, radtown_ready_at INTEGER NOT NULL DEFAULT 0, radtown_card TEXT, underwater_started_at INTEGER NOT NULL DEFAULT 0, underwater_ready_at INTEGER NOT NULL DEFAULT 0)");
@@ -36,9 +49,20 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             put("id", 1); put("hp", 100); put("base_level", "twig")
             put("created_at", System.currentTimeMillis()); put("farm_started_at", 0)
         })
+        seedRaidNpcBases(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 14) {
+            db.execSQL("CREATE TABLE pending_event_loot (event TEXT NOT NULL, item TEXT NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY(event, item))")
+        }
+        if (oldVersion < 15) {
+            createRaidScoutingTables(db)
+            seedRaidNpcBases(db)
+        }
+        if (oldVersion == 15) {
+            db.execSQL("ALTER TABLE farm_scout_state ADD COLUMN current_target_npc_id INTEGER")
+        }
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE profile ADD COLUMN farm_started_at INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE profile ADD COLUMN pickaxe_key TEXT")
@@ -98,6 +122,165 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             db.execSQL("ALTER TABLE profile ADD COLUMN has_large_furnace INTEGER NOT NULL DEFAULT 0")
             db.execSQL("CREATE TABLE large_furnace_state (id INTEGER PRIMARY KEY CHECK(id=1), wood_in INTEGER NOT NULL DEFAULT 0, ore_type TEXT, ore_in INTEGER NOT NULL DEFAULT 0, start_time INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, is_burning INTEGER NOT NULL DEFAULT 0)")
             db.execSQL("INSERT INTO large_furnace_state (id) VALUES (1)")
+        }
+    }
+
+    private fun createRaidScoutingTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS raid_npc_bases (npc_id INTEGER PRIMARY KEY, nickname TEXT NOT NULL, base_tier TEXT NOT NULL, is_alive INTEGER NOT NULL DEFAULT 1)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS scouted_bases (npc_id INTEGER PRIMARY KEY, first_seen_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL, sightings INTEGER NOT NULL DEFAULT 1, material_known INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS farm_scout_state (id INTEGER PRIMARY KEY CHECK(id=1), farm_started_at INTEGER NOT NULL DEFAULT 0, last_checkpoint INTEGER NOT NULL DEFAULT 0, found_this_farm INTEGER NOT NULL DEFAULT 0, current_target_npc_id INTEGER)")
+        db.execSQL("INSERT OR IGNORE INTO farm_scout_state (id) VALUES (1)")
+    }
+    private fun seedRaidNpcBases(db: SQLiteDatabase) {
+        val bases: List<Triple<Int, String, String>> = listOf(Triple(1, "Антон", "wood"), Triple(2, "Беркут", "stone"), Triple(3, "Седой", "metal"), Triple(4, "Клык", "hqm"), Triple(5, "Шаман", "twig"), Triple(6, "Грач", "stone"))
+        bases.forEach { (id, name, tier) -> db.execSQL("INSERT OR IGNORE INTO raid_npc_bases (npc_id, nickname, base_tier, is_alive) VALUES (?, ?, ?, 1)", arrayOf<Any?>(id, name, tier)) }
+    }
+    data class RaidBaseRule(
+    val tier: String,
+    val name: String,
+    val hp: Int,
+    val raidItem: String,
+    val raidCount: Int
+)
+
+data class RaidTarget(val nickname: String, val baseTier: String?, val sightings: Int, val isAlive: Boolean)
+    data class FarmScoutNotice(val checkpoint: Int, val chancePercent: Int, val message: String, val target: RaidTarget?)
+    data class FarmScoutingReport(val checkpoints: Int, val target: RaidTarget?)
+
+    fun farmScoutingReport(): FarmScoutingReport {
+        val db = readableDatabase
+        val state = db.rawQuery(
+            "SELECT last_checkpoint, current_target_npc_id FROM farm_scout_state WHERE id=1", null
+        ).use { c ->
+            if (c.moveToFirst()) c.getInt(0) to (if (c.isNull(1)) null else c.getInt(1)) else 0 to null
+        }
+        val target = state.second?.let { npcId ->
+            db.rawQuery(
+                "SELECT n.nickname, CASE WHEN s.material_known=1 THEN n.base_tier ELSE NULL END, s.sightings, n.is_alive FROM scouted_bases s JOIN raid_npc_bases n ON n.npc_id=s.npc_id WHERE n.npc_id=?",
+                arrayOf(npcId.toString())
+            ).use { c ->
+                if (c.moveToFirst()) RaidTarget(c.getString(0), c.getString(1), c.getInt(2), c.getInt(3) == 1) else null
+            }
+        }
+        return FarmScoutingReport(state.first.coerceIn(0, 4), target)
+    }
+
+    fun raidTargets(): List<RaidTarget> {
+        val rows = mutableListOf<RaidTarget>()
+        readableDatabase.rawQuery("SELECT n.nickname, CASE WHEN s.material_known=1 THEN n.base_tier ELSE NULL END, s.sightings, n.is_alive FROM scouted_bases s JOIN raid_npc_bases n ON n.npc_id=s.npc_id ORDER BY s.last_seen_at DESC", null).use { c -> while (c.moveToNext()) rows.add(RaidTarget(c.getString(0), c.getString(1), c.getInt(2), c.getInt(3)==1)) }
+        return rows
+    }
+    fun processFarmScoutingTick(): FarmScoutNotice? {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val started = db.rawQuery(
+                "SELECT farm_started_at FROM profile WHERE id=1", null
+            ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+            if (started <= 0L) return null
+
+            val elapsed = (System.currentTimeMillis() / 1000L - started).coerceAtLeast(0L)
+            val state = db.rawQuery(
+                "SELECT farm_started_at, last_checkpoint, current_target_npc_id FROM farm_scout_state WHERE id=1", null
+            ).use { c ->
+                if (c.moveToFirst()) Triple(
+                    c.getLong(0), c.getInt(1),
+                    if (c.isNull(2)) null else c.getInt(2)
+                ) else Triple(0L, 0, null)
+            }
+            val lastCheckpoint = if (state.first == started) state.second else 0
+            val currentTargetId = if (state.first == started) state.third else null
+
+            // Четыре тика идут строго по порядку. Если приложение было закрыто,
+            // пропущенные точки будут обработаны последовательно при следующем запуске.
+            val nextCheckpoint = lastCheckpoint + 1
+            val checkpointSeconds = listOf(900L, 1800L, 2700L, 3600L)
+            if (nextCheckpoint !in 1..4 || elapsed < checkpointSeconds[nextCheckpoint - 1]) {
+                return null
+            }
+
+            val chance = listOf(5, 15, 30, 50)[nextCheckpoint - 1]
+            db.execSQL(
+                "UPDATE farm_scout_state SET farm_started_at=?, last_checkpoint=?, found_this_farm=? WHERE id=1",
+                arrayOf<Any?>(started, nextCheckpoint, if (currentTargetId != null) 1 else 0)
+            )
+
+            // Вероятность применяется только к первому обнаружению базы в этой
+            // вылазке. После обнаружения на следующих тиках фиксируем повторную
+            // встречу именно с этой хатой и постепенно раскрываем разведданные.
+            var targetId = currentTargetId
+            if (targetId == null) {
+                if (Random.nextInt(100) >= chance) {
+                    db.setTransactionSuccessful()
+                    return FarmScoutNotice(
+                        nextCheckpoint, chance,
+                        "Чужую базу не заметил. Шанс первого обнаружения на отметке ${nextCheckpoint * 15} минут был $chance%.",
+                        null
+                    )
+                }
+
+                val ids = mutableListOf<Int>()
+                db.rawQuery(
+                    "SELECT npc_id FROM raid_npc_bases WHERE is_alive=1", null
+                ).use { c -> while (c.moveToNext()) ids.add(c.getInt(0)) }
+                if (ids.isEmpty()) {
+                    db.setTransactionSuccessful()
+                    return FarmScoutNotice(
+                        nextCheckpoint, chance,
+                        "Шанс первого обнаружения был $chance%, но поблизости нет активных баз.",
+                        null
+                    )
+                }
+                targetId = ids.random()
+                db.execSQL(
+                    "UPDATE farm_scout_state SET current_target_npc_id=?, found_this_farm=1 WHERE id=1",
+                    arrayOf(targetId)
+                )
+            }
+
+            val now = System.currentTimeMillis() / 1000L
+            val oldSightings = db.rawQuery(
+                "SELECT sightings FROM scouted_bases WHERE npc_id=?",
+                arrayOf(targetId.toString())
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+            if (oldSightings == 0) {
+                db.execSQL(
+                    "INSERT INTO scouted_bases(npc_id,first_seen_at,last_seen_at,sightings,material_known) VALUES(?,?,?,?,0)",
+                    arrayOf<Any?>(targetId, now, now, 1)
+                )
+            } else {
+                db.execSQL(
+                    "UPDATE scouted_bases SET last_seen_at=?, sightings=sightings+1, material_known=CASE WHEN sightings+1>=2 THEN 1 ELSE material_known END WHERE npc_id=?",
+                    arrayOf<Any?>(now, targetId)
+                )
+            }
+
+            val npc = db.rawQuery(
+                "SELECT nickname, base_tier, is_alive FROM raid_npc_bases WHERE npc_id=?",
+                arrayOf(targetId.toString())
+            ).use { c ->
+                if (c.moveToFirst()) Triple(c.getString(0), c.getString(1), c.getInt(2) == 1)
+                else null
+            }
+            if (npc == null) {
+                db.setTransactionSuccessful()
+                return FarmScoutNotice(nextCheckpoint, chance, "Разведданные не удалось обновить: цель больше недоступна.", null)
+            }
+
+            val sightings = oldSightings + 1
+            val message = when (sightings) {
+                1 -> "🔭 Обнаружена новая база: ${npc.first}. Ты отметил её на карте, но пока не определил материал стен."
+                2 -> "🔭 Ты снова нашёл базу ${npc.first}. Теперь удалось определить материал стен: ${npc.second}."
+                else -> "🔭 Пока фармил, снова видел хату ${npc.first}, он вроде ещё жив. Разведданные обновлены."
+            }
+            db.setTransactionSuccessful()
+            return FarmScoutNotice(
+                nextCheckpoint, if (currentTargetId == null) chance else 0, message,
+                RaidTarget(npc.first, if (sightings >= 2) npc.second else null, sightings, npc.third)
+            )
+        } finally {
+            db.endTransaction()
         }
     }
 
@@ -304,7 +487,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 setAmountIn(db, "base_storage", oreKey, oreAvailable - oreNeeded)
             }
             db.execSQL("UPDATE $table SET wood_in=?, ore_type=?, ore_in=?, start_time=?, duration_seconds=?, is_burning=1 WHERE id=1",
-                arrayOf(woodNeeded, oreType, oreNeeded, System.currentTimeMillis() / 1000L, duration.coerceAtLeast(1)))
+                arrayOf<Any?>(woodNeeded, oreType, oreNeeded, System.currentTimeMillis() / 1000L, duration.coerceAtLeast(1)))
             db.setTransactionSuccessful()
             return actual
         } finally { db.endTransaction() }
@@ -371,8 +554,9 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             }
             // Одновременно разрешена только одна активная вылазка.
             if (state.any { it > 0L }) return false
-            db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",
-                arrayOf(System.currentTimeMillis() / 1000L))
+            val startedAt=System.currentTimeMillis()/1000L
+            db.execSQL("UPDATE profile SET farm_started_at=? WHERE id=1 AND farm_started_at=0",arrayOf(startedAt))
+            db.execSQL("UPDATE farm_scout_state SET farm_started_at=?,last_checkpoint=0,found_this_farm=0,current_target_npc_id=NULL WHERE id=1",arrayOf(startedAt))
             db.setTransactionSuccessful()
             return true
         } finally {
@@ -794,8 +978,42 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
     }
 
-    private fun awardEventLoot(db: SQLiteDatabase, loot: Map<String, Int>) {
-        loot.forEach { (item, count) -> setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + count) }
+    private fun awardEventLoot(db: SQLiteDatabase, loot: Map<String, Int>, event: String) {
+        // Любая награда события сначала попадает в рюкзак игрока.
+        loot.forEach { (item, count) ->
+            setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
+            val previous = db.rawQuery(
+                "SELECT amount FROM pending_event_loot WHERE event=? AND item=?",
+                arrayOf(event, item)
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+            db.insertWithOnConflict("pending_event_loot", null, ContentValues().apply {
+                put("event", event)
+                put("item", item)
+                put("amount", previous + count)
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+    }
+
+    /** Returns and clears event rewards that have not yet been shown to the player. */
+    fun takePendingEventLoot(): Map<String, Map<String, Int>> {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val result = linkedMapOf<String, MutableMap<String, Int>>()
+            db.rawQuery("SELECT event, item, amount FROM pending_event_loot ORDER BY event, item", null).use { c ->
+                while (c.moveToNext()) {
+                    val event = c.getString(0)
+                    val item = c.getString(1)
+                    val amount = c.getInt(2)
+                    result.getOrPut(event) { linkedMapOf() }[item] = amount
+                }
+            }
+            db.delete("pending_event_loot", null, null)
+            db.setTransactionSuccessful()
+            return result.mapValues { it.value.toMap() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun rollAirdropLoot(): Map<String, Int> {
@@ -836,9 +1054,10 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val state = eventRow(db)
         var aNext = state[0]; var aUntil = state[1]; var joined = state[2]
         var hNext = state[3]; var hUntil = state[4]; var hHp = state[5].toInt(); var shooting = state[6]; var lastShot = state[7]
-        if (aUntil == 0L && now >= aNext) { aUntil = now + 180L; aNext = now + 5 * 3600L; joined = 0L }
-        else if (aUntil > 0L && now >= aUntil) { if (joined == 1L) awardEventLoot(db, rollAirdropLoot()); aUntil = 0L; joined = 0L }
-        if (hUntil == 0L && now >= hNext) { hUntil = now + 180L; hNext = now + 6 * 3600L; hHp = 300; shooting = 0L; lastShot = 0L }
+        if (aUntil == 0L && now >= aNext) { aUntil = now + 300L; aNext = now + 5 * 3600L; joined = 0L }
+        else if (aUntil > 0L && now >= aUntil) { if (joined == 1L) awardEventLoot(db, rollAirdropLoot(), "airdrop"); aUntil = 0L; joined = 0L }
+        if (hUntil == 0L && now >= hNext) { hUntil = now + 600L; hNext = now + 6 * 3600L; hHp = 300; shooting = 0L; lastShot = 0L }
+        else if (hUntil > 0L && now >= hUntil) { hUntil = 0L; hHp = 300; shooting = 0L; lastShot = 0L }
         else if (hUntil > 0L && shooting == 1L && now - lastShot >= 3L) {
             val steps = ((now - lastShot) / 3L).toInt()
             val bullets = minOf(steps * 5, readAmountFrom(db, "inventory", "ammo_556"), hHp)
@@ -846,10 +1065,10 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             if (hHp <= 0) {
                 val loot = linkedMapOf("scrap" to Random.nextInt(300, 601), "hqm" to Random.nextInt(150, 251), "ammo_556" to Random.nextInt(100, 201), (if (Random.nextDouble() < 0.5) "rocket" else "c4") to 1)
                 if (Random.nextDouble() < 0.5) loot["turret"] = 1
-                awardEventLoot(db, loot); hUntil = 0L; hHp = 0; shooting = 0L; lastShot = 0L
-            } else if (readAmountFrom(db, "inventory", "ammo_556") <= 0) { shooting = 0L; hUntil = now + 180L }
-        } else if (hUntil > 0L && shooting == 0L && now >= hUntil) { hUntil = 0L; hHp = 300 }
-        db.execSQL("UPDATE event_state SET airdrop_next_at=?, airdrop_active_until=?, airdrop_joined=?, heli_next_at=?, heli_active_until=?, heli_hp=?, heli_shooting=?, heli_last_shot_at=? WHERE id=1", arrayOf(aNext, aUntil, joined, hNext, hUntil, hHp, shooting, lastShot))
+                awardEventLoot(db, loot, "helicopter"); hUntil = 0L; hHp = 0; shooting = 0L; lastShot = 0L
+            } else if (readAmountFrom(db, "inventory", "ammo_556") <= 0) { shooting = 0L; lastShot = 0L }
+        }
+        db.execSQL("UPDATE event_state SET airdrop_next_at=?, airdrop_active_until=?, airdrop_joined=?, heli_next_at=?, heli_active_until=?, heli_hp=?, heli_shooting=?, heli_last_shot_at=? WHERE id=1", arrayOf<Any?>(aNext, aUntil, joined, hNext, hUntil, hHp, shooting, lastShot))
     }
 
     fun eventsSnapshot(): EventSnapshot {
@@ -896,7 +1115,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         val db = writableDatabase; db.beginTransaction()
         try {
             val state = eventRow(db); if (state[6] != 1L) return false
-            db.execSQL("UPDATE event_state SET heli_shooting=0, heli_active_until=?, heli_last_shot_at=0 WHERE id=1", arrayOf(System.currentTimeMillis() / 1000L + 180L))
+            db.execSQL("UPDATE event_state SET heli_shooting=0, heli_last_shot_at=0 WHERE id=1")
             db.setTransactionSuccessful(); return true
         } finally { db.endTransaction() }
     }
@@ -961,7 +1180,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             if (researchCost > 0) setAmountIn(db, "base_storage", "scrap",
                 readAmountFrom(db, "base_storage", "scrap") - researchCost)
             db.execSQL("INSERT OR REPLACE INTO blueprints(item, unlocked_at) VALUES(?, ?)",
-                arrayOf(item, System.currentTimeMillis() / 1000L))
+                arrayOf<Any?>(item, System.currentTimeMillis() / 1000L))
             db.setTransactionSuccessful()
             return true
         } finally { db.endTransaction() }
@@ -994,14 +1213,14 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
     }
 
-    fun startRadtown(card: String): String {
+    fun startRadtown(card: String, ignoreCooldown: Boolean = false): String {
         if (card !in listOf("keycard_green", "keycard_blue", "keycard_red")) return "bad_card"
         if (amount(card) <= 0) return "no_card"
         val now = System.currentTimeMillis() / 1000L
         if (radtownStartedAt() > 0L || radDeadline() > now || farmStartedAt() > 0L || roadStartedAt() > 0L || underwaterStartedAt() > 0L || underwaterReadyAt() > now) return "busy"
-        if (radtownReadyAt() > now) return "cooldown"
+        if (!ignoreCooldown && radtownReadyAt() > now) return "cooldown"
         if (amount("hazmat") <= 0) {
-            writableDatabase.execSQL("UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1", arrayOf(now + 10L, card))
+            writableDatabase.execSQL("UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1", arrayOf<Any?>(now + 10L, card))
             return "danger"
         }
         val db = writableDatabase
@@ -1010,7 +1229,7 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
             val available = readAmountFrom(db, "inventory", card)
             if (available <= 0) return "no_card"
             setAmountIn(db, "inventory", card, available - 1)
-            db.execSQL("UPDATE profile SET radtown_started_at=?, radtown_card=? WHERE id=1", arrayOf(now, card))
+            db.execSQL("UPDATE profile SET radtown_started_at=?, radtown_card=? WHERE id=1", arrayOf<Any?>(now, card))
             db.setTransactionSuccessful()
             return "started"
         } finally { db.endTransaction() }
