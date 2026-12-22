@@ -3,16 +3,18 @@ package ru.oxide.offline
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
+/**
+ * Боевой участник владеет только рюкзаком. Оружие, броня, боезапас и медицина
+ * не дублируются в отдельных полях и выбираются из backpack перед действием.
+ */
 data class Combatant(
     val name: String,
     var hp: Int,
-    var weapon: String? = null,
-    var arrows: Int = 0,
-    var bandages: Int = 0,
-    var syringes: Int = 0,
-    val armorKey: String = "naked",
-    var firearmAmmo: Int = 0
-)
+    val backpack: MutableMap<String, Int>,
+    val context: String = ""
+) {
+    fun snapshot(): Combatant = copy(backpack = backpack.toMutableMap())
+}
 
 data class CombatResult(
     val winner: String,
@@ -32,136 +34,114 @@ data class FarmerSearchResult(
 )
 
 object CombatEngine {
-    private val weaponDamage = mapOf(
-        "bow" to 25,
-        "revolver" to 29,
-        "smg" to 31,
-        "ak47" to 38,
-        "semi_rifle" to 42
-    )
+    private fun amount(fighter: Combatant, item: String): Int =
+        (fighter.backpack[item] ?: 0).coerceAtLeast(0)
 
-    private fun ammoKey(weapon: String): String = when (weapon) {
-        "bow" -> "arrow"
-        "revolver" -> "ammo_pistol"
-        else -> "ammo_556"
+    private fun spend(fighter: Combatant, item: String, count: Int = 1) {
+        val left = (amount(fighter, item) - count).coerceAtLeast(0)
+        if (left == 0) fighter.backpack.remove(item) else fighter.backpack[item] = left
     }
 
-    fun selectBestWeapon(inventory: Map<String, Int>): String? =
-        weaponDamage.keys
-            .filter { (inventory[it] ?: 0) > 0 && (inventory[ammoKey(it)] ?: 0) > 0 }
-            .maxByOrNull { weaponDamage[it] ?: 0 }
+    private fun armorKey(fighter: Combatant): String = BackpackCatalog.bestArmor(
+        fighter.backpack,
+        radiation = fighter.context == "radtown",
+        water = fighter.context == "water"
+    )
+
+    fun selectBestWeapon(inventory: Map<String, Int>, waterOnly: Boolean = false): String? =
+        BackpackCatalog.bestWeapon(inventory, waterOnly)
 
     fun resolve(playerInput: Combatant, opponentInput: Combatant, context: String): CombatResult {
-        val player = playerInput.copy()
-        val opponent = opponentInput.copy()
+        val player = playerInput.snapshot()
+        val opponent = opponentInput.snapshot()
         val log = mutableListOf<String>()
         val initiativeChance = if (context == "Дорога") 0.50 else 0.75
-        val first = if (Random.nextDouble() < initiativeChance) "player" else "opponent"
-        log += if (first == "player") "🎯 Ты первым заметил противника и начал бой."
+        var turn = if (Random.nextDouble() < initiativeChance) "player" else "opponent"
+        log += if (turn == "player") "🎯 Ты первым заметил противника и начал бой."
             else "⚠️ Противник заметил тебя первым и перехватил инициативу."
 
-        fun protection(key: String): Double = when (key) {
-            "armor_cloth" -> 0.15
-            "armor_wood" -> 0.25
-            "armor_roadsign" -> 0.40
-            "armor_metal" -> 0.55
-            "hazmat" -> 0.30
-            "diving_suit" -> 0.25
-            else -> 0.0
-        }.coerceAtMost(0.85)
+        fun protection(target: Combatant): Double =
+            (BackpackCatalog.armor[armorKey(target)]?.protection ?: 0.0).coerceAtMost(.85)
 
         fun heal(target: Combatant) {
             if (target.hp >= 60) return
-            if (target.syringes > 0) {
-                target.syringes--
-                val before = target.hp
-                target.hp = (target.hp + 35).coerceAtMost(100)
-                log += "💉 ${target.name} использовал медшприц: +${target.hp - before} HP (теперь ${target.hp})."
-            } else if (target.bandages > 0) {
-                target.bandages--
-                val before = target.hp
-                target.hp = (target.hp + 15).coerceAtMost(100)
-                log += "🩹 ${target.name} использовал бинт: +${target.hp - before} HP (теперь ${target.hp})."
-            }
+            val medicine = when {
+                amount(target, "syringe") > 0 -> "syringe"
+                amount(target, "bandage") > 0 -> "bandage"
+                else -> null
+            } ?: return
+            spend(target, medicine)
+            val restore = if (medicine == "syringe") 35 else 15
+            val before = target.hp
+            target.hp = (target.hp + restore).coerceAtMost(100)
+            val label = if (medicine == "syringe") "💉 Медшприц" else "🩹 Бинт"
+            log += "$label: ${target.name} восстановил ${target.hp - before} HP (теперь ${target.hp})."
         }
 
-        fun targetAddress(target: Combatant): String = if (target.name == "Ты") "тебя" else target.name
-
         fun melee(attacker: Combatant, target: Combatant) {
-            if (Random.nextDouble() > 0.75) {
-                log += "💨 ${attacker.name} промахнулся кулаком. У ${targetAddress(target)} осталось ${target.hp} HP."
+            if (Random.nextDouble() > .75) {
+                log += "💨 ${attacker.name} промахнулся кулаком. У ${target.name} осталось ${target.hp} HP."
                 return
             }
             val base = Random.nextInt(12, 19)
-            val critical = Random.nextDouble() < 0.20
+            val critical = Random.nextDouble() < .20
             val raw = if (critical) base * 1.5 else base.toDouble()
-            val damage = (raw * (1.0 - protection(target.armorKey))).roundToInt().coerceAtLeast(1)
+            val damage = (raw * (1.0 - protection(target))).roundToInt().coerceAtLeast(1)
             target.hp = (target.hp - damage).coerceAtLeast(0)
-            log += if (critical) "💥 ${attacker.name} нанёс критический удар кулаком: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
-                else "👊 ${attacker.name} попал кулаком: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+            log += if (critical) "💥 ${attacker.name} нанёс критический удар кулаком: -$damage HP. У ${target.name} осталось ${target.hp} HP."
+                else "👊 ${attacker.name} попал кулаком: -$damage HP. У ${target.name} осталось ${target.hp} HP."
             if (target.hp > 0) heal(target)
         }
 
         fun attack(attacker: Combatant, target: Combatant) {
-            val weapon = attacker.weapon
+            val weapon = BackpackCatalog.bestWeapon(
+                attacker.backpack,
+                waterOnly = attacker.context == "water"
+            )
             if (weapon == null) {
                 melee(attacker, target)
                 return
             }
-            if (weapon == "bow") {
-                if (attacker.arrows <= 0) {
-                    attacker.weapon = null
-                    log += "⚠️ У ${attacker.name} закончились стрелы. Дальше он сражается кулаками."
-                    melee(attacker, target)
-                    return
-                }
-                attacker.arrows--
-            } else {
-                if (attacker.firearmAmmo <= 0) {
-                    attacker.weapon = null
-                    log += "⚠️ У ${attacker.name} закончились патроны. Дальше он сражается кулаками."
-                    melee(attacker, target)
-                    return
-                }
-                attacker.firearmAmmo--
+            val spec = BackpackCatalog.weapons.getValue(weapon)
+            val shots = minOf(spec.shotsPerRound, amount(attacker, spec.ammo))
+            if (shots <= 0) {
+                melee(attacker, target)
+                return
             }
-            val accuracy = when (weapon) {
-                "bow" -> 0.65
-                "revolver" -> 0.62
-                "smg" -> 0.70
-                "ak47" -> 0.74
-                "semi_rifle" -> 0.72
-                else -> 0.55
-            }
+            spend(attacker, spec.ammo, shots)
             val weaponName = when (weapon) {
                 "bow" -> "из охотничьего лука"
                 "revolver" -> "из револьвера"
+                "semi_rifle" -> "из ПЭшки"
                 "smg" -> "из СМГ"
                 "ak47" -> "из АК-47"
-                "semi_rifle" -> "из ПЭшки"
+                "harpoon" -> "из гарпуна"
                 else -> "из оружия"
             }
-            if (Random.nextDouble() >= accuracy) {
-                log += "💨 ${attacker.name} выстрелил $weaponName, но промахнулся. У ${targetAddress(target)} осталось ${target.hp} HP."
-                return
+            var hits = 0
+            var headshots = 0
+            var damageTotal = 0
+            repeat(shots) {
+                if (Random.nextDouble() < spec.accuracy) {
+                    val headshot = Random.nextDouble() < if (weapon == "bow" || weapon == "harpoon") .15 else .10
+                    val raw = spec.damage * if (headshot) 1.5 else 1.0
+                    damageTotal += (raw * (1.0 - protection(target))).roundToInt().coerceAtLeast(1)
+                    if (headshot) headshots++ else hits++
+                }
             }
-            val headshot = Random.nextDouble() < (if (weapon == "bow") 0.15 else 0.10)
-            val baseDamage = weaponDamage[weapon] ?: 15
-            val damage = (baseDamage.toDouble() * (if (headshot) 1.5 else 1.0) *
-                (1.0 - protection(target.armorKey))).roundToInt().coerceAtLeast(1)
-            target.hp = (target.hp - damage).coerceAtLeast(0)
-            log += if (weapon == "bow") {
-                if (headshot) "🏹 ${attacker.name} попал из лука в голову: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
-                else "🏹 ${attacker.name} попал из лука: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
-            } else if (headshot) {
-                "🎯 ${attacker.name} попал $weaponName в голову: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+            target.hp = (target.hp - damageTotal).coerceAtLeast(0)
+            log += if (hits == 0 && headshots == 0) {
+                "💨 ${attacker.name} выстрелил $weaponName, но промахнулся. У ${target.name} осталось ${target.hp} HP."
             } else {
-                "🔫 ${attacker.name} попал $weaponName: -$damage HP. У ${targetAddress(target)} осталось ${target.hp} HP."
+                val hitText = buildList {
+                    if (hits > 0) add("$hits попад.")
+                    if (headshots > 0) add("💥 $headshots попаданий в голову")
+                }.joinToString()
+                "🔫 ${attacker.name} $weaponName: $hitText (-$damageTotal HP). У ${target.name} осталось ${target.hp} HP."
             }
             if (target.hp > 0) heal(target)
         }
 
-        var turn = first
         for (number in 1..16) {
             if (player.hp <= 0 || opponent.hp <= 0) break
             log += "— Ход $number —"
