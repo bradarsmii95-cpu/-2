@@ -1536,7 +1536,7 @@ def start_radtown_emergency(uid, chat_id, message_id=None, call=None, thread_id=
     c = conn.cursor()
     c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
     p = c.fetchone()
-    card_in_pocket = p["pocket_keycard"]
+    card_in_pocket = get_backpack_keycard(uid)
     deadline = now + 10.0
     
     c.execute("""
@@ -1914,7 +1914,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         return
 
     # 3. Проверяем наличие экипированного Подводного сета (акваланга)
-    if p["equipped_armor"] != "diving_suit":
+    if get_backpack_armor(uid, water_only=True) != "diving_suit":
         conn.close()
         msg_text = (
             "🤿 <b>Погружение невозможно без акваланга!</b>\n\n"
@@ -2207,7 +2207,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     c.execute("SELECT * FROM players WHERE user_id = ?", (target_uid,))
     defender_row = c.fetchone()
 
-    if ex_type == "radtown" and attacker_row["equipped_armor"] != "hazmat":
+    if ex_type == "radtown" and get_backpack_armor(attacker_uid, conn=conn, require_hazmat=True) != "hazmat":
         conn.close()
         bot.answer_callback_query(call.id, "☢️ Радиация смертельна! Чтобы ворваться на РТ для засады, тебе нужен костюм Хазмат!", show_alert=True)
         return
@@ -3955,7 +3955,7 @@ def cmd_water(message):
 def cmd_radtown(message):
     thread_id = getattr(message, 'message_thread_id', None)
     p = get_or_create_player(message.from_user.id, message.from_user.username, message.from_user.first_name)
-    card_used = p["pocket_keycard"]
+    card_used = get_backpack_keycard(uid)
     success, res = start_player_excursion(message.from_user.id, message.chat.id, "radtown", message.from_user.username, message.from_user.first_name)
     if not success:
         if res != "EMERGENCY":
@@ -4017,24 +4017,26 @@ def cmd_heal(message):
         safe_reply(message, "❤️ <b>Ты находишься на базе!</b>\nОтдых у костра полностью восстановил твоё здоровье: <b>100 / 100 HP</b>.")
         return
 
-    # На вылазке — используем шприц или бинт
-    cur_syr = p["pocket_syringes"]
-    cur_band = p["pocket_bandages"]
+    # На вылазке — медицина расходуется из единого постоянного рюкзака.
+    cur_syr = get_backpack_item(uid, "syringe", conn=conn)
+    cur_band = get_backpack_item(uid, "bandage", conn=conn)
     if cur_syr > 0:
         new_hp = min(100, p["hp"] + 35)
-        c.execute("UPDATE players SET hp = ?, pocket_syringes = pocket_syringes - 1 WHERE user_id = ?", (new_hp, uid))
+        add_backpack_item(uid, "syringe", -1, conn=conn)
+        c.execute("UPDATE players SET hp = ? WHERE user_id = ?", (new_hp, uid))
         conn.commit()
         conn.close()
         safe_reply(message, f"💉 <b>Использован медшприц (+35 HP)!</b>\nТекущее здоровье: <b>{new_hp} / 100 HP</b>.")
     elif cur_band > 0:
         new_hp = min(100, p["hp"] + 15)
-        c.execute("UPDATE players SET hp = ?, pocket_bandages = pocket_bandages - 1 WHERE user_id = ?", (new_hp, uid))
+        add_backpack_item(uid, "bandage", -1, conn=conn)
+        c.execute("UPDATE players SET hp = ? WHERE user_id = ?", (new_hp, uid))
         conn.commit()
         conn.close()
         safe_reply(message, f"🩹 <b>Использован бинт (+15 HP)!</b>\nТекущее здоровье: <b>{new_hp} / 100 HP</b>.")
     else:
         conn.close()
-        safe_reply(message, f"❌ <b>В карманах нет медицины!</b> У тебя <b>{p['hp']} / 100 HP</b>. Забери лут и вернись на базу или скрафти бинты.")
+        safe_reply(message, "❌ В едином рюкзаке нет медицины. Вернись на базу или найди/скрафти бинты.")
 
 @bot.message_handler(commands=['craft'])
 def cmd_craft(message):
@@ -5407,7 +5409,7 @@ def on_callback_query(call):
         c.execute("DELETE FROM rad_emergencies WHERE user_id = ?", (uid,))
         c.execute("DELETE FROM excursions WHERE user_id = ?", (uid,))
         if card_lost:
-            c.execute("UPDATE players SET pocket_keycard = NULL WHERE user_id = ?", (uid,))
+            add_backpack_item(uid, card_in_pocket, -1, conn=conn)
         c.execute("UPDATE players SET hp = 100 WHERE user_id = ?", (uid,))
         conn.commit()
         conn.close()
