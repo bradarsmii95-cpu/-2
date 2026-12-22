@@ -17,6 +17,7 @@ def get_connection():
 def init_db():
     conn = get_connection()
     c = conn.cursor()
+    import config
     
     # 1. Таблица игроков
     c.execute("""
