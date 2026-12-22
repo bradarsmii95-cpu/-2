@@ -1678,12 +1678,9 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     WHERE user_id = ?
     """, (loser_uid,))
 
-    # Генерируем лут с бочек дороги для победителя
-    winner_knife = winner_row["equipped_knife"] if "equipped_knife" in winner_row.keys() else None
-    road_loot = game_logic.roll_excursion_loot("road", None, has_knife=winner_knife)
+    # Добыча победителя и проигравшего уже учтена в постоянных рюкзаках.
     loot_report = []
-    for item_id, count in road_loot.items():
-        add_backpack_item(winner_uid, item_id, count, conn=conn)
+    for item_id, count in loser_fin.get("backpack", {}).items():
         info = RES_NAMES.get(item_id, (item_id, ""))
         loot_report.append(f"• {info[0]}: <b>+{count}</b>")
 
@@ -1902,12 +1899,9 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         WHERE user_id = ?
         """, (loser_uid,))
 
-        # Генерируем лут затонувших ящиков (вода, топлива в 3 раза больше) для победителя
-        winner_knife = winner_row["equipped_knife"] if "equipped_knife" in winner_row.keys() else None
-        water_loot = game_logic.roll_excursion_loot("water", None, has_knife=winner_knife)
+        # Вся добыча обоих водолазов уже находится в рюкзаках; рюкзак проигравшего передан победителю.
         loot_report = []
-        for item_id, count in water_loot.items():
-            add_backpack_item(winner_uid, item_id, count, conn=conn)
+        for item_id, count in loser_fin.get("backpack", {}).items():
             info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {info[0]}: <b>+{count}</b>")
 
