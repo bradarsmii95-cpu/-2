@@ -780,33 +780,20 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
     
     markup = types.InlineKeyboardMarkup(row_width=2)
     if not on_ex:
-        top_row = [
-            types.InlineKeyboardButton("🎯 Боеприпасы (Взять/Скинуть)", callback_data="ammo_management_menu"),
-            types.InlineKeyboardButton("🩹 Аптечки и бинты", callback_data="restock_meds")
-        ]
-        markup.add(*top_row)
         if p["hp"] < 100:
-            markup.add(types.InlineKeyboardButton(f"🩹 Перевязаться / Использовать медицину ({p['hp']}/100 HP)", callback_data="use_meds"))
-        markup.add(
-            types.InlineKeyboardButton("💳 Взять ключ-карту", callback_data="equip_keycard_menu"),
-            types.InlineKeyboardButton("🔄 Добрать всё", callback_data="quick_restock")
-        )
+            markup.add(types.InlineKeyboardButton(f"🩹 Использовать медицину из рюкзака ({p['hp']}/100 HP)", callback_data="use_meds"))
         markup.add(
             types.InlineKeyboardButton("🛠 Сменить инструменты (кирка/нож)", callback_data="equip_tools_menu"),
             types.InlineKeyboardButton("🏆 Зал Славы (Топ-1)", callback_data="menu_top")
-        )
-        markup.add(
-            types.InlineKeyboardButton("👕 Сменить броню", callback_data="equip_armor_menu"),
-            types.InlineKeyboardButton("🔫 Сменить оружие", callback_data="equip_weapon_menu")
         )
         markup.add(
             types.InlineKeyboardButton("⛏ Пойти фармить", callback_data="menu_excursions"),
             types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
         )
     else:
-        # Во время вылазки доступна только карманная медицина и возврат
+        # Во время вылазки медицина расходуется прямо из единого рюкзака.
         if p["hp"] < 100:
-            markup.add(types.InlineKeyboardButton(f"🩹 Использовать медицину из кармана ({p['hp']}/100 HP)", callback_data="use_meds"))
+            markup.add(types.InlineKeyboardButton(f"🩹 Использовать медицину из рюкзака ({p['hp']}/100 HP)", callback_data="use_meds"))
         markup.add(
             types.InlineKeyboardButton("🏆 Зал Славы (Топ-1)", callback_data="menu_top"),
             types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
@@ -857,13 +844,13 @@ def start_player_excursion(uid, chat_id, ex_type, username="", first_name="Вы�
         
     card_used = None
     if ex_type == "radtown":
-        if p["equipped_armor"] != "hazmat":
+        if get_backpack_armor(uid, conn=conn, require_hazmat=True) != "hazmat":
             conn.close()
             start_radtown_emergency(uid, chat_id)
             return False, "EMERGENCY"
-        card_used = p["pocket_keycard"]
+        card_used = get_backpack_keycard(uid, conn=conn)
         if card_used:
-            c.execute("UPDATE players SET pocket_keycard = NULL WHERE user_id = ?", (uid,))
+            add_backpack_item(uid, card_used, -1, conn=conn)
         
     c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
     pk_row = c.fetchone()
@@ -4493,8 +4480,6 @@ def on_callback_query(call):
         "do_learn_bp_", "research_tier_"
     )
     base_only_callbacks = {
-        "restock_ammo", "ammo_management_menu", "restock_meds", "quick_restock",
-        "equip_armor_menu", "equip_weapon_menu", "equip_keycard_menu",
         "equip_tools_menu", "equip_pickaxe_menu", "equip_knife_menu",
         "menu_chest", "menu_furnace", "menu_large_furnace", "install_large_furnace", "collect_large_furnace",
         "menu_craft", "craft_cat_tools", "cabinet_fill", "upgrade_base", "install_turret", "fill_turret_ammo",
@@ -5860,7 +5845,7 @@ def on_callback_query(call):
             conn.close()
             return
 
-        if p["equipped_armor"] != "hazmat":
+        if get_backpack_armor(uid, conn=conn, require_hazmat=True) != "hazmat":
             conn.close()
             try:
                 bot.answer_callback_query(call.id)
@@ -5869,9 +5854,9 @@ def on_callback_query(call):
             start_radtown_emergency(uid, call.message.chat.id, call.message.message_id, call=call)
             return
             
-        card_used = p["pocket_keycard"]
+        card_used = get_backpack_keycard(uid, conn=conn)
         if card_used:
-            c.execute("UPDATE players SET pocket_keycard = NULL WHERE user_id = ?", (uid,))
+            add_backpack_item(uid, card_used, -1, conn=conn)
             
         c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
         pk_row = c.fetchone()
