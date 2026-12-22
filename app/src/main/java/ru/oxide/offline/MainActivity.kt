@@ -749,7 +749,7 @@ class MainActivity : Activity() {
         if (page == "island") {
             val backpackShortcutRow = tileRow().apply { gravity = Gravity.END }
             backpackShortcutRow.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 2f))
-            addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "Предметы") {
+            addCompactBagTile(backpackShortcutRow, "Рюкзак", "largebackpack", "") {
                 page = "base"
                 baseSection = "inventory"
                 storageSide = "inventory"
