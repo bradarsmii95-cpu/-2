@@ -5849,7 +5849,7 @@ def on_callback_query(call):
         pk_row = c.fetchone()
         equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
         initial_loot = game_logic.roll_excursion_loot("radtown", card_used, has_knife=equipped_k)
-        bp_json = json.dumps(initial_loot, ensure_ascii=False)
+        add_excursion_backpack_items(uid, initial_loot, conn=conn)
 
         duration = config.EXCURSIONS["radtown"]["duration"]
         finish_time = now + duration
