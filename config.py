@@ -394,7 +394,6 @@ BASE_TIERS = {
         "upkeep_rate_per_hour": 5,
         "max_cabinet_hours": 12,
         "max_cabinet_res": 60,
-        "chest_limits": {"res": 1500, "weapons": 2, "armor": 2},
         "decay_time_seconds": 1 * 3600,
         "raid_item": "molotov",
         "raid_count": 2
@@ -407,7 +406,6 @@ BASE_TIERS = {
         "upkeep_rate_per_hour": 10,
         "max_cabinet_hours": 24,
         "max_cabinet_res": 240,
-        "chest_limits": {"res": 3000, "weapons": 3, "armor": 3},
         "decay_time_seconds": 2 * 3600,  # 2 часа
         "raid_item": "molotov",
         "raid_count": 3
@@ -420,7 +418,6 @@ BASE_TIERS = {
         "upkeep_rate_per_hour": 20,
         "max_cabinet_hours": 24,
         "max_cabinet_res": 480,
-        "chest_limits": {"res": 10000, "weapons": 6, "armor": 6},
         "decay_time_seconds": 3 * 3600,  # 3 часа
         "raid_item": "satchel",
         "raid_count": 14
@@ -433,7 +430,6 @@ BASE_TIERS = {
         "upkeep_rate_per_hour": 15,
         "max_cabinet_hours": 24,
         "max_cabinet_res": 360,
-        "chest_limits": {"res": 25000, "weapons": 12, "armor": 12},
         "decay_time_seconds": 6 * 3600,  # 6 часов
         "raid_item": "rocket",
         "raid_count": 8
@@ -446,7 +442,6 @@ BASE_TIERS = {
         "upkeep_rate_per_hour": 1,
         "max_cabinet_hours": 48,
         "max_cabinet_res": 48,
-        "chest_limits": {"res": 50000, "weapons": 24, "armor": 24},
         "decay_time_seconds": 18 * 3600, # 18 часов (в диапазоне 12-24)
         "raid_item": "c4",
         "raid_count": 8
