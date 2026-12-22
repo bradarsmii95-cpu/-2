@@ -6164,7 +6164,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {t_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {t_info['name']} (Не хватает ресурсов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {t_info['name']} (Не хватает ресурсов)", callback_data="menu_inventory"))
                 
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
@@ -6188,7 +6188,7 @@ def on_callback_query(call):
             
         for r_k, r_amt in t_info["craft_cost"].items():
             if get_backpack_item(uid, r_k) < r_amt:
-                bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов на складе базы!", show_alert=True)
+                bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов в рюкзаке!", show_alert=True)
                 return
                 
         for r_k, r_amt in t_info["craft_cost"].items():
@@ -6207,7 +6207,7 @@ def on_callback_query(call):
             conn.close()
             bot.answer_callback_query(call.id, f"🎉 {t_info['name']} скрафчен и сразу экипирован в руки!", show_alert=True)
         else:
-            bot.answer_callback_query(call.id, f"🎉 {t_info['name']} успешно скрафчен и добавлен в сундук!", show_alert=True)
+            bot.answer_callback_query(call.id, f"🎉 {t_info['name']} успешно скрафчен и добавлен в рюкзак!", show_alert=True)
             
         # Обновляем экран категории инструментов
         call.data = "craft_cat_tools"
@@ -6255,7 +6255,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {w_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {w_info['name']} (Не хватает ресурсов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {w_info['name']} (Не хватает ресурсов)", callback_data="menu_inventory"))
                 
         markup.add(types.InlineKeyboardButton("🗡 Ножи для бочек (в категории Инструменты)", callback_data="craft_cat_tools"))
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
@@ -6336,7 +6336,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {a_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {a_info['name']} (Не хватает ресурсов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {a_info['name']} (Не хватает ресурсов)", callback_data="menu_inventory"))
                 
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
@@ -6503,7 +6503,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {m_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {m_info['name']} (Не хватает ресов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {m_info['name']} (Не хватает ресов)", callback_data="menu_inventory"))
                 
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
@@ -6570,7 +6570,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {ex_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {ex_info['name']} (Не хватает ресов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {ex_info['name']} (Не хватает ресов)", callback_data="menu_inventory"))
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
         return
@@ -6640,7 +6640,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {el_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {el_info['name']} (Не хватает ресов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {el_info['name']} (Не хватает ресов)", callback_data="menu_inventory"))
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
         return
