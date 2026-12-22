@@ -856,9 +856,9 @@ def start_player_excursion(uid, chat_id, ex_type, username="", first_name="Вы�
     duration = config.EXCURSIONS[ex_type]["duration"]
     finish_time = now + duration
     c.execute("""
-    INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack)
-    VALUES (?, ?, ?, ?, ?, ?, 0, ?)
-    """, (uid, ex_type, card_used, now, finish_time, chat_id, bp_json))
+    INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
+    VALUES (?, ?, ?, ?, ?, ?, 0)
+    """, (uid, ex_type, card_used, now, finish_time, chat_id))
     conn.commit()
     conn.close()
     
@@ -1631,11 +1631,11 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
         pk_row = c.fetchone()
         equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
         initial_loot = game_logic.roll_excursion_loot("road", None, has_knife=equipped_k)
-        bp_json = json.dumps(initial_loot, ensure_ascii=False)
+        add_excursion_backpack_items(uid, initial_loot, conn=conn)
         c.execute("""
-        INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack)
-        VALUES (?, 'road', NULL, ?, ?, ?, ?, ?)
-        """, (uid, now, finish_time, chat_id, message_id or 0, bp_json))
+        INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
+        VALUES (?, 'road', NULL, ?, ?, ?, ?)
+        """, (uid, now, finish_time, chat_id, message_id or 0))
         conn.commit()
         conn.close()
 
@@ -2119,11 +2119,11 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
     pk_row = c.fetchone()
     equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
     initial_loot = game_logic.roll_excursion_loot("water", None, has_knife=equipped_k)
-    bp_json = json.dumps(initial_loot, ensure_ascii=False)
+    add_excursion_backpack_items(uid, initial_loot, conn=conn)
     c.execute("""
-    INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack)
-    VALUES (?, 'water', NULL, ?, ?, ?, ?, ?)
-    """, (uid, now, finish_time, chat_id, message_id or 0, bp_json))
+    INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
+    VALUES (?, 'water', NULL, ?, ?, ?, ?)
+    """, (uid, now, finish_time, chat_id, message_id or 0))
     conn.commit()
     conn.close()
 
@@ -5673,9 +5673,6 @@ def on_callback_query(call):
         mins = elapsed // 60
         secs = elapsed % 60
         loot = game_logic.calculate_farm_loot(elapsed, pickaxe_key=pick_k) or {}
-        bp = get_excursion_backpack(uid)
-        for k, v in bp.items():
-            loot[k] = loot.get(k, 0) + v
         if not loot:
             loot_str = "<i>Рюкзак пока пуст (фарм только начался, нужно хотя бы 10 сек)...</i>"
         else:
@@ -5724,9 +5721,6 @@ def on_callback_query(call):
         mins = elapsed // 60
         secs = elapsed % 60
         loot = game_logic.calculate_farm_loot(elapsed, pickaxe_key=pick_k) or {}
-        bp = get_excursion_backpack(uid)
-        for k, v in bp.items():
-            loot[k] = loot.get(k, 0) + v
         
         # Удаляем активный фарм и восстанавливаем здоровье на базе
         c.execute("DELETE FROM excursions WHERE user_id = ?", (uid,))
@@ -5776,7 +5770,7 @@ def on_callback_query(call):
             f"⏱ Время фарма в поле: <b>{mins} мин. {secs} сек.</b>\n"
             f"❤️ Здоровье полностью восстановилось: <b>100 / 100 HP</b> (в тепле у костра)!\n"
             f"{pick_boost_msg}\n"
-            f"<b>Сгружено в сундук базы:</b>\n"
+            f"<b>Добавлено в постоянный рюкзак:</b>\n"
             + "\n".join(loot_desc) + "\n\n"
             f"{scout_report}\n\n"
             "<i>Ни один охотник не успел выследить тебя! Все ресурсы в безопасности в твоём сундуке.</i>"
@@ -7661,7 +7655,7 @@ def background_ticker():
                     f"<i>Вылазка: {ex_name}</i>\n"
                     f"❤️ Здоровье полностью восстановилось: <b>100 / 100 HP</b> (в тепле у костра)!\n"
                     f"{knife_note}"
-                    f"<b>Добыча аккуратно сложена в твой сундук:</b>\n"
+                    f"<b>Добыча находится в постоянном рюкзаке:</b>\n"
                     + "\n".join(loot_desc) + "\n"
                     f"{scout_note}\n"
                     "<i>Загляни в /chest, чтобы увидеть все запасы, или в /furnace для плавки руды!</i>"
