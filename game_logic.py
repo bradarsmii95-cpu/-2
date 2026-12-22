@@ -150,6 +150,29 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
             else:
                 p["backpack"].pop(item_key, None)
 
+    def try_heal(p):
+        healed_log = []
+        if p["hp"] < 60:
+            if p["syringes"] > 0:
+                p["syringes"] -= 1
+                if "backpack" in p:
+                    if p["syringes"] > 0:
+                        p["backpack"]["syringe"] = p["syringes"]
+                    else:
+                        p["backpack"].pop("syringe", None)
+                p["hp"] = min(100, p["hp"] + MEDICINE["syringe"]["heal"])
+                healed_log.append(f"💉 {p['name']} вколол медшприц (+35 HP, стало {p['hp']})!")
+            elif p["bandages"] > 0:
+                p["bandages"] -= 1
+                if "backpack" in p:
+                    if p["bandages"] > 0:
+                        p["backpack"]["bandage"] = p["bandages"]
+                    else:
+                        p["backpack"].pop("bandage", None)
+                p["hp"] = min(100, p["hp"] + MEDICINE["bandage"]["heal"])
+                healed_log.append(f"🩹 {p['name']} замотал бинт (+15 HP, стало {p['hp']})!")
+        return healed_log
+
     def melee_turn(shooter, target, target_armor_bonus=0.0):
         """Рукопашный бой / драка на кулаках и булыжниках"""
         # Шанс попадания в рукопашке 75%
