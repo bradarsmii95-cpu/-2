@@ -7325,15 +7325,6 @@ def background_ticker():
 
                         # Проигравший ПОГИБАЕТ: раздеваем до голого и переносим снаряжение
                         loser_uid = loser_row["user_id"]
-                        l_w = loser_row["equipped_weapon"]
-                        if l_w:
-                            all_trophies_items.append((l_w, 1))
-                            w_title = config.WEAPONS.get(l_w, {}).get("name", "Оружие")
-                            all_trophies_desc.append(f"• 🔫 {w_title} (снято с {loser_row['first_name'] or 'погибшего'})")
-                        l_a = loser_row["equipped_armor"]
-                        if l_a and l_a != "naked":
-                            all_trophies_items.append((l_a, 1))
-                            all_trophies_desc.append(f"• 🛡 {get_armor_info(l_a).get('name', 'Броня')}")
                         l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
                         if l_pick:
                             all_trophies_items.append((l_pick, 1))
