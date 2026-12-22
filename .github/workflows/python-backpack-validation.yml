@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile gameplay modules
-        run: python -m py_compile bot.py database.py game_logic.py config.py
+        run: python -m py_compile bot.py database.py game_logic.py config.py run_wipe.py
       - name: Verify unified combat inventory
         run: |
           python - <<'PY'
@@ -53,8 +53,14 @@ jobs:
               conn = database.get_connection()
               backpack_columns = {row["name"] for row in conn.execute("PRAGMA table_info(backpack)")}
               excursion_columns = {row["name"] for row in conn.execute("PRAGMA table_info(excursions)")}
+              player_columns = {row["name"] for row in conn.execute("PRAGMA table_info(players)")}
+              storage_columns = {row["name"] for row in conn.execute("PRAGMA table_info(storage)")}
               assert "item_type" in backpack_columns
               assert "backpack" not in excursion_columns
+              assert not ({"equipped_weapon", "equipped_armor", "pocket_arrows", "pocket_harpoon",
+                           "pocket_pistol_ammo", "pocket_rifle_ammo", "pocket_bandages",
+                           "pocket_syringes", "pocket_keycard"} & player_columns)
+              assert not storage_columns
               conn.close()
 
           random.seed(17)
