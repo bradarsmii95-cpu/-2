@@ -772,7 +772,7 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
     if on_ex:
         ex_warning = (
             "🚨 <b>ТЫ НАХОДИШЬСЯ НА ВЫЛАЗКЕ!</b>\n"
-            "<i>Доступ к сундуку базы, смена экипировки (брони/оружия) и пополнение карманов закрыты до возвращения домой.</i>\n\n"
+            "<i>Склад базы и смена инструментов недоступны до возвращения. Всё найденное сразу учитывается в едином рюкзаке.</i>\n\n"
         )
 
     champ_badge = get_player_champion_badge(user_id)
@@ -794,7 +794,7 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
         f"🎒 <b>Единый рюкзак:</b>\n"
         + ("\n".join([f"• {RES_NAMES.get(k, (k, ''))[0]}: <b>{v}</b>" for k, v in bp_items.items() if v > 0]) or "• Пусто")
         + "\n\n"
-        "<i>(При гибели в поле экипированная кирка выпадает охотнику в добыча!)</i>"
+        "<i>При гибели в поле кирка переходит победителю вместе с остальным снаряжением.</i>"
     )
     
     markup = types.InlineKeyboardMarkup(row_width=2)
