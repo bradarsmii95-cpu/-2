@@ -43,6 +43,8 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
+    private val databaseExportRequest = 7402
+    private val databaseImportRequest = 7403
     private lateinit var store: GameStore
     private lateinit var content: LinearLayout
     // CORRODE typography: primary UI, readable descriptions, and technical battle logs.
@@ -182,6 +184,31 @@ class MainActivity : Activity() {
                 addView(message)
             }
             setContentView(scroll)
+        }
+    }
+
+    @Deprecated("Deprecated in Android API; retained for compatibility with the current Activity flow")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: run {
+            toast("Файл не выбран")
+            return
+        }
+        when (requestCode) {
+            databaseExportRequest -> {
+                val error = GameDatabaseBackup(this, store).exportTo(uri)
+                toast(error ?: "Резервная копия CORRODE сохранена")
+            }
+            databaseImportRequest -> {
+                val error = GameDatabaseBackup(this, store).restoreFrom(uri)
+                if (error == null) {
+                    render()
+                    toast("Сохранение восстановлено")
+                } else {
+                    toast(error)
+                }
+            }
         }
     }
 
@@ -3450,6 +3477,46 @@ class MainActivity : Activity() {
                 bottomMargin = dp(12)
             })
         }
+
+        layout.addView(
+            label("Резервная копия сохраняет локальный прогресс в отдельный файл. Храни файл вне телефона.", 13f, false, 0xFFB8C2C8.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        )
+        val exportButton = Button(this).apply {
+            text = "Экспортировать сохранение"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    putExtra(Intent.EXTRA_TITLE, "CORRODE-save-${System.currentTimeMillis()}.db")
+                }
+                startActivityForResult(intent, databaseExportRequest)
+            }
+        }
+        layout.addView(exportButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(6)
+        })
+
+        val importButton = Button(this).apply {
+            text = "Восстановить сохранение"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Восстановление сохранения")
+                    .setMessage("Текущий прогресс будет заменён выбранным файлом. Перед продолжением рекомендуется экспортировать текущую копию.")
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton("Выбрать файл") { _, _ ->
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/octet-stream"
+                        }
+                        startActivityForResult(intent, databaseImportRequest)
+                    }
+                    .show()
+            }
+        }
+        layout.addView(importButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(14)
+        })
 
         addVolumeControl("Фоновая музыка", "background_music_volume", musicValue)
         addVolumeControl("Звуки действий", "action_sounds_volume", effectsValue)
