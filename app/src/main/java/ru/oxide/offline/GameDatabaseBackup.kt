@@ -120,11 +120,18 @@ internal class GameDatabaseBackup(
             SQLiteDatabase.OPEN_READONLY
         )
         database.use { db ->
-            val integrity = db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else "no result"
-            }
-            check(integrity.equals("ok", ignoreCase = true)) {
-                "SQLite integrity_check завершился с ошибкой: $integrity"
+            db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                var foundResult = false
+                while (cursor.moveToNext()) {
+                    foundResult = true
+                    val result = cursor.getString(0)
+                    check(result.equals("ok", ignoreCase = true)) {
+                        "SQLite integrity_check завершился с ошибкой: $result"
+                    }
+                }
+                check(foundResult) {
+                    "SQLite не вернула результат integrity_check"
+                }
             }
 
             val version = db.version
