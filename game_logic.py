@@ -3,7 +3,7 @@
 """
 import random
 import time
-from config import WEAPONS, ARMOR_SETS, MEDICINE, BASE_TIERS
+from config import WEAPONS, ARMOR_SETS, MEDICINE, BASE_TIERS, get_item_class
 
 def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_context=None):
     """
@@ -96,7 +96,7 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
         armor_candidates = []
         for key, count in bp.items():
             if count > 0:
-                armor_key = key if key in ARMOR_SETS else (f"armor_{key}" if f"armor_{key}" in ARMOR_SETS else None)
+                armor_key = key if get_item_class(key) == "armor" else None
                 if armor_key and armor_key != "naked":
                     armor_candidates.append((ARMOR_SETS[armor_key].get("protection", 0), armor_key))
         if p.get("combat_context") == "water":
@@ -114,7 +114,7 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
             return p.get("weapon_key")
         candidates = []
         for key, count in bp.items():
-            if count <= 0 or key == exclude or key not in WEAPONS:
+            if count <= 0 or key == exclude or get_item_class(key) != "weapon":
                 continue
             if p.get("combat_context") == "water" and key != "harpoon":
                 continue
