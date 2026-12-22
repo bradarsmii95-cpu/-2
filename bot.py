@@ -5213,7 +5213,7 @@ def on_callback_query(call):
         
         text = f"📦 <b>Единый рюкзак игрока {p['first_name']}:</b>\n\n"
         if not rows:
-            text += "<i>Склад базы хранит только базовые компоненты. Ресурсы и переносимые предметы находятся в едином рюкзаке.</i>"
+            text += "<i>Все предметы и ресурсы хранятся в едином рюкзаке.</i>"
         else:
             for r in rows:
                 info = RES_NAMES.get(r["item_id"], (r["item_id"], ""))
