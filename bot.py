@@ -1491,7 +1491,7 @@ def start_radtown_emergency(uid, chat_id, message_id=None, call=None, thread_id=
     conn.commit()
     conn.close()
     
-    card_note = f"\n\n⚠️ <i>Внимание: в кармане лежит <b>{RES_NAMES.get(card_in_backpack, (card_in_backpack, ''))[0]}</b>. При экстренном бегстве ты в панике её потеряешь!</i>" if card_in_backpack else ""
+    card_note = f"\n\n⚠️ <i>Внимание: в рюкзаке лежит <b>{RES_NAMES.get(card_in_backpack, (card_in_backpack, ''))[0]}</b>. При экстренном бегстве ты в панике её потеряешь!</i>" if card_in_backpack else ""
     alert_text = (
         f"☢️ <b>ВНИМАНИЕ! СМЕРТЕЛЬНАЯ ДОЗА РАДИАЦИИ!</b>\n\n"
         f"Ты ворвался на территорию Радтауна <b>БЕЗ костюма Хазмат</b>!\n"
@@ -1994,6 +1994,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
             equipped_pickaxe = NULL, equipped_knife = NULL
         WHERE user_id = ?
         """, (uid,))
+        set_backpack_items(uid, {}, conn=conn)
         set_user_cooldown(uid, "water", 300, conn=conn)
         conn.commit()
         conn.close()
@@ -6797,6 +6798,7 @@ def background_ticker():
                     equipped_knife = NULL
                 WHERE user_id = ?
                 """, (duid,))
+                set_backpack_items(duid, {}, conn=conn)
                 conn.commit()
                 
                 death_text = (
