@@ -68,11 +68,22 @@ def init_db():
     CREATE TABLE IF NOT EXISTS backpack (
         user_id INTEGER NOT NULL,
         item_id TEXT NOT NULL,
+        item_type TEXT NOT NULL DEFAULT 'resource',
         count INTEGER NOT NULL DEFAULT 0 CHECK(count >= 0),
         PRIMARY KEY (user_id, item_id)
     )
     """)
     c.execute("CREATE INDEX IF NOT EXISTS idx_backpack_user ON backpack(user_id)")
+    try:
+        c.execute("ALTER TABLE backpack ADD COLUMN item_type TEXT NOT NULL DEFAULT 'resource'")
+    except Exception:
+        pass
+    # Поддерживаем типы строк в соответствии с актуальным реестром предметов.
+    import config
+    c.execute("SELECT item_id FROM backpack")
+    for item_row in c.fetchall():
+        c.execute("UPDATE backpack SET item_type = ? WHERE item_id = ?",
+                  (config.get_item_class(item_row["item_id"]), item_row["item_id"]))
 
     # 3. Изученные чертежи
     c.execute("""
