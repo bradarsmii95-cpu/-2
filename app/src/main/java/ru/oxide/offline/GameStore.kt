@@ -712,7 +712,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             return FarmerSearchResult(
                 true, if (won) "Победа!" else "Поражение.", resultLines, loot, true,
                 if (won) loot.toMap() else emptyMap(),
-                if (won) emptyMap() else carried.toMap()
+                if (won) emptyMap() else fight.playerFinal.backpack.toMap()
             )
         } finally { db.endTransaction() }
     }
@@ -768,7 +768,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             return FarmerSearchResult(
                 true, if (won) "Победа!" else "Поражение.", resultLines, loot, true,
                 if (won) loot.toMap() else emptyMap(),
-                if (won) emptyMap() else carried.toMap()
+                if (won) emptyMap() else forcedPlayer.backpack.toMap()
             )
         } finally {
             db.endTransaction()
@@ -1102,18 +1102,9 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
         } finally { db.endTransaction() }
     }
 
-    fun setEquippedWeapon(item: String): Boolean {
-        if (item !in listOf("bow", "revolver", "semi_rifle", "smg", "ak47")) return false
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            if (readAmount(db, item) <= 0) return false
-            db.setTransactionSuccessful()
-            return true
-        } finally {
-            db.endTransaction()
-        }
-    }
+    /** Compatibility facade: selection is automatic; no equipment slot is persisted. */
+    fun setEquippedWeapon(item: String): Boolean =
+        item in BackpackCatalog.weapons && amount(item) > 0
 
     fun startHeliAttack(): String {
         val db = writableDatabase; db.beginTransaction()
