@@ -993,13 +993,10 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
             ) return "busy"
             if (state[5] > now) return "cooldown"
 
-            val updated = db.compileStatement(
-                "UPDATE profile SET underwater_started_at=? WHERE id=1 AND underwater_started_at=0"
-            ).run {
-                bindLong(1, now)
-                executeUpdateDelete()
-            }
-            if (updated != 1) return "busy"
+            db.execSQL(
+                "UPDATE profile SET underwater_started_at=? WHERE id=1",
+                arrayOf(now)
+            )
             db.setTransactionSuccessful()
             return "started"
         } finally {
