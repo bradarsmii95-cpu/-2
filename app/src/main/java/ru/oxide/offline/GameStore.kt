@@ -1114,8 +1114,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             val now = System.currentTimeMillis() / 1000L; refreshEventState(db, now); val state = eventRow(db)
             if (state[4] <= now) return "inactive"
             if (state[6] == 1L) return "shooting"
-            val weapon = BackpackCatalog.bestWeapon(inventoryStorage.inventory(db))
-            if (weapon != "ak47") return "no_ak"
+            if (readAmountFrom(db, "inventory", "ak47") <= 0) return "no_ak"
             if (readAmountFrom(db, "inventory", "ammo_556") <= 0) return "no_ammo"
             db.execSQL("UPDATE event_state SET heli_shooting=1, heli_last_shot_at=? WHERE id=1", arrayOf(now)); db.setTransactionSuccessful(); return "started"
         } finally { db.endTransaction() }
