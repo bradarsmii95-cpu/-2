@@ -300,8 +300,10 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
 
     fun isOnOuting(): Boolean = inventoryStorage.isOnOuting(readableDatabase)
 
-    fun moveItem(item: String, amount: Int, toStorage: Boolean): Boolean =
-        inventoryStorage.moveItem(writableDatabase, item, amount, toStorage)
+    fun moveItem(item: String, amount: Int, toStorage: Boolean): Boolean {
+        if (amount <= 0) return false
+        return inventoryStorage.moveItem(writableDatabase, item, amount, toStorage)
+    }
 
     fun depositAll(): Int = inventoryStorage.depositAll(writableDatabase)
 
@@ -311,7 +313,10 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     private fun setAmountIn(db: SQLiteDatabase, table: String, item: String, amount: Int) =
         inventoryStorage.setAmountIn(db, table, item, amount)
 
-    fun add(item: String, amount: Int) = inventoryStorage.add(writableDatabase, item, amount)
+    fun add(item: String, amount: Int) {
+        if (amount <= 0) return
+        inventoryStorage.add(writableDatabase, item, amount)
+    }
 
     fun spend(cost: Map<String, Int>): Boolean = inventoryStorage.spend(writableDatabase, cost)
 
