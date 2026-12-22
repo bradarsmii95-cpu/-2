@@ -86,7 +86,6 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
         p["backpack"] = bp
         p["ammo_pistol"] = max(0, int(bp.get("ammo_pistol", 0)))
         p["ammo_556"] = max(0, int(bp.get("ammo_556", bp.get("ammo_rifle", 0))))
-        p["ammo_rifle"] = p["ammo_556"]
         p["ammo_arrows"] = max(0, int(bp.get("ammo_arrows", 0)))
         p["ammo_harpoon"] = max(0, int(bp.get("ammo_harpoon", 0)))
         p["bandages"] = max(0, int(bp.get("bandage", 0)))
@@ -144,7 +143,7 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
     def set_ammo(p, ammo_key, value):
         p[ammo_key] = max(0, int(value))
         if "backpack" in p:
-            item_key = "ammo_556" if ammo_key == "ammo_rifle" else ammo_key
+            item_key = ammo_key
             if p[ammo_key] > 0:
                 p["backpack"][item_key] = p[ammo_key]
             else:
