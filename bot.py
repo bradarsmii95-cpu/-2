@@ -1967,15 +1967,6 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {info[0]} из рюкзака: <b>+{count}</b>")
 
-        # Инструменты погибшего лутера охотнику
-        target_pick = get_backpack_tool(target_uid, "pickaxe", conn=conn)
-        if target_pick:
-            add_backpack_item(attacker_uid, target_pick, 1, conn=conn)
-            loot_report.append(f"⛏ <b>ДОБЫЧА С БОЯ: Отобрана {config.TOOLS.get(target_pick, {}).get('name', 'Кирка')}!</b>")
-        if target_knife:
-            add_backpack_item(attacker_uid, target_knife, 1, conn=conn)
-            knife_title = config.TOOLS.get(target_knife, {}).get("name", "Нож")
-            loot_report.append(f"🗡 <b>ДОБЫЧА С БОЯ: Отобран {knife_title}!</b>")
 
         # Переносим уцелевшие боеприпасы и аптечки погибшего
         # Раздеваем погибшего лутера до голого
