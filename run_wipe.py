@@ -157,8 +157,6 @@ def perform_wipe():
         c.execute("""
         UPDATE players SET
             hp = 100,
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL,
             base_tier = 'wood',
             cabinet_res = 240,
             cabinet_paid_until = ?,
