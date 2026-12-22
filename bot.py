@@ -6148,7 +6148,7 @@ def on_callback_query(call):
             
             for r_k, r_amt in t_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -6193,19 +6193,19 @@ def on_callback_query(call):
             return
             
         for r_k, r_amt in t_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов на складе базы!", show_alert=True)
                 return
                 
         for r_k, r_amt in t_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, t_key, 1)
+        add_backpack_item(uid, t_key, 1)
         
         # Автоматическая экипировка, если слот пуст
         slot_col = "equipped_pickaxe" if t_info["type"] == "pickaxe" else "equipped_knife"
         if not p[slot_col]:
-            add_storage_item(uid, t_key, -1)
+            add_backpack_item(uid, t_key, -1)
             conn = database.get_connection()
             c = conn.cursor()
             c.execute(f"UPDATE players SET {slot_col} = ? WHERE user_id = ?", (t_key, uid))
@@ -6238,7 +6238,7 @@ def on_callback_query(call):
             
             for r_k, r_amt in w_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -6283,11 +6283,11 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {w_info['tier']} уровня!", show_alert=True)
             return
         for r_k, r_amt in w_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, f"❌ Недостаточно {r_k}!", show_alert=True)
                 return
         for r_k, r_amt in w_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
         add_backpack_item(uid, w_key, 1)
         bot.answer_callback_query(call.id, f"🎉 {w_info['name']} скрафчен и помещён в единый рюкзак!", show_alert=True)
@@ -6318,7 +6318,7 @@ def on_callback_query(call):
             
             for r_k, r_amt in a_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -6363,11 +6363,11 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {a_info.get('tier', 0)} уровня!", show_alert=True)
             return
         for r_k, r_amt in a_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, f"❌ Недостаточно {r_k}!", show_alert=True)
                 return
         for r_k, r_amt in a_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
         add_backpack_item(uid, a_key, 1)
         bot.answer_callback_query(call.id, f"🎉 {a_info['name']} скрафчен и помещён в единый рюкзак!", show_alert=True)
@@ -6398,7 +6398,7 @@ def on_callback_query(call):
 
         batches_list = []
         for r_k, r_amt in am_info["craft_cost"].items():
-            avail = get_storage_item(uid, r_k)
+            avail = get_backpack_item(uid, r_k)
             batches_list.append(avail // r_amt)
 
         max_batches = min(batches_list) if batches_list else 0
@@ -6408,12 +6408,9 @@ def on_callback_query(call):
 
         total_units = max_batches * 10
         for r_k, r_amt in am_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -(r_amt * max_batches))
+            add_backpack_item(uid, r_k, -(r_amt * max_batches))
 
-        if am_key == "gunpowder":
-            add_storage_item(uid, am_key, total_units)
-        else:
-            add_backpack_item(uid, am_key, total_units)
+        add_backpack_item(uid, am_key, total_units)
 
         short_name = {
             "gunpowder": "🧨 Порох",
@@ -6450,16 +6447,13 @@ def on_callback_query(call):
             return
 
         for r_k, r_amt in am_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов!", show_alert=True)
                 return
         for r_k, r_amt in am_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
 
-        if am_key == "gunpowder":
-            add_storage_item(uid, am_key, 10)
-        else:
-            add_backpack_item(uid, am_key, 10)
+        add_backpack_item(uid, am_key, 10)
 
         short_name = {
             "gunpowder": "🧨 Порох",
@@ -6495,7 +6489,7 @@ def on_callback_query(call):
             can_craft = True
             for r_k, r_amt in m_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -6536,13 +6530,13 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {m_info.get('tier', 0)} уровня!", show_alert=True)
             return
         for r_k, r_amt in m_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов!", show_alert=True)
                 return
         for r_k, r_amt in m_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, m_key, 1)
+        add_backpack_item(uid, m_key, 1)
         bot.answer_callback_query(call.id, f"✅ Скрафчен {m_info['name']}!")
         call.data = "craft_cat_meds"
         on_callback_query(call)
@@ -6564,7 +6558,7 @@ def on_callback_query(call):
             can_craft = True
             for r_k, r_amt in ex_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -6602,13 +6596,13 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {ex_info['tier']} уровня!", show_alert=True)
             return
         for r_k, r_amt in ex_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов!", show_alert=True)
                 return
         for r_k, r_amt in ex_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, ex_key, 1)
+        add_backpack_item(uid, ex_key, 1)
         bot.answer_callback_query(call.id, f"💣 Скрафчен {ex_info['name']}!")
         call.data = "craft_cat_explosives"
         on_callback_query(call)
@@ -6634,7 +6628,7 @@ def on_callback_query(call):
             can_craft = True
             for r_k, r_amt in el_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -6672,11 +6666,11 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {el_info['tier']} уровня!", show_alert=True)
             return
         for r_k, r_amt in el_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов (требуется 500 МВК и 1000 скрапа)!", show_alert=True)
                 return
         for r_k, r_amt in el_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
         add_storage_item(uid, el_key, 1)
         bot.answer_callback_query(call.id, f"⚡ Скрафчен {el_info['name']}! Отправлен на склад.", show_alert=True)
