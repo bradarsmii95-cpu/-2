@@ -794,7 +794,7 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
         f"🎒 <b>Единый рюкзак:</b>\n"
         + ("\n".join([f"• {RES_NAMES.get(k, (k, ''))[0]}: <b>{v}</b>" for k, v in bp_items.items() if v > 0]) or "• Пусто")
         + "\n\n"
-        "<i>(При гибели в поле экипированная кирка выпадает охотнику в трофеи!)</i>"
+        "<i>(При гибели в поле экипированная кирка выпадает охотнику в добыча!)</i>"
     )
     
     markup = types.InlineKeyboardMarkup(row_width=2)
@@ -1288,13 +1288,13 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             c.execute("UPDATE players SET equipped_pickaxe = NULL WHERE user_id = ?", (target_uid,))
             add_backpack_item(uid, target_pick, 1, conn=conn)
             pick_title = config.TOOLS.get(target_pick, {}).get("name", "Кирка")
-            loot_report.append(f"⛏ <b>ТРОФЕЙ: Отобрана {pick_title}!</b>")
+            loot_report.append(f"⛏ <b>ДОБЫЧА С БОЯ: Отобрана {pick_title}!</b>")
 
         # Переносим всё оружие, броню и припасы с погибшего фармилы охотнику
         target_knife = defender_row["equipped_knife"] if "equipped_knife" in defender_row.keys() else None
         if target_knife:
             add_backpack_item(uid, target_knife, 1, conn=conn)
-            loot_report.append(f"🗡 <b>ТРОФЕЙ: Отобран {config.TOOLS.get(target_knife, {}).get('name', 'Нож')}!</b>")
+            loot_report.append(f"🗡 <b>ДОБЫЧА С БОЯ: Отобран {config.TOOLS.get(target_knife, {}).get('name', 'Нож')}!</b>")
 
         # Переносим уцелевшие боеприпасы и аптечки погибшего фармилы
         rem_arr = def_fin.get("ammo_arrows", 0)
@@ -1413,7 +1413,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             trophies_dict["syringe"] = trophies_dict.get("syringe", 0) + rem_syr
             trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
 
-        # Складываем трофеи в походный рюкзак фармилы (не на базу!)
+        # Складываем добыча в единый рюкзак фармилы (не на базу!)
         add_backpack_items(target_uid, trophies_dict, conn=conn)
 
         # Раздеваем погибшего охотника до голого и сбрасываем карманы
@@ -1448,7 +1448,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         )
         send_game_photo(chat_id, "death", res_msg, reply_markup=markup_loss, thread_id=thread_id)
             
-        # Уведомление фармиле в личку с кнопками быстрого спасения лута и трофеями
+        # Уведомление фармиле в личку с кнопками быстрого спасения лута и добычей
         try:
             markup_def = types.InlineKeyboardMarkup(row_width=1)
             markup_def.add(
@@ -1458,9 +1458,9 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             farm_alive_msg = (
                 f"🛡 <b>ТЫ ЛИКВИДИРОВАЛ НАПАДАВШЕГО ОХОТНИКА И ОБЛУТАЛ ЕГО ТРУП!</b>\n\n"
                 f"Охотник <b>{attacker_combat['name']}</b> попытался напасть на тебя, но ты одержал безоговорочную победу!\n\n"
-                f"🎒 <b>ТРОФЕИ С ТРУПА ВРАГА (сложены в твой походный рюкзак):</b>\n"
+                f"🎒 <b>ДОБЫЧА С БОЯ С ТРУПА ВРАГА (сложены в твой единый рюкзак):</b>\n"
                 f"{trophies_str}\n\n"
-                f"<b>Внимание: трофеи у тебя в рюкзаке!</b> У тебя осталось <b>{def_fin['hp']} HP</b>.\n"
+                f"<b>Внимание: добыча у тебя в рюкзаке!</b> У тебя осталось <b>{def_fin['hp']} HP</b>.\n"
                 f"<i>Тебе дано 15 секунд передышки (щит от повторных атак). Срочно реши: продолжить фармить или забрать весь лут и сбежать на базу, пока не пришёл новый охотник!</i>"
             )
             bot.send_message(target_uid, farm_alive_msg, reply_markup=markup_def)
@@ -1682,15 +1682,15 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
         info = RES_NAMES.get(item_id, (item_id, ""))
         loot_report.append(f"• {info[0]}: <b>+{count}</b>")
 
-    # Переносим трофеи с трупа проигравшего победителю
+    # Переносим добыча с трупа проигравшего победителю
     trophies = []
     l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
     if l_pick:
-        add_storage_item(winner_uid, l_pick, 1, conn=conn)
+        add_backpack_item(winner_uid, l_pick, 1, conn=conn)
         trophies.append(f"⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
     l_knife = loser_row["equipped_knife"] if "equipped_knife" in loser_row.keys() else None
     if l_knife:
-        add_storage_item(winner_uid, l_knife, 1, conn=conn)
+        add_backpack_item(winner_uid, l_knife, 1, conn=conn)
         trophies.append(f"🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
 
     # Переносим уцелевшие боеприпасы и аптечки
@@ -1735,7 +1735,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
         f"🏆 <b>ТЫ ОДЕРЖАЛ ПОБЕДУ!</b>\n"
         f"Враг уничтожен и возродился голым на пляже!\n\n"
         f"🛢 <b>ЛУТ С БОЧЕК (сгружен в сундук базы):</b>\n{loot_str}\n\n"
-        f"📦 <b>ТРОФЕИ С ТРУПА ВРАГА:</b>\n{trophies_str}\n\n"
+        f"📦 <b>ДОБЫЧА С БОЯ С ТРУПА ВРАГА:</b>\n{trophies_str}\n\n"
         f"❤️ Твоё здоровье: <b>{winner_fin['hp']} HP</b>"
     )
 
@@ -1784,7 +1784,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
     - Время лутания 3 минуты (180 сек).
     - Добыча как на дороге, но топлива в 3 раза больше!
     - Если два игрока зашли в воду одновременно (3-минутное окно), шанс встретить друг друга 50%.
-      При встрече — бой на гарпунах. Огнестрел под водой не стреляет. Победитель забирает лут ящиков и трофеи проигравшего.
+      При встрече — бой на гарпунах. Огнестрел под водой не стреляет. Победитель забирает лут ящиков и добыча проигравшего.
     - Шанс встретить акулу 20%:
       «Внезапно мимо вас проплыла стая испуганных рыб... Вы обернулись и увидели большую акулу, но бежать уже некуда!»
       Акула убивает игрока (потеря снаряжения и содержимого карманов, возрождение голым на базе).
@@ -1906,15 +1906,15 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
             info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {info[0]}: <b>+{count}</b>")
 
-        # Переносим трофеи с трупа проигравшего победителю
+        # Переносим добыча с трупа проигравшего победителю
         trophies = []
         l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
         if l_pick:
-            add_storage_item(winner_uid, l_pick, 1, conn=conn)
+            add_backpack_item(winner_uid, l_pick, 1, conn=conn)
             trophies.append(f"⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
         l_knife = loser_row["equipped_knife"] if "equipped_knife" in loser_row.keys() else None
         if l_knife:
-            add_storage_item(winner_uid, l_knife, 1, conn=conn)
+            add_backpack_item(winner_uid, l_knife, 1, conn=conn)
             trophies.append(f"🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
 
         rem_harp = loser_fin.get("ammo_harpoon", 0)
@@ -1950,7 +1950,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
             f"🏆 <b>ТЫ ОДЕРЖАЛ ПОБЕДУ!</b>\n"
             f"Пробитый гидрокостюм врага пошёл на дно, а сам он очнулся на базе голым!\n\n"
             f"🌊 <b>ЛУТ С ЗАТОНУВШИХ ЯЩИКОВ (сгружен в сундук базы):</b>\n{loot_str}\n\n"
-            f"📦 <b>ТРОФЕИ С ТРУПА ВОДОЛАЗА:</b>\n{trophies_str}\n\n"
+            f"📦 <b>ДОБЫЧА С БОЯ С ТРУПА ВОДОЛАЗА:</b>\n{trophies_str}\n\n"
             f"❤️ Твоё здоровье: <b>{winner_fin['hp']} HP</b>"
         )
 
@@ -2162,20 +2162,20 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     place_name = "в зоне Радтауна" if ex_type == "radtown" else "на обочине Дороги"
 
     if winner == "attacker":
-        # Охотник победил: забирает весь лут вылазки и трофеи с трупа погибшего лутера
+        # Охотник победил: забирает весь лут вылазки и добыча с трупа погибшего лутера
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (attacker_uid,))
         c.execute("DELETE FROM excursions WHERE user_id = ?", (target_uid,))
         loot_report = []
 
-        # Переносим трофеи с трупа погибшего лутера охотнику
+        # Переносим добыча с трупа погибшего лутера охотнику
         target_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
         if target_pick:
-            add_storage_item(attacker_uid, target_pick, 1, conn=conn)
-            loot_report.append(f"⛏ <b>ТРОФЕЙ: Отобрана {config.TOOLS.get(target_pick, {}).get('name', 'Кирка')}!</b>")
+            add_backpack_item(attacker_uid, target_pick, 1, conn=conn)
+            loot_report.append(f"⛏ <b>ДОБЫЧА С БОЯ: Отобрана {config.TOOLS.get(target_pick, {}).get('name', 'Кирка')}!</b>")
         if target_knife:
-            add_storage_item(attacker_uid, target_knife, 1, conn=conn)
+            add_backpack_item(attacker_uid, target_knife, 1, conn=conn)
             knife_title = config.TOOLS.get(target_knife, {}).get("name", "Нож")
-            loot_report.append(f"🗡 <b>ТРОФЕЙ: Отобран {knife_title}!</b>")
+            loot_report.append(f"🗡 <b>ДОБЫЧА С БОЯ: Отобран {knife_title}!</b>")
 
         # Переносим уцелевшие боеприпасы и аптечки погибшего
         rem_arr = def_fin.get("ammo_arrows", 0)
@@ -2262,7 +2262,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             trophies_dict["syringe"] = trophies_dict.get("syringe", 0) + rem_syr
             trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
 
-        # Складываем трофеи охотника в рюкзак вылазки лутера (не на базу!)
+        # Складываем добыча охотника в единый рюкзак лутера (не на базу!)
         add_backpack_items(target_uid, trophies_dict, conn=conn)
 
         # Раздеваем погибшего нападавшего до голого
@@ -2284,7 +2284,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             f"🛡 <b>ЗАСАДА ПРОВАЛИЛАСЬ {place_name.upper()}!</b>\n\n"
             f"Охотник <b>{attacker_combat['name']}</b> напал на <b>{defender_combat['name']}</b> {place_name}, но защитник оказался начеку и уложил нападавшего!\n\n"
             f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-            f"💀 Охотник уничтожен и полностью облутан! Защитник забрал его сет в свой походный рюкзак и продолжает лутать (осталось {def_fin['hp']} HP)."
+            f"💀 Охотник уничтожен и полностью облутан! Защитник забрал его сет в свой единый рюкзак и продолжает лутать (осталось {def_fin['hp']} HP)."
         )
         send_chat_msg(call.message.chat.id, res_text)
 
@@ -2293,8 +2293,8 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
                 target_uid,
                 f"🛡 <b>ТЫ ОТБИЛ ЗАСАДУ И ПОЛНОСТЬЮ ОБЛУТАЛ ВРАГА!</b>\n\n"
                 f"Охотник {attacker_combat['name']} напал на тебя {place_name}, но ты застрелил его!\n\n"
-                f"🎒 <b>ТРОФЕИ С ТРУПА ВРАГА СЛОЖЕНЫ В ТВОЙ ПОХОДНЫЙ РЮКЗАК:</b>\n{trophies_str}\n\n"
-                f"<b>Внимание:</b> трофеи лежат у тебя в рюкзаке! Дождись окончания вылазки для эвакуации на базу (осталось {def_fin['hp']} HP).\n"
+                f"🎒 <b>ДОБЫЧА С БОЯ С ТРУПА ВРАГА СЛОЖЕНЫ В ТВОЙ ПОХОДНЫЙ РЮКЗАК:</b>\n{trophies_str}\n\n"
+                f"<b>Внимание:</b> добыча лежат у тебя в рюкзаке! Дождись окончания вылазки для эвакуации на базу (осталось {def_fin['hp']} HP).\n"
                 f"<i>Опасайся новых перехватов — если тебя убьют до эвакуации, победитель заберёт весь накопленный хабар!</i>"
             )
         except Exception:
@@ -2978,7 +2978,7 @@ def handle_raid_defense(uid, raid_id, call):
 
     if winner == "defender":
         # Хозяин отбил рейд!
-        # Рейдер attacker_id погибает: раздеваем до голого и переносим его трофеи хозяину
+        # Рейдер attacker_id погибает: раздеваем до голого и переносим его добыча хозяину
         c.execute("""
         UPDATE players SET 
             hp = 100,
@@ -2990,11 +2990,11 @@ def handle_raid_defense(uid, raid_id, call):
         trophies = []
         att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
         if att_pick:
-            add_storage_item(defender_id, att_pick, 1, conn=conn)
+            add_backpack_item(defender_id, att_pick, 1, conn=conn)
             trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
         att_knife = attacker_row["equipped_knife"] if "equipped_knife" in attacker_row.keys() else None
         if att_knife:
-            add_storage_item(defender_id, att_knife, 1, conn=conn)
+            add_backpack_item(defender_id, att_knife, 1, conn=conn)
             trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
 
         rem_arr = att_fin.get("ammo_arrows", 0)
@@ -3054,11 +3054,11 @@ def handle_raid_defense(uid, raid_id, call):
         trophies = []
         def_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
         if def_pick:
-            add_storage_item(attacker_id, def_pick, 1, conn=conn)
+            add_backpack_item(attacker_id, def_pick, 1, conn=conn)
             trophies.append(f"⛏ {config.TOOLS.get(def_pick, {}).get('name', 'Кирка')}")
         def_knife = defender_row["equipped_knife"] if "equipped_knife" in defender_row.keys() else None
         if def_knife:
-            add_storage_item(attacker_id, def_knife, 1, conn=conn)
+            add_backpack_item(attacker_id, def_knife, 1, conn=conn)
             trophies.append(f"🗡 {config.TOOLS.get(def_knife, {}).get('name', 'Нож')}")
 
         rem_arr = def_fin.get("ammo_arrows", 0)
@@ -3094,7 +3094,7 @@ def handle_raid_defense(uid, raid_id, call):
             f"Рейдер <b>{attacker_combat['name']}</b> сломил отчаянную оборону хозяина <b>{defender_combat['name']}</b> и ворвался в дом!\n\n"
             f"<b>Боевой лог штурма:</b>\n{log_text}\n\n"
             f"🏆 <b>НАГРАБЛЕНО (50% сундука базы):</b>\n{loot_str}\n\n"
-            f"💀 <b>ТРОФЕИ С ТРУПА ЗАЩИТНИКА:</b>\n{trophies_str}\n\n"
+            f"💀 <b>ДОБЫЧА С БОЯ С ТРУПА ЗАЩИТНИКА:</b>\n{trophies_str}\n\n"
             f"🛡 <i>База получила щит неприкосновенности на 24 часа (до починки стен хозяином).</i>"
         )
         target_group = raid["chat_id"] if (raid["chat_id"] and raid["chat_id"] < 0) else -1004296336537
@@ -3419,7 +3419,7 @@ def build_rules_message(page=1):
             "🎯 <b>3. ОХОТА, ПЕРЕХВАТЫ И ПОХОДНЫЙ РЮКЗАК:</b>\n"
             "• <b>Охота на фармил:</b> 1 попытка с <b>шансом 50%</b> выследить копающего игрока. При неудаче — кулдаун 3 минуты, а фармилы слышат эхо выстрелов!\n"
             "• <b>Засада на РТ:</b> при тревоге в Радтауне перехватчик в Хазмате имеет 1 попытку (<b>шанс 50%</b>) перехватить цель. При срыве — кд 3 минуты, а лутер успевает уйти на базу.\n"
-            "• <b>🎒 Походный рюкзак вылазок:</b> весь хабар (с ящиков РТ, руда с делянки, лут со дна океана), а также <b>сеты и оружие убитых тобою врагов</b> теперь лежат строго в твоём походном рюкзаке до возвращения в хату! Если тебя убьют на вылазке — новый охотник заберёт абсолютно ВСЁ из твоего рюкзака (включая трофеи с твоих прошлых жертв)!\n\n"
+            "• <b>🎒 Походный рюкзак вылазок:</b> весь хабар (с ящиков РТ, руда с делянки, лут со дна океана), а также <b>сеты и оружие убитых тобою врагов</b> теперь лежат строго в твоём походном рюкзаке до возвращения в хату! Если тебя убьют на вылазке — новый охотник заберёт абсолютно ВСЁ из твоего рюкзака (включая добыча с твоих прошлых жертв)!\n\n"
             "🎒 <b>4. ВЕРСТАКИ, ЧЕРТЕЖИ И КРАФТ:</b>\n"
             "• <b>Дерево технологий:</b> базовые вещи (лук, стрелы, порох, бинты, деревянный сет, каменная кирка, костяной нож) доступны <b>бесплатно со старта</b> без верстака!\n"
             "• <b>Изучение чертежей:</b> всё продвинутое снаряжение требует постройки Верстака (Т1/Т2/Т3) и изучения чертежа за скрап в меню «🛠 Верстаки базы» ➔ <b>«🔬 Изучение чертежей»</b>:\n"
@@ -3441,7 +3441,7 @@ def build_rules_message(page=1):
             "• Для рейда разведанных стен нужна взрывчатка (урон по ХП стен: Дерево 250 HP, Камень 500 HP, Металл 1000 HP, МВК 2000 HP). Каждая единица взрывчатки наносит фиксированный урон: С4 — 250 HP, Ракета — 135 HP, Сачель — 38 HP, Молотов — 84 HP (по дереву). Можно рейдить как одним типом взрывчатки, так и комбинировать разные виды!\n"
             "• 💥 <b>Рейды и онлайн-деф:</b> После закладки взрывчатки у хозяина есть 3 минуты на реакцию. Нажав «Выйти на защиту», защитник вступает в честную дуэль 50/50 у ворот (без бойниц и бонусов стен!). Если побеждает рейдер — база падает и выносится 50% склада (щит на 24ч). Если побеждает защитник — база спасена, а вся потраченная рейдером взрывчатка сгорает безвозвратно!\n"
             "• 🔫 <b>Автоматическая турель и электричество:</b> чтобы установить турель на базу, теперь необходим полный комплект электричества: сама <b>Турель</b> (дроп с Патрульного вертолёта 🚁), <b>Ветрогенератор</b> (500 МВК + 1000 скрапа на Т3) и <b>Большой аккумулятор</b> (500 МВК + 1000 скрапа на Т3). Турель заправляется до 300 патронами 5.56 (нужно от 50 шт.). При оффлайн-рейде имеет <b>шанс 50%</b> срезать рейдера на подходе (взрывчатка рейдера сгорает, база спасена). Внимание: после успешного отражения рейда турель <b>сгорает на 100%</b> от боевой перегрузки цепи! Если же рейдер успешно разбайтил турель (шанс 50%) — база взрывается, турель разрушается взрывной волной, а рейдер забирает 50% склада!\n"
-            "• 🏭 <b>Большие печи (до 2 шт.):</b> печи для масштабной переплавки (партии по 500 и 1000 ед. руды!). Теперь на базе можно установить до <b>2-х Больших печей</b> одновременно! Каждая плавит независимо (15 мин. на 500 шт., 30 мин. на 1000 шт.) и выдаёт тонны металла, серы и угля. Скрафтить нельзя — добывается только как редкий трофей в Красной комнате Радтауна (по красной карте 🔴)!\n\n"
+            "• 🏭 <b>Большие печи (до 2 шт.):</b> печи для масштабной переплавки (партии по 500 и 1000 ед. руды!). Теперь на базе можно установить до <b>2-х Больших печей</b> одновременно! Каждая плавит независимо (15 мин. на 500 шт., 30 мин. на 1000 шт.) и выдаёт тонны металла, серы и угля. Скрафтить нельзя — добывается только как редкий предмет в Красной комнате Радтауна (по красной карте 🔴)!\n\n"
             "🚁 <b>6. ПАТРУЛЬНЫЙ ВЕРТОЛЁТ:</b>\n"
             "• Прилетает на остров каждые 6 часов. Прочность: <b>300 HP</b> (1 HP = 1 патрон 5.56).\n"
             "• Сбить вертолёт можно <b>ТОЛЬКО из АК-47</b> непрерывным зажимом со скоростью ~100 выстр./мин (5 патронов каждые 3 сек).\n"
@@ -3893,7 +3893,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
             text = (
                 "🏭 <b>БОЛЬШАЯ ПЕЧЬ НЕ НАЙДЕНА</b>\n\n"
                 "Большую печь <b>НЕЛЬЗЯ скрафтить</b> на верстаке!\n"
-                "Её можно добыть исключительно как редкий трофей в <b>Красной комнате Радтауна (по красной карте 🔴)</b>.\n"
+                "Её можно добыть исключительно как редкий предмет в <b>Красной комнате Радтауна (по красной карте 🔴)</b>.\n"
                 "На базе можно установить до <b>2-х Больших печей</b> одновременно!\n\n"
                 "<i>Отправляйся на РТ в костюме Хазмат, активируй красную карту и выбей Большую печь для массовой переплавки!</i>"
             )
@@ -4960,7 +4960,7 @@ def on_callback_query(call):
             scout_status = "🔭 <i>Онлайн-разведка баз: все 4/4 онлайн-проверки пройдены!</i>"
 
         text = (
-            f"🎒 <b>Твой походный рюкзак (в поле: {mins} мин. {secs} сек.):</b>{pick_note}\n\n"
+            f"🎒 <b>Твой единый рюкзак (в поле: {mins} мин. {secs} сек.):</b>{pick_note}\n\n"
             f"{loot_str}\n\n"
             f"{scout_status}\n\n"
             "⚠️ <i>Опасность растёт с каждой минутой! На тебя могут устроить засаду (экипированную кирку могут отобрать). Жми кнопку ниже, чтобы зафиксировать лут и сбежать в хату:</i>"
@@ -6839,7 +6839,7 @@ def background_ticker():
                 equipped_k = p_knife_row["equipped_knife"] if (p_knife_row and p_knife_row["equipped_knife"]) else None
                 has_knife = equipped_k if equipped_k else False
 
-                # Достаем накопленный рюкзак вылазки (лут памятников + любые трофеи с убитых врагов)
+                # Достаем накопленный единый рюкзак (лут памятников + любые добыча с убитых врагов)
                 bp = get_backpack_items(uid, conn=conn)
                 scout_note = ""
                 scout_found = False
@@ -7257,7 +7257,7 @@ def background_ticker():
                     winner_uid = current_champ_uid
                     award_airdrop(winner_uid)
                     
-                    # Переносим все собранные трофеи со всех погибших на склад победителя
+                    # Переносим все собранные добыча со всех погибших на склад победителя
                     for item_id, count in all_trophies_items:
                         add_backpack_item(winner_uid, item_id, count, conn=conn)
 
@@ -7274,7 +7274,7 @@ def background_ticker():
                         f"{fight_summary}\n\n"
                         f"🏆 <b>ПОБЕДИТЕЛЬ:</b> <b>{w_name}</b> перебил всех конкурентов и забрал военный контейнер!\n\n"
                         f"📦 <b>Сгружено в сундук базы победителя (Военный груз):</b>\n{loot_str}\n\n"
-                        f"💀 <b>ТРОФЕИ С ТРУПОВ ПОВЕРЖЕННЫХ ВРАГОВ:</b>\n{trophies_str}"
+                        f"💀 <b>ДОБЫЧА С БОЯ С ТРУПОВ ПОВЕРЖЕННЫХ ВРАГОВ:</b>\n{trophies_str}"
                     )
                     try:
                         send_chat_msg(chat_id, win_text)
