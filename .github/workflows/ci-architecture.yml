@@ -92,6 +92,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Prebuild instrumentation APKs before emulator startup
+        run: gradle --no-daemon --stacktrace assembleDebug assembleDebugAndroidTest
       - name: Run Android migration and storage tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
