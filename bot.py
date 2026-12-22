@@ -3158,7 +3158,7 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
     
     has_turret = p["has_turret"] if "has_turret" in p.keys() else 0
     turret_ammo = p["turret_ammo"] if "turret_ammo" in p.keys() else 0
-    st_turrets = get_storage_item(uid, "turret", conn=conn)
+    st_turrets = get_backpack_item(uid, "turret", conn=conn)
     st_wm = get_storage_item(uid, "windmill", conn=conn)
     st_bat = get_storage_item(uid, "battery", conn=conn)
     
@@ -3286,7 +3286,7 @@ def cmd_chest(message):
             
     markup = types.InlineKeyboardMarkup(row_width=2)
     has_turret = p["has_turret"] if "has_turret" in p.keys() else 0
-    st_turrets = get_storage_item(message.from_user.id, "turret")
+    st_turrets = get_backpack_item(message.from_user.id, "turret")
     st_wm = get_storage_item(message.from_user.id, "windmill")
     st_bat = get_storage_item(message.from_user.id, "battery")
     if not has_turret and (st_turrets > 0 or st_wm > 0 or st_bat > 0):
@@ -5222,7 +5222,7 @@ def on_callback_query(call):
                 
         markup = types.InlineKeyboardMarkup(row_width=2)
         has_turret = p["has_turret"] if "has_turret" in p.keys() else 0
-        st_turrets = get_storage_item(uid, "turret")
+        st_turrets = get_backpack_item(uid, "turret")
         st_wm = get_storage_item(uid, "windmill")
         st_bat = get_storage_item(uid, "battery")
         if not has_turret and (st_turrets > 0 or st_wm > 0 or st_bat > 0):
@@ -5364,7 +5364,7 @@ def on_callback_query(call):
                 pass
             return
             
-        st_t = get_storage_item(uid, "turret", conn=conn)
+        st_t = get_backpack_item(uid, "turret", conn=conn)
         st_wm = get_storage_item(uid, "windmill", conn=conn)
         st_bat = get_storage_item(uid, "battery", conn=conn)
         
@@ -5389,7 +5389,7 @@ def on_callback_query(call):
                 pass
             return
             
-        add_storage_item(uid, "turret", -1, conn=conn)
+        add_backpack_item(uid, "turret", -1, conn=conn)
         add_storage_item(uid, "windmill", -1, conn=conn)
         add_storage_item(uid, "battery", -1, conn=conn)
         c.execute("UPDATE players SET has_turret = 1, turret_ammo = 0 WHERE user_id = ?", (uid,))
