@@ -25,15 +25,6 @@ def init_db():
         username TEXT,
         first_name TEXT,
         hp INTEGER DEFAULT 100,
-        equipped_weapon TEXT DEFAULT NULL,
-        equipped_armor TEXT DEFAULT 'naked',
-        pocket_arrows INTEGER DEFAULT 0,
-        pocket_harpoon INTEGER DEFAULT 0,
-        pocket_pistol_ammo INTEGER DEFAULT 0,
-        pocket_rifle_ammo INTEGER DEFAULT 0,
-        pocket_bandages INTEGER DEFAULT 0,
-        pocket_syringes INTEGER DEFAULT 0,
-        pocket_keycard TEXT DEFAULT NULL,
         base_tier TEXT DEFAULT 'wood',
         cabinet_res INTEGER DEFAULT 240,
         cabinet_paid_until REAL DEFAULT 0,
@@ -233,12 +224,6 @@ def init_db():
     )
     """)
 
-    # Миграция: добавление pocket_arrows, если колонка отсутствует
-    try:
-        c.execute("ALTER TABLE players ADD COLUMN pocket_arrows INTEGER DEFAULT 0")
-    except Exception:
-        pass
-
     # Миграция: добавление thread_id в authorized_chats
     try:
         c.execute("ALTER TABLE authorized_chats ADD COLUMN thread_id INTEGER DEFAULT NULL")
@@ -281,13 +266,20 @@ def init_db():
     except Exception:
         pass
     try:
-        c.execute("ALTER TABLE players ADD COLUMN pocket_harpoon INTEGER DEFAULT 0")
-    except Exception:
-        pass
-    try:
         c.execute("ALTER TABLE players ADD COLUMN helis_downed INTEGER DEFAULT 0")
     except Exception:
         pass
+
+    # Удаляем старые поля боевой экипировки и карманов из существующих БД.
+    for legacy_column in (
+        "equipped_weapon", "equipped_armor", "pocket_arrows", "pocket_harpoon",
+        "pocket_pistol_ammo", "pocket_rifle_ammo", "pocket_bandages",
+        "pocket_syringes", "pocket_keycard"
+    ):
+        try:
+            c.execute(f"ALTER TABLE players DROP COLUMN {legacy_column}")
+        except Exception:
+            pass
 
     # Миграция: чекпоинт разведки баз на вылазке (excursions.last_scout_checkpoint)
     try:
@@ -393,26 +385,6 @@ def init_db():
         PRIMARY KEY (scout_id, target_id)
     )
     """)
-
-    # Одноразовый сброс старых полей карманов и ручной боевой экипировки.
-    # Новая игровая логика читает только backpack; тестовые старые значения не мигрируются.
-    c.execute("CREATE TABLE IF NOT EXISTS schema_migrations (migration_id TEXT PRIMARY KEY, applied_at REAL)")
-    c.execute("SELECT 1 FROM schema_migrations WHERE migration_id = ?", ("unified_backpack_cutover_v1",))
-    if not c.fetchone():
-        c.execute("""
-            UPDATE players SET
-                equipped_weapon = NULL,
-                equipped_armor = 'naked',
-                pocket_arrows = 0,
-                pocket_harpoon = 0,
-                pocket_pistol_ammo = 0,
-                pocket_rifle_ammo = 0,
-                pocket_bandages = 0,
-                pocket_syringes = 0,
-                pocket_keycard = NULL
-        """)
-        c.execute("INSERT INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)",
-                  ("unified_backpack_cutover_v1", time.time()))
 
     conn.commit()
     conn.close()
