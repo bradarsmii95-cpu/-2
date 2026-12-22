@@ -5463,23 +5463,17 @@ def on_callback_query(call):
                 pass
             return
             
-        avail_556 = get_storage_item(uid, "ammo_556", conn=conn) + get_storage_item(uid, "rifle_ammo", conn=conn)
+        avail_556 = get_backpack_item(uid, "ammo_556", conn=conn)
         if avail_556 <= 0:
             conn.close()
             try:
-                bot.answer_callback_query(call.id, "❌ На складе базы нет патронов 5.56 мм! Скрафти их в /craft.", show_alert=True)
+                bot.answer_callback_query(call.id, "❌ В рюкзаке нет патронов 5.56 мм! Скрафти их в /craft.", show_alert=True)
             except Exception:
                 pass
             return
-            
+
         actual_add = min(need_ammo, avail_556)
-        st_556 = get_storage_item(uid, "ammo_556", conn=conn)
-        from_556 = min(actual_add, st_556)
-        from_legacy = actual_add - from_556
-        if from_556 > 0:
-            add_storage_item(uid, "ammo_556", -from_556, conn=conn)
-        if from_legacy > 0:
-            add_storage_item(uid, "rifle_ammo", -from_legacy, conn=conn)
+        add_backpack_item(uid, "ammo_556", -actual_add, conn=conn)
         c.execute("UPDATE players SET turret_ammo = turret_ammo + ? WHERE user_id = ?", (actual_add, uid))
         conn.commit()
         conn.close()
