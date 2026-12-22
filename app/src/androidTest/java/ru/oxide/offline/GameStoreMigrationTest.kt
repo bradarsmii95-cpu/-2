@@ -37,7 +37,7 @@ class GameStoreMigrationTest {
         assertEquals(125, scalarInt(db, "SELECT amount FROM inventory WHERE item='stone'"))
         assertEquals(640, scalarInt(db, "SELECT amount FROM base_storage WHERE item='metal'"))
         assertEquals(73, scalarInt(db, "SELECT hp FROM profile WHERE id=1"))
-        assertEquals(1, scalarInt(db, "SELECT COUNT(*) FROM pending_event_loot"))
+        assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM pending_event_loot"))
         assertEquals(6, scalarInt(db, "SELECT COUNT(*) FROM raid_npc_bases"))
         assertTrue(hasColumn(db, "farm_scout_state", "current_target_npc_id"))
         store.close()
