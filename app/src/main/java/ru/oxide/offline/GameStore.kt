@@ -139,17 +139,11 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
                 values[name] = if (c.isNull(index)) null else c.getString(index)
             }
         }
-        values.forEach { (column, item) ->
-            if (!item.isNullOrBlank() && item != "naked") {
-                val valid = when (column) {
-                    "equipped_weapon" -> item in BackpackCatalog.weapons
-                    "armor_key" -> item in BackpackCatalog.armor
-                    "pickaxe_key" -> item in BackpackCatalog.tools
-                    else -> false
-                }
-                if (valid) setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + 1)
-            }
-        }
+        // These legacy columns only selected items already owned in inventory.
+        // Do not increment counts here: that would duplicate owned weapons/armor/tools.
+        if ("equipped_weapon" in columns) db.execSQL("UPDATE profile SET equipped_weapon=NULL WHERE id=1")
+        if ("armor_key" in columns) db.execSQL("UPDATE profile SET armor_key='naked' WHERE id=1")
+        if ("pickaxe_key" in columns) db.execSQL("UPDATE profile SET pickaxe_key=NULL WHERE id=1")
     }
 
     private fun createRaidScoutingTables(db: SQLiteDatabase) {
@@ -715,7 +709,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
                 loot.forEach { (k, v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
             } else {
                 db.execSQL("DELETE FROM inventory")
-                loot.putAll(carried)
+                loot.putAll(fight.playerFinal.backpack)
             }
             // Бой завершён, персонаж вернулся домой: комфорт базы восстанавливает здоровье.
             db.execSQL("UPDATE profile SET hp=100 WHERE id=1")
@@ -772,7 +766,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
                 }
             } else {
                 db.execSQL("DELETE FROM inventory")
-                loot.putAll(carried)
+                loot.putAll(forcedPlayer.backpack)
             }
             db.execSQL("UPDATE profile SET hp=100 WHERE id=1")
             db.setTransactionSuccessful()
@@ -901,7 +895,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
                 } else {
                     db.execSQL("DELETE FROM inventory")
                     resultLoot.clear()
-                    resultLoot.putAll(carried)
+                    resultLoot.putAll(fight.playerFinal.backpack)
                     roadLoot.forEach { (k,v) -> resultLoot[k] = (resultLoot[k] ?: 0) + v }
                     lootLost = resultLoot.toMap()
                     report = fight.log + listOf("☠️ Поражение. Рюкзак и добыча вылазки потеряны: " +
