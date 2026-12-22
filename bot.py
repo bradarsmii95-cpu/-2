@@ -577,6 +577,43 @@ def set_backpack_items(user_id, items_dict, conn=None):
 
 # Совместимые имена на время перевода всех сценариев вылазок на единый рюкзак.
 # Эти функции больше не читают и не записывают excursions.backpack.
+def get_backpack_weapon(user_id, conn=None, water_only=False):
+    items = get_backpack_items(user_id, conn=conn)
+    ammo_for = {"pistol":"ammo_pistol", "arrows":"ammo_arrows", "harpoon":"ammo_harpoon", "5.56":"ammo_556"}
+    choices = []
+    for key, info in config.WEAPONS.items():
+        if items.get(key, 0) <= 0 or (water_only and key != "harpoon"):
+            continue
+        if items.get(ammo_for.get(info.get("ammo_type"), "ammo_556"), 0) <= 0:
+            continue
+        choices.append((info.get("damage", 0), info.get("accuracy", 0), info.get("shots_per_round", 1), key))
+    return max(choices)[3] if choices else None
+
+
+def get_backpack_armor(user_id, conn=None, require_hazmat=False, water_only=False):
+    items = get_backpack_items(user_id, conn=conn)
+    if require_hazmat:
+        return "hazmat" if items.get("hazmat", 0) > 0 else "naked"
+    if water_only:
+        return "diving_suit" if items.get("diving_suit", 0) > 0 else "naked"
+    choices = []
+    for key, count in items.items():
+        if count <= 0:
+            continue
+        armor_key = key if key in config.ARMOR_SETS else (f"armor_{key}" if f"armor_{key}" in config.ARMOR_SETS else None)
+        if armor_key and armor_key != "naked":
+            choices.append((config.ARMOR_SETS[armor_key].get("protection", 0), armor_key))
+    return max(choices, default=(0, "naked"))[1]
+
+
+def get_backpack_keycard(user_id, conn=None):
+    items = get_backpack_items(user_id, conn=conn)
+    for key in ("keycard_red", "keycard_blue", "keycard_green"):
+        if items.get(key, 0) > 0:
+            return key
+    return None
+
+
 def get_excursion_backpack(user_id, conn=None):
     return get_backpack_items(user_id, conn=conn)
 
@@ -681,36 +718,27 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
     else:
         rank_badge = "Новичок (0 PTS)"
     
-    armor_info = get_armor_info(p["equipped_armor"])
-    weapon_info = config.WEAPONS.get(p["equipped_weapon"])
-    w_name = weapon_info["name"] if weapon_info else "🪨 Булыжник и кулаки 👊 (оружие не скрафчено)"
-    
+    bp_items = get_backpack_items(user_id)
+    armor_key = get_backpack_armor(user_id)
+    weapon_key = get_backpack_weapon(user_id)
+    armor_info = get_armor_info(armor_key)
+    weapon_info = config.WEAPONS.get(weapon_key)
+    w_name = weapon_info["name"] if weapon_info else "🪨 Булыжник и кулаки 👊 (нет подходящего оружия с боезапасом)"
+
     weapon_ammo_note = ""
     if weapon_info:
         req_type = weapon_info["ammo_type"]
-        if req_type == "pistol":
-            cur_ammo = p["pocket_pistol_ammo"]
-            req_label = "пистолетные 9мм"
-        elif req_type == "arrows":
-            cur_ammo = p["pocket_arrows"]
-            req_label = "стрелы"
-        elif req_type == "harpoon":
-            cur_ammo = p["pocket_harpoon"] if "pocket_harpoon" in p.keys() else 0
-            req_label = "гарпунные стрелы"
-        else:
-            cur_ammo = p["pocket_rifle_ammo"]
-            req_label = "патроны 5.56 мм"
-            
-        if cur_ammo > 0:
-            weapon_ammo_note = f"\n• Боезапас в кармане: <b>{cur_ammo} шт.</b> ({req_label}) ✅"
-        else:
-            weapon_ammo_note = f"\n• ⚠️ <b>НЕТ ПАТРОНОВ В КАРМАНЕ!</b> (Нужны: {req_label}) — в бою пойдёшь на кулаках!"
-    
+        ammo_item = {"pistol":"ammo_pistol", "arrows":"ammo_arrows", "harpoon":"ammo_harpoon", "5.56":"ammo_556"}.get(req_type, "ammo_556")
+        cur_ammo = bp_items.get(ammo_item, 0)
+        req_label = weapon_info.get("ammo_name", "боеприпасы")
+        weapon_ammo_note = f"\n• Боезапас в рюкзаке: <b>{cur_ammo} шт.</b> ({req_label}) ✅"
+
     prot_percent = int(armor_info["protection"] * 100)
     rad_text = "Есть (можно на РТ) ☢️" if armor_info.get("rad_protection") else "Нет (радиация убьёт) ❌"
     water_text = "Есть (можно на дно океана) 🌊" if armor_info.get("water_protection") else "Нет ❌"
-    card_name = RES_NAMES.get(p["pocket_keycard"], ("Нет", ""))[0] if p["pocket_keycard"] else "Нет"
-    
+    card_key = get_backpack_keycard(user_id)
+    card_name = RES_NAMES.get(card_key, ("Нет", ""))[0] if card_key else "Нет"
+
     pickaxe_key = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
     knife_key = p["equipped_knife"] if "equipped_knife" in p.keys() else None
     
@@ -720,12 +748,7 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
     pick_text = f"{pick_info['name']} (+{pick_info['bonus_percent']}% фарма) ⛏" if pick_info else "🪨 Обычный булыжник (базовый фарм)"
     knife_text = f"{knife_info['name']} (+{knife_info['bonus_percent']}% с бочек) 🗡" if knife_info else "Нет (руками/камнем)"
     
-    match_arr = " 🎯 (к оружию)" if weapon_info and weapon_info["ammo_type"] == "arrows" else ""
-    match_h = " 🎯 (к оружию)" if weapon_info and weapon_info["ammo_type"] == "harpoon" else ""
-    match_p = " 🎯 (к оружию)" if weapon_info and weapon_info["ammo_type"] == "pistol" else ""
-    match_r = " 🎯 (к оружию)" if weapon_info and weapon_info["ammo_type"] == "5.56" else ""
-    cur_h = p["pocket_harpoon"] if "pocket_harpoon" in p.keys() else 0
-    
+
     ex_warning = ""
     if on_ex:
         ex_warning = (
@@ -749,14 +772,9 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
         f"🛠 <b>Инструменты:</b>\n"
         f"• Кирка: <b>{pick_text}</b>\n"
         f"• Нож для бочек: <b>{knife_text}</b>\n\n"
-        f"🎒 <b>В карманах (на вылазке):</b>\n"
-        f"• Стрелы (к Луку): <b>{p['pocket_arrows']} шт.</b>{match_arr}\n"
-        f"• Гарпунные стрелы (к Гарпуну): <b>{cur_h} шт.</b>{match_h}\n"
-        f"• Пистолетные 9мм (к ПЭшке/Револьверу/СМГ): <b>{p['pocket_pistol_ammo']} шт.</b>{match_p}\n"
-        f"• Патроны 5.56 мм (к АК-47): <b>{p['pocket_rifle_ammo']} шт.</b>{match_r}\n"
-        f"• Бинты (+15 HP): <b>{p['pocket_bandages']} / 2 шт.</b>\n"
-        f"• Медшприцы (+35 HP): <b>{p['pocket_syringes']} / 1 шт.</b>\n"
-        f"• Ключ-карта: <b>{card_name}</b>\n\n"
+        f"🎒 <b>Единый рюкзак:</b>\n"
+        + ("\n".join([f"• {RES_NAMES.get(k, (k, ''))[0]}: <b>{v}</b>" for k, v in bp_items.items() if v > 0]) or "• Пусто")
+        + "\n\n"
         "<i>(При гибели в поле экипированная кирка выпадает охотнику в трофеи!)</i>"
     )
     
