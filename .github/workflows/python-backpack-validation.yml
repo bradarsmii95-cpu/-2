@@ -85,5 +85,37 @@ jobs:
               assert all(int(value) >= 0 for value in final["backpack"].values())
           assert result["attacker_final"]["backpack"].get("ammo_556", 0) <= 6
           assert result["defender_final"]["backpack"].get("ammo_arrows", 0) <= 4
+
+          switcher = {
+              "name": "Switcher",
+              "hp": 100,
+              "backpack": {
+                  "ak47": 1,
+                  "ammo_556": 1,
+                  "smg": 1,
+                  "ammo_pistol": 20,
+                  "armor_metal": 1,
+              },
+          }
+          melee_opponent = {"name": "Opponent", "hp": 100, "backpack": {}}
+          switch_result = game_logic.resolve_combat(switcher, melee_opponent)
+          assert any("переключается" in line for line in switch_result["log"])
+
+          diver = {
+              "name": "Diver",
+              "hp": 100,
+              "backpack": {
+                  "ak47": 1,
+                  "ammo_556": 50,
+                  "harpoon": 1,
+                  "ammo_harpoon": 50,
+                  "armor_metal": 1,
+                  "diving_suit": 1,
+              },
+          }
+          other_diver = {"name": "Other diver", "hp": 100, "backpack": {"diving_suit": 1}}
+          water_result = game_logic.resolve_combat(diver, other_diver, combat_context="water")
+          assert water_result["attacker_final"]["weapon_key"] == "harpoon"
+          assert water_result["attacker_final"]["armor_key"] == "diving_suit"
           print("Backpack combat validation passed")
           PY
