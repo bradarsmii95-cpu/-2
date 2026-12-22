@@ -2735,7 +2735,7 @@ def show_raid_target_card(uid, target_uid, chat_id, message_id=None, is_edit=Fal
             stock_lines.append(f"• 💣 Сачели: <b>{have_satchels} шт.</b> (+{have_satchels * 38} HP)")
         if is_wood and have_molotovs > 0:
             stock_lines.append(f"• 🔥 Молотовы: <b>{have_molotovs} шт.</b> (+{have_molotovs * 84} HP)")
-        stock_text = "\n".join(stock_lines) if stock_lines else "<i>У тебя в сундуке нет взрывчатки!</i>"
+        stock_text = "\n".join(stock_lines) if stock_lines else "<i>У тебя в рюкзаке нет взрывчатки!</i>"
 
         if optimal_mix is None:
             missing_hp = wall_hp - total_dmg
@@ -3175,11 +3175,11 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
     furnace_text = "Построена 🔥" if p["has_furnace"] else "Не построена ❌"
     
     has_large_furnace = p["has_large_furnace"] if "has_large_furnace" in p.keys() else 0
-    st_lf = get_storage_item(uid, "large_furnace", conn=conn)
+    st_lf = get_backpack_item(uid, "large_furnace", conn=conn)
     if has_large_furnace >= 2:
         large_furnace_text = f"Установлено 2 шт. (МАКС) {em('large_furnace', '🏭')}{em('large_furnace', '🏭')}"
     elif has_large_furnace == 1:
-        extra_txt = f" (в сундуке ещё {st_lf} шт. 📦)" if st_lf > 0 else ""
+        extra_txt = f" (в рюкзаке ещё {st_lf} шт. 📦)" if st_lf > 0 else ""
         large_furnace_text = f"Установлена 1 шт. {em('large_furnace', '🏭')}{extra_txt}"
     else:
         large_furnace_text = f"В сундуке ({st_lf} шт.) 📦" if st_lf > 0 else "Не установлена ❌ (Добывается на Красной карте 🔴)"
@@ -3242,7 +3242,7 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
             types.InlineKeyboardButton(btn_label, callback_data="menu_large_furnace")
         )
     if has_large_furnace < 2 and st_lf > 0:
-        install_label = f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)" if has_large_furnace == 1 else f"🏭 Установить Большую печь ({st_lf} в сундуке)"
+        install_label = f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)" if has_large_furnace == 1 else f"🏭 Установить Большую печь ({st_lf} в рюкзаке)"
         markup.add(
             types.InlineKeyboardButton(install_label, callback_data="install_large_furnace")
         )
@@ -3326,7 +3326,7 @@ def cmd_chest(message):
     has_lf = p["has_large_furnace"] if "has_large_furnace" in p.keys() else 0
     st_lf = get_storage_item(message.from_user.id, "large_furnace")
     if has_lf < 2 and st_lf > 0:
-        btn_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в сундуке)"
+        btn_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в рюкзаке)"
         markup.add(types.InlineKeyboardButton(btn_txt, callback_data="install_large_furnace"))
 
     markup.add(
@@ -3399,7 +3399,7 @@ def build_top_message(user_id=None):
     text += f"• {em('skull', '💀')} PvP Убийство: <b>+100 PTS</b>\n"
     text += f"• 🏰 Тир базы: {em('wood', '🪵')} Дерево (+50) | {em('stone', '🪨')} Камень (+150) | {em('metal', '⚙️')} Металл (+350) | {em('hqm', '🛡')} МВК (+750)\n"
     text += f"• ⚒ Верстак: {em('workbench_1', '1️⃣')} I (+100) | {em('workbench_2', '2️⃣')} II (+250) | {em('workbench_3', '3️⃣')} III (+500)\n"
-    text += f"• {em('scrap', '⚙️')} Скрап в сундуке: <b>+1 PTS за каждые 2 шт.</b>\n"
+    text += f"• {em('scrap', '⚙️')} Скрап в рюкзаке: <b>+1 PTS за каждые 2 шт.</b>\n"
     
     if user_id and user_rank:
         king_tag = " 👑 <b>(КОРОЛЬ ОСТРОВА)</b>" if user_rank == 1 else ""
@@ -3479,7 +3479,7 @@ def build_rules_message(page=1):
             "✈️ <b>7. АИРДРОП:</b>\n"
             "• Самолёт сбрасывает военный контейнер в чат. У игроков есть 3 минуты, чтобы нажать «Бежать на Аирдроп». Если претендентов несколько — происходит королевская битва за дроп!\n\n"
             "🏆 <b>8. ЗАЛ СЛАВЫ И ВАЙПЫ:</b>\n"
-            "• Зарабатывай PTS (очки доминирования) за сбитые вертолёты (+300 PTS), победы в рейдах (+250 PTS), аирдропы (+150 PTS), фраги (+100 PTS), уровень базы и скрап в сундуке!\n"
+            "• Зарабатывай PTS (очки доминирования) за сбитые вертолёты (+300 PTS), победы в рейдах (+250 PTS), аирдропы (+150 PTS), фраги (+100 PTS), уровень базы и скрап в рюкзаке!\n"
             "• Каждый понедельник в 12:00 МСК — вайп острова. Топ-1 игрок навсегда заносится в Зал Славы чемпионов сервера и получает особый титул победителя!"
         )
 
@@ -3904,12 +3904,12 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
 
     if not has_lf:
         conn_lf = database.get_connection()
-        st_lf = get_storage_item(uid, "large_furnace", conn=conn_lf)
+        st_lf = get_backpack_item(uid, "large_furnace", conn=conn_lf)
         conn_lf.close()
         if st_lf > 0:
             text = (
                 "🏭 <b>БОЛЬШАЯ ПЕЧЬ (ГОТОВА К УСТАНОВКЕ)</b>\n\n"
-                f"У тебя в сундуке базы лежит: <b>{st_lf} шт.</b> Большой печи!\n\n"
+                f"У тебя в рюкзаке базы лежит: <b>{st_lf} шт.</b> Большой печи!\n\n"
                 "• Вместимость: огромные партии по <b>500</b> и <b>1000</b> единиц руды.\n"
                 "• Скорость плавки: 1.8 сек. на 1 руду (15 мин. на 500 шт., 30 мин. на 1000 шт.).\n"
                 "• Позволяет одновременно плавить руду в Малой и Большой печи!\n"
@@ -3966,7 +3966,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
     ore_s = get_backpack_item(uid, "ore_sulfur")
     ore_h = get_backpack_item(uid, "ore_hqm")
     wood_cnt = get_backpack_item(uid, "wood")
-    st_lf = get_storage_item(uid, "large_furnace")
+    st_lf = get_backpack_item(uid, "large_furnace")
 
     # Формируем текст и меню
     if has_lf == 1:
@@ -4024,7 +4024,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
                 markup.add(types.InlineKeyboardButton("🦾 МВК: 100 шт. ➔ 30 мин. (-1000 дерева)", callback_data="smelt_lf_1_hqm_100"))
 
         if st_lf > 0:
-            markup.add(types.InlineKeyboardButton(f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)", callback_data="install_large_furnace"))
+            markup.add(types.InlineKeyboardButton(f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)", callback_data="install_large_furnace"))
 
     else:
         # has_lf == 2
@@ -5260,9 +5260,9 @@ def on_callback_query(call):
                 markup.add(types.InlineKeyboardButton("⚡ Монтаж турели (Требуется ветряк + АКБ)", callback_data="install_turret"))
 
         has_lf = p["has_large_furnace"] if "has_large_furnace" in p.keys() else 0
-        st_lf = get_storage_item(uid, "large_furnace")
+        st_lf = get_backpack_item(uid, "large_furnace")
         if has_lf < 2 and st_lf > 0:
-            btn_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в сундуке)"
+            btn_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в рюкзаке)"
             markup.add(types.InlineKeyboardButton(btn_txt, callback_data="install_large_furnace"))
 
         markup.add(
@@ -5701,10 +5701,10 @@ def on_callback_query(call):
                 markup.add(types.InlineKeyboardButton(btn_txt, callback_data="menu_large_furnace"))
             if has_lf < 2:
                 conn_lf = database.get_connection()
-                st_lf = get_storage_item(uid, "large_furnace", conn=conn_lf)
+                st_lf = get_backpack_item(uid, "large_furnace", conn=conn_lf)
                 conn_lf.close()
                 if st_lf > 0:
-                    inst_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в сундуке)"
+                    inst_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в рюкзаке)"
                     markup.add(types.InlineKeyboardButton(inst_txt, callback_data="install_large_furnace"))
 
         markup.add(types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main"))
@@ -5901,12 +5901,12 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, "❌ На твоей базе уже установлено максимальное количество Больших печей (2 шт.)!", show_alert=True)
             return
 
-        st_lf = get_storage_item(uid, "large_furnace")
+        st_lf = get_backpack_item(uid, "large_furnace")
         if st_lf <= 0:
-            bot.answer_callback_query(call.id, "❌ У тебя в сундуке нет Большой печи! Её можно выбить только в Красной комнате Радтауна.", show_alert=True)
+            bot.answer_callback_query(call.id, "❌ У тебя в рюкзаке нет Большой печи! Её можно выбить только в Красной комнате Радтауна.", show_alert=True)
             return
 
-        add_storage_item(uid, "large_furnace", -1)
+        add_backpack_item(uid, "large_furnace", -1)
         new_cnt = has_lf + 1
         conn = database.get_connection()
         c = conn.cursor()
