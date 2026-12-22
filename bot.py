@@ -581,12 +581,6 @@ def settle_combat_backpacks(combat_result, attacker_uid, defender_uid, conn=None
             winner_items[item_id] = winner_items.get(item_id, 0) + count
     set_backpack_items(winner_uid, winner_items, conn=conn)
     set_backpack_items(loser_uid, {}, conn=conn)
-    # Старые блоки отчётов больше не должны повторно начислять переданные предметы.
-    for key in ("ammo_arrows", "ammo_pistol", "ammo_rifle", "ammo_556",
-                "ammo_harpoon", "bandages", "syringes"):
-        loser_final[key] = 0
-
-
 def get_backpack_weapon(user_id, conn=None, water_only=False):
     items = get_backpack_items(user_id, conn=conn)
     ammo_for = {"pistol":"ammo_pistol", "arrows":"ammo_arrows", "harpoon":"ammo_harpoon", "5.56":"ammo_556"}
@@ -1305,67 +1299,6 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             loot_report.append(f"🗡 <b>ДОБЫЧА С БОЯ: Отобран {config.TOOLS.get(target_knife, {}).get('name', 'Нож')}!</b>")
 
         # Переносим уцелевшие боеприпасы и аптечки погибшего фармилы
-        rem_arr = def_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            add_backpack_item(uid, "ammo_arrows", rem_arr, conn=conn)
-            loot_report.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = def_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            add_backpack_item(uid, "ammo_pistol", rem_p, conn=conn)
-            loot_report.append(f"🔫 9мм патроны: +{rem_p} шт.")
-        rem_r = def_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            add_backpack_item(uid, "ammo_556", rem_r, conn=conn)
-            loot_report.append(f"🎯 5.56 мм патроны: +{rem_r} шт.")
-        rem_band = def_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_backpack_item(uid, "bandage", rem_band, conn=conn)
-            loot_report.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = def_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_backpack_item(uid, "syringe", rem_syr, conn=conn)
-            loot_report.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
-        # Раздеваем погибшего фармилу до голого
-        c.execute("""
-        UPDATE players SET 
-            hp = 100,
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL
-        WHERE user_id = ?
-        """, (target_uid,))
-            
-        loot_str = "\n".join(loot_report) if loot_report else "<i>У него в рюкзаке ещё ничего не было!</i>"
-        conn.commit()
-        conn.close()
-        
-        if att_fin.get("weapon_key"):
-            w_obj = config.WEAPONS.get(att_fin["weapon_key"])
-            w_name = w_obj["name"] if w_obj else "оружие"
-            intro_action = f"Ты вскинул <b>{w_name}</b> и открыл огонь на поражение!"
-        else:
-            intro_action = "Ты сжал верный булыжник в кулаке и ринулся в рукопашную!"
-
-        res_msg = (
-            f"💥 <b>ЗАСАДА! ТЫ ВЫСЛЕДИЛ ФАРМИЛУ!</b>\n\n"
-            f"В кустах у карьера замечен <b>{target_name}</b> (шумел киркой {mins} мин. {secs} сек.).\n"
-            f"{intro_action}\n\n"
-            f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-            f"🏆 <b>ПОБЕДА!</b> Ты ликвидировал фармилу и забрал весь его рюкзак:\n"
-            f"{loot_str}\n\n"
-            f"<i>(Вся добыча уже находится в твоём рюкзаке.)</i>"
-        )
-        markup_win = types.InlineKeyboardMarkup(row_width=1)
-        markup_win.add(
-            types.InlineKeyboardButton("🎯 Искать снова (10с)", callback_data="hunt_farmer"),
-            types.InlineKeyboardButton("⛏ Пойти фармить самому", callback_data="go_farm"),
-            types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
-        )
-        if is_edit and message_id:
-            bot.edit_message_text(res_msg, chat_id, message_id, reply_markup=markup_win)
-        else:
-            send_chat_msg(chat_id, res_msg, reply_markup=markup_win, thread_id=thread_id)
-            
         # Уведомление убитому фармиле в личку
         try:
             pick_loss_msg = f"\n⚠️ Твоя {config.TOOLS.get(target_pick, {}).get('name', 'кирка')} была отобрана охотником!" if target_pick else ""
@@ -1403,62 +1336,6 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
         
         # Переносим уцелевшие патроны и аптечки охотника в рюкзак фармилы
-        rem_arr = att_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            trophies_dict["ammo_arrows"] = trophies_dict.get("ammo_arrows", 0) + rem_arr
-            trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = att_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            trophies_dict["ammo_pistol"] = trophies_dict.get("ammo_pistol", 0) + rem_p
-            trophies.append(f"🔫 9мм патроны: +{rem_p} шт.")
-        rem_r = att_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            trophies_dict["ammo_556"] = trophies_dict.get("ammo_556", 0) + rem_r
-            trophies.append(f"🎯 5.56 мм патроны: +{rem_r} шт.")
-        rem_band = att_fin.get("bandages", 0)
-        if rem_band > 0:
-            trophies_dict["bandage"] = trophies_dict.get("bandage", 0) + rem_band
-            trophies.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = att_fin.get("syringes", 0)
-        if rem_syr > 0:
-            trophies_dict["syringe"] = trophies_dict.get("syringe", 0) + rem_syr
-            trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
-        # Складываем добыча в единый рюкзак фармилы (не на базу!)
-        add_backpack_items(target_uid, trophies_dict, conn=conn)
-
-        # Раздеваем погибшего охотника до голого и сбрасываем старые поля
-        c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
-        c.execute("""
-        UPDATE players SET 
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL
-        WHERE user_id = ?
-        """, (uid,))
-
-        # Охотнику 10 секунд кулдауна в БД SQLite
-        set_user_cooldown(uid, "hunt", 10, conn=conn)
-        # Фармиле 15 секунд щита передышки от любых атак в БД SQLite
-        set_user_cooldown(target_uid, "hunt_shield", 15, conn=conn)
-        conn.commit()
-        conn.close()
-        
-        trophies_str = "\n".join([f"• {t}" for t in trophies]) if trophies else "<i>(Охотник нападал голым с кулаками)</i>"
-        res_msg = (
-            f"💥 <b>ЗАСАДА ПРОВАЛИЛАСЬ! ТЫ ПОГИБ И ПОТЕРЯЛ ВСЁ СНАРЯЖЕНИЕ!</b>\n\n"
-            f"Ты выскочил из кустов на <b>{target_name}</b>, но тот оказался начеку и уложил тебя в схватке!\n\n"
-            f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-            f"💀 <b>РАЗГРОМ:</b> Фармила снял с твоего трупа всё оружие, броню и припасы! Ты возродился на базе голым.\n"
-            f"<i>(Возрождение и передышка: 10 секунд)</i>"
-        )
-        markup_loss = types.InlineKeyboardMarkup(row_width=1)
-        markup_loss.add(
-            types.InlineKeyboardButton("🎯 Искать снова (10с)", callback_data="hunt_farmer"),
-            types.InlineKeyboardButton("⛏ Пойти фармить самому", callback_data="go_farm"),
-            types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
-        )
-        send_game_photo(chat_id, "death", res_msg, reply_markup=markup_loss, thread_id=thread_id)
-            
         # Уведомление фармиле в личку с кнопками быстрого спасения лута и добычей
         try:
             markup_def = types.InlineKeyboardMarkup(row_width=1)
@@ -1702,61 +1579,6 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
         trophies.append(f"🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
 
     # Переносим уцелевшие боеприпасы и аптечки
-    rem_arr = loser_fin.get("ammo_arrows", 0)
-    if rem_arr > 0:
-        add_backpack_item(winner_uid, "ammo_arrows", rem_arr, conn=conn)
-        trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-    rem_p = loser_fin.get("ammo_pistol", 0)
-    if rem_p > 0:
-        add_backpack_item(winner_uid, "ammo_pistol", rem_p, conn=conn)
-        trophies.append(f"🔫 Пистолетные патроны 9мм: +{rem_p} шт.")
-    rem_r = loser_fin.get("ammo_rifle", 0)
-    if rem_r > 0:
-        add_backpack_item(winner_uid, "ammo_556", rem_r, conn=conn)
-        trophies.append(f"🎯 Патроны 5.56 мм: +{rem_r} шт.")
-    rem_band = loser_fin.get("bandages", 0)
-    if rem_band > 0:
-        add_backpack_item(winner_uid, "bandage", rem_band, conn=conn)
-        trophies.append(f"🩹 Бинты: +{rem_band} шт.")
-    rem_syr = loser_fin.get("syringes", 0)
-    if rem_syr > 0:
-        add_backpack_item(winner_uid, "syringe", rem_syr, conn=conn)
-        trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
-    # Кулдаун на дорогу победителю
-    set_user_cooldown(winner_uid, "road", 60, conn=conn)
-    conn.commit()
-    conn.close()
-
-    if call:
-        bot.answer_callback_query(call.id, f"💥 СТОЛКНОВЕНИЕ НА ДОРОГЕ!")
-
-    trophies_str = "\n".join(trophies) if trophies else "<i>(Снаряжения не было)</i>"
-    loot_str = "\n".join(loot_report) if loot_report else "<i>Пусто!</i>"
-
-    # Сообщение победителю
-    win_msg = (
-        f"⚔️ <b>СТОЛКНОВЕНИЕ НА ДОРОГЕ! ВСТРЕЧНЫЙ БОЙ!</b>\n\n"
-        f"Ты вышел лутать бочки и нос к носу столкнулся с выжившим <b>{loser_name}</b>!\n"
-        f"Завязалась яростная дуэль за контроль над Дорогой:\n\n"
-        f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-        f"🏆 <b>ТЫ ОДЕРЖАЛ ПОБЕДУ!</b>\n"
-        f"Враг уничтожен и возродился голым на пляже!\n\n"
-        f"🛢 <b>ДОБЫЧА С БОЧЕК (в едином рюкзаке):</b>\n{loot_str}\n\n"
-        f"📦 <b>ДОБЫЧА С БОЯ С ТРУПА ВРАГА:</b>\n{trophies_str}\n\n"
-        f"❤️ Твоё здоровье: <b>{winner_fin['hp']} HP</b>"
-    )
-
-    # Сообщение проигравшему
-    lose_msg = (
-        f"💀 <b>СТОЛКНОВЕНИЕ НА ДОРОГЕ! ТЫ ПОГИБ!</b>\n\n"
-        f"Пока ты лутал бочки у обочины, на эту же дорогу вышел <b>{winner_name}</b>!\n"
-        f"Внезапная встреча нос к носу переросла в смертельную перестрелку:\n\n"
-        f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-        f"☠️ <b>{winner_name}</b> оказался сильнее или удачливее. Ты погиб и потерял своё экипированное снаряжение.\n"
-        f"Ты очнулся на базе абсолютно голым (100 HP)."
-    )
-
     # Отправляем сообщения участникам
     if uid == winner_uid:
         if call and message_id:
@@ -1921,19 +1743,6 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         if l_knife:
             add_backpack_item(winner_uid, l_knife, 1, conn=conn)
             trophies.append(f"🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
-
-        rem_harp = loser_fin.get("ammo_harpoon", 0)
-        if rem_harp > 0:
-            add_backpack_item(winner_uid, "ammo_harpoon", rem_harp, conn=conn)
-            trophies.append(f"🔱 Стрелы для гарпуна: +{rem_harp} шт.")
-        rem_band = loser_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_backpack_item(winner_uid, "bandage", rem_band, conn=conn)
-            trophies.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = loser_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_backpack_item(winner_uid, "syringe", rem_syr, conn=conn)
-            trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
 
         # Кулдауны на воду
         set_user_cooldown(winner_uid, "water", 300, conn=conn)
@@ -2186,27 +1995,6 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             loot_report.append(f"🗡 <b>ДОБЫЧА С БОЯ: Отобран {knife_title}!</b>")
 
         # Переносим уцелевшие боеприпасы и аптечки погибшего
-        rem_arr = def_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            add_backpack_item(attacker_uid, "ammo_arrows", rem_arr, conn=conn)
-            loot_report.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = def_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            add_backpack_item(attacker_uid, "ammo_pistol", rem_p, conn=conn)
-            loot_report.append(f"🔫 9мм патроны: +{rem_p} шт.")
-        rem_r = def_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            add_backpack_item(attacker_uid, "ammo_556", rem_r, conn=conn)
-            loot_report.append(f"🎯 5.56 мм патроны: +{rem_r} шт.")
-        rem_band = def_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_backpack_item(attacker_uid, "bandage", rem_band, conn=conn)
-            loot_report.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = def_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_backpack_item(attacker_uid, "syringe", rem_syr, conn=conn)
-            loot_report.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
         # Раздеваем погибшего лутера до голого
         c.execute("""
         UPDATE players SET 
@@ -2249,30 +2037,6 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
         
         # Переносим уцелевшие боеприпасы и медикаменты нападавшего
-        rem_arr = att_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            trophies_dict["ammo_arrows"] = trophies_dict.get("ammo_arrows", 0) + rem_arr
-            trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = att_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            trophies_dict["ammo_pistol"] = trophies_dict.get("ammo_pistol", 0) + rem_p
-            trophies.append(f"🔫 9мм патроны: +{rem_p} шт.")
-        rem_r = att_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            trophies_dict["ammo_556"] = trophies_dict.get("ammo_556", 0) + rem_r
-            trophies.append(f"🎯 5.56 мм патроны: +{rem_r} шт.")
-        rem_band = att_fin.get("bandages", 0)
-        if rem_band > 0:
-            trophies_dict["bandage"] = trophies_dict.get("bandage", 0) + rem_band
-            trophies.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = att_fin.get("syringes", 0)
-        if rem_syr > 0:
-            trophies_dict["syringe"] = trophies_dict.get("syringe", 0) + rem_syr
-            trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
-        # Складываем добыча охотника в единый рюкзак лутера (не на базу!)
-        add_backpack_items(target_uid, trophies_dict, conn=conn)
-
         # Раздеваем погибшего нападавшего до голого
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
         c.execute("""
@@ -3063,27 +2827,6 @@ def handle_raid_defense(uid, raid_id, call):
             add_backpack_item(attacker_id, def_knife, 1, conn=conn)
             trophies.append(f"🗡 {config.TOOLS.get(def_knife, {}).get('name', 'Нож')}")
 
-        rem_arr = def_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            add_backpack_item(attacker_id, "ammo_arrows", rem_arr, conn=conn)
-            trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = def_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            add_backpack_item(attacker_id, "ammo_pistol", rem_p, conn=conn)
-            trophies.append(f"🔫 9мм: +{rem_p} шт.")
-        rem_r = def_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            add_backpack_item(attacker_id, "ammo_556", rem_r, conn=conn)
-            trophies.append(f"🎯 5.56: +{rem_r} шт.")
-        rem_band = def_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_backpack_item(attacker_id, "bandage", rem_band, conn=conn)
-        rem_syr = def_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_backpack_item(attacker_id, "syringe", rem_syr, conn=conn)
-
-        c.execute("UPDATE players SET raids_won = raids_won + 1, pvp_kills = pvp_kills + 1 WHERE user_id = ?", (attacker_id,))
-        loot_str = "Весь рюкзак защитника уже передан рейдеру после победы в бою."
         # Включаем щит базе на 24 часа
         c.execute("UPDATE players SET shield_until = ? WHERE user_id = ?", (now + 86400, defender_id))
         conn.commit()
@@ -7206,31 +6949,6 @@ def background_ticker():
                         if l_knife:
                             all_trophies_items.append((l_knife, 1))
                             all_trophies_desc.append(f"• 🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
-
-                        rem_arr = loser_fin.get("ammo_arrows", 0)
-                        if rem_arr > 0:
-                            all_trophies_items.append(("ammo_arrows", rem_arr))
-                        rem_p = loser_fin.get("ammo_pistol", 0)
-                        if rem_p > 0:
-                            all_trophies_items.append(("ammo_pistol", rem_p))
-                        rem_r = loser_fin.get("ammo_rifle", 0)
-                        if rem_r > 0:
-                            all_trophies_items.append(("ammo_556", rem_r))
-                        rem_band = loser_fin.get("bandages", 0)
-                        if rem_band > 0:
-                            all_trophies_items.append(("bandage", rem_band))
-                        rem_syr = loser_fin.get("syringes", 0)
-                        if rem_syr > 0:
-                            all_trophies_items.append(("syringe", rem_syr))
-
-                        # Раздеваем проигравшего до голого в БД
-                        c.execute("""
-                        UPDATE players SET 
-                            hp = 100,
-                            equipped_pickaxe = NULL,
-                            equipped_knife = NULL
-                        WHERE user_id = ?
-                        """, (loser_uid,))
 
                         # Личное уведомление погибшему в ЛС
                         try:
