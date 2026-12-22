@@ -1420,11 +1420,13 @@ class MainActivity : Activity() {
             maxLines = 2
             setPadding(0, dp(1), 0, 0)
         })
-        tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply {
-            gravity = Gravity.CENTER
-            maxLines = 1
-            setPadding(0, 0, 0, 0)
-        })
+        if (detail.isNotBlank()) {
+            tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(0, 0, 0, 0)
+            })
+        }
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
