@@ -7136,10 +7136,7 @@ def background_ticker():
                     for k, v in loot.items():
                         item_key = v if k in ("weapon", "armor", "explosive") else k
                         cnt_item = 1 if k in ("weapon", "armor", "explosive") else v
-                        c.execute("""
-                        INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-                        ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                        """, (winner_uid, item_key, cnt_item, cnt_item))
+                        add_backpack_item(winner_uid, item_key, cnt_item, conn=conn)
 
                 if len(looters) == 1:
                     winner = looters[0]
@@ -7151,7 +7148,7 @@ def background_ticker():
                     win_text = (
                         f"🪂 <b>АИРДРОП УСПЕШНО ЗАХВАЧЕН!</b>\n\n"
                         f"Выживший <b>{w_name}</b> прибежал к контейнеру первым и забрал весь военный груз без единого выстрела!\n\n"
-                        f"📦 <b>Сгружено в сундук базы:</b>\n{loot_str}"
+                        f"🎒 <b>Добыча помещена в единый рюкзак:</b>\n{loot_str}"
                     )
                     try:
                         send_chat_msg(chat_id, win_text)
@@ -7375,17 +7372,11 @@ def background_ticker():
                             add_backpack_item(target_id, "scrap", scrap_loot, conn=conn)
                             add_backpack_item(target_id, "hqm", hqm_loot, conn=conn)
                             add_backpack_item(target_id, "ammo_556", ammo_loot, conn=conn)
-                            c.execute("""
-                                INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, 1)
-                                ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + 1
-                            """, (target_id, exp_loot))
+                            add_backpack_item(target_id, exp_loot, 1, conn=conn)
 
                             turret_text = ""
                             if has_turret_drop:
-                                c.execute("""
-                                    INSERT INTO storage (user_id, item_id, count) VALUES (?, 'turret', 1)
-                                    ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + 1
-                                """, (target_id,))
+                                add_backpack_item(target_id, "turret", 1, conn=conn)
                                 turret_text = "\n• 🔫 <b>АВТОМАТИЧЕСКАЯ ТУРЕЛЬ (1 шт.)!</b> (Установи на базе для защиты от оффлайн-рейдов!)"
 
                             c.execute("UPDATE players SET pvp_kills = pvp_kills + 1, helis_downed = helis_downed + 1 WHERE user_id = ?", (target_id,))
@@ -7397,7 +7388,7 @@ def background_ticker():
                                 f"💥 <b>ПАТРУЛЬНЫЙ ВЕРТОЛЁТ СБИТ!</b>\n\n"
                                 f"Выживший <b>{w_name}</b> непрерывным метким зажимом из АК-47 срезал винты вертолёта! "
                                 f"Объятая пламенем вертушка рухнула на землю!\n\n"
-                                f"📦 <b>Трофеи с места крушения (сгружены в сундук базы {w_name}):</b>\n"
+                                f"🎒 <b>Добыча с места крушения (в рюкзаке {w_name}):</b>\n"
                                 f"• ⚙️ Скрап: <b>+{scrap_loot}</b>\n"
                                 f"• 🔩 МВК: <b>+{hqm_loot}</b>\n"
                                 f"• 📦 Патроны 5.56: <b>+{ammo_loot} шт.</b>\n"
