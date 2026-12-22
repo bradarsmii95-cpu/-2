@@ -261,12 +261,6 @@ def init_db():
     except Exception:
         pass
 
-    # Миграция: рюкзак переносимого хабара на вылазках (excursions.backpack)
-    try:
-        c.execute("ALTER TABLE excursions ADD COLUMN backpack TEXT DEFAULT NULL")
-    except Exception:
-        pass
-
     # Миграция: чекпоинт разведки баз на вылазке (excursions.last_scout_checkpoint)
     try:
         c.execute("ALTER TABLE excursions ADD COLUMN last_scout_checkpoint INTEGER DEFAULT 0")
