@@ -2003,7 +2003,7 @@ class MainActivity : Activity() {
             card("⛏️ Инструменты и оружие", "Кирка, лук и стрелы") {
                 addGridRow(this,
                     { r -> addActionTile(r, "Каменная кирка", "pickaxe_stone", "150 дерева · 100 камня", "⛏️ Создать") { if (store.craftItem("pickaxe_stone", 0, mapOf("wood" to 150, "stone" to 100))) toast("Кирка создана") else toast("Не хватает ресурсов на складе базы"); render() } },
-                    { r -> addActionTile(r, "Экипировка", "pickaxe_stone", "+50% к добыче", "🪓 Экипировать") { if (!store.equipStonePickaxe()) toast("Сначала создай кирку") else toast("Кирка экипирована"); render() } }
+                    { r -> addActionTile(r, "Автовыбор кирки", "pickaxe_stone", "+50% к добыче", "🪓 Из рюкзака") { val tool = store.selectedTool("pickaxe"); toast(if (tool == null) "В рюкзаке нет кирки" else if (tool == "pickaxe") "Автоматически выбрана железная кирка" else "Автоматически выбрана каменная кирка") } }
                 )
                 addGridRow(this,
                     { r -> addActionTile(r, "Лук", "bow", "150 дерева · 30 ткани", "🏹 Создать") { if (store.craftItem("bow", 0, mapOf("wood" to 150, "cloth" to 30))) toast("Лук создан") else toast("Не хватает ресурсов на складе базы"); render() } },
@@ -2049,7 +2049,7 @@ class MainActivity : Activity() {
             })
         }
         if(selected==2 && store.amount("pickaxe")>0) card("🪓 Инструменты") {
-            addCompactButton(this,"Экипировать железную кирку","pickaxe") { if(store.equipIronPickaxe()) toast("Железная кирка экипирована") else toast("Сначала создай железную кирку"); render() }
+            addCompactButton(this,"Железная кирка — автовыбор","pickaxe") { toast(if (store.selectedTool("pickaxe") == "pickaxe") "Железная кирка автоматически выбрана из рюкзака" else "Железная кирка не выбрана: проверь содержимое рюкзака") }
         }
     }
 
