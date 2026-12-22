@@ -3961,11 +3961,11 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
         else:
             slots_info[s] = {"status": "idle", "left": 0, "data": s_data}
 
-    # Ресурсы на складе
-    ore_m = get_storage_item(uid, "ore_metal")
-    ore_s = get_storage_item(uid, "ore_sulfur")
-    ore_h = get_storage_item(uid, "ore_hqm")
-    wood_cnt = get_storage_item(uid, "wood")
+    # Ресурсы в рюкзаке
+    ore_m = get_backpack_item(uid, "ore_metal")
+    ore_s = get_backpack_item(uid, "ore_sulfur")
+    ore_h = get_backpack_item(uid, "ore_hqm")
+    wood_cnt = get_backpack_item(uid, "wood")
     st_lf = get_storage_item(uid, "large_furnace")
 
     # Формируем текст и меню
