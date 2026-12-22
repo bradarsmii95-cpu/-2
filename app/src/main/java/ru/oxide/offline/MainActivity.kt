@@ -1846,7 +1846,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        body.addView(label(if (result.success) "💥 РЕЙД УСПЕШЕН" else "🛡 АТАКА ОТБИТА",
+        body.addView(label(when { result.success -> "💥 РЕЙД УСПЕШЕН"; result.defended -> "🛡 АТАКА ОТБИТА"; else -> "⚠️ РЕЙД НЕВОЗМОЖЕН" },
             16f, true, if (result.success) 0xFF9BD2AC.toInt() else 0xFFE0B47A.toInt()))
         body.addView(label(result.message, 13f, false, 0xFFE1E9EC.toInt()))
         if (result.loot.isNotEmpty()) {
