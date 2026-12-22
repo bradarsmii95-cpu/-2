@@ -19,6 +19,7 @@ android {
         applicationId = "ru.oxide.offline"
         minSdk = 23
         targetSdk = 35
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("APP_VERSION") ?: "0.1.0"
         buildConfigField("String", "RUSTORE_PUSH_PROJECT_ID", "\"$escapedRuStoreProjectId\"")
@@ -61,4 +62,7 @@ kotlin {
 dependencies {
     implementation("ru.rustore.sdk:pushclient:7.6.1")
     implementation("androidx.core:core:1.16.0")
+
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
