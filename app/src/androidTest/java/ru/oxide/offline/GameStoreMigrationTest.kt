@@ -148,6 +148,52 @@ class GameStoreMigrationTest {
         }
     }
 
+    @Test
+    fun equipmentRequiresOwnedItemAndUpdatesSelectionAtomically() {
+        createSchema13Database()
+        val store = GameStore(context)
+        try {
+            assertTrue(!store.setEquippedWeapon("ak47"))
+            assertTrue(store.equippedWeapon() == null)
+
+            store.add("revolver", 1)
+            assertTrue(store.setEquippedWeapon("revolver"))
+            assertEquals("revolver", store.equippedWeapon())
+
+            assertTrue(!store.equipBow())
+            assertEquals("revolver", store.equippedWeapon())
+
+            store.add("pickaxe_stone", 1)
+            assertTrue(store.equipStonePickaxe())
+            assertEquals("pickaxe_stone", store.equippedPickaxe())
+            assertTrue(!store.equipIronPickaxe())
+            assertEquals("pickaxe_stone", store.equippedPickaxe())
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun craftingChecksWorkbenchBlueprintAndResourcesInSameTransaction() {
+        createSchema13Database()
+        val store = GameStore(context)
+        try {
+            val db = store.writableDatabase
+            db.execSQL("UPDATE profile SET workbench_level=1 WHERE id=1")
+            db.execSQL("INSERT INTO base_storage (item, amount) VALUES ('scrap', 20)")
+            assertTrue(!store.craftItem("hazmat", 1, mapOf("scrap" to 10)))
+            assertEquals(20, store.storageAmount("scrap"))
+            assertEquals(0, store.amount("hazmat"))
+
+            db.execSQL("INSERT INTO blueprints (item, unlocked_at) VALUES ('hazmat', 1)")
+            assertTrue(store.craftItem("hazmat", 1, mapOf("scrap" to 10)))
+            assertEquals(10, store.storageAmount("scrap"))
+            assertEquals(1, store.amount("hazmat"))
+        } finally {
+            store.close()
+        }
+    }
+
     private fun createSchema4Database() {
         val file = context.getDatabasePath(DATABASE_NAME)
         file.parentFile?.mkdirs()
