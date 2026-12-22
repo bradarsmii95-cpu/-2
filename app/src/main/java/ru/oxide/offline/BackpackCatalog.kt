@@ -17,8 +17,8 @@ internal object BackpackCatalog {
     val weapons = mapOf(
         "bow" to Weapon("arrow", 25, .65),
         "revolver" to Weapon("ammo_pistol", 28, .70, 2),
-        "semi_rifle" to Weapon("ammo_556", 38, .75, 2),
-        "smg" to Weapon("ammo_556", 30, .60, 4),
+        "semi_rifle" to Weapon("ammo_pistol", 38, .75, 2),
+        "smg" to Weapon("ammo_pistol", 30, .60, 4),
         "ak47" to Weapon("ammo_556", 50, .70, 3),
         "harpoon" to Weapon("ammo_harpoon", 35, .70)
     )

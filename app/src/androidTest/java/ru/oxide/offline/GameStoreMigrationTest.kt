@@ -166,6 +166,15 @@ class GameStoreMigrationTest {
             assertTrue(store.setEquippedWeapon("ak47"))
             assertEquals("ak47", store.equippedWeapon())
 
+            // ПЭшка и СМГ используют 9мм патроны, а не 5.56.
+            val fallbackBackpack = mapOf(
+                "ak47" to 1,
+                "semi_rifle" to 1,
+                "ammo_pistol" to 8
+            )
+            assertEquals("semi_rifle", BackpackCatalog.bestWeapon(fallbackBackpack))
+            assertEquals("smg", BackpackCatalog.bestWeapon(fallbackBackpack + ("smg" to 1)))
+
             assertTrue(!store.equipBow())
             store.add("pickaxe_stone", 1)
             assertTrue(store.equipStonePickaxe())
