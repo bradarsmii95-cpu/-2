@@ -1294,18 +1294,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {info[0]} с рюкзака погибшего: <b>+{count}</b>")
 
-        # Охотник также отбирает экипированную кирку фармилы!
-        if target_pick:
-            
-            add_backpack_item(uid, target_pick, 1, conn=conn)
-            pick_title = config.TOOLS.get(target_pick, {}).get("name", "Кирка")
-            loot_report.append(f"⛏ <b>ДОБЫЧА С БОЯ: Отобрана {pick_title}!</b>")
-
-        # Переносим всё оружие, броню и припасы с погибшего фармилы охотнику
-        target_knife = get_backpack_tool(target_uid, "knife", conn=conn)
-        if target_knife:
-            add_backpack_item(uid, target_knife, 1, conn=conn)
-            loot_report.append(f"🗡 <b>ДОБЫЧА С БОЯ: Отобран {config.TOOLS.get(target_knife, {}).get('name', 'Нож')}!</b>")
+        # Инструменты уже переданы вместе со всем рюкзаком проигравшего.
 
         # Переносим уцелевшие боеприпасы и аптечки погибшего фармилы
         # Уведомление убитому фармиле в личку
@@ -1335,14 +1324,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         for item_id, count in att_fin.get("backpack", {}).items():
             info = RES_NAMES.get(item_id, (item_id, ""))
             trophies.append(f"{info[0]}: +{count}")
-        att_pick = get_backpack_tool(attacker_uid, "pickaxe", conn=conn)
-        if att_pick:
-            trophies_dict[att_pick] = trophies_dict.get(att_pick, 0) + 1
-            trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
-        att_knife = get_backpack_tool(attacker_uid, "knife", conn=conn)
-        if att_knife:
-            trophies_dict[att_knife] = trophies_dict.get(att_knife, 0) + 1
-            trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
+
         
         # Переносим уцелевшие патроны и аптечки охотника в рюкзак фармилы
         # Уведомление фармиле в личку с кнопками быстрого спасения лута и добычей
