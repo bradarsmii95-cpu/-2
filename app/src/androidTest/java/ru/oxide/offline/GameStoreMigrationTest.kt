@@ -153,6 +153,7 @@ class GameStoreMigrationTest {
         createSchema13Database()
         val store = GameStore(context)
         try {
+            val db = store.writableDatabase
             assertTrue(!store.setEquippedWeapon("ak47"))
             assertTrue(store.equippedWeapon() == null)
 
