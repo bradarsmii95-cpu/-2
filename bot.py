@@ -2341,22 +2341,19 @@ def cmd_hunt(message):
 
 # ----------------- СИСТЕМА РЕЙДОВ БАЗ (1 на 1) -----------------
 
-def transfer_half_storage(victim_id, looter_id, conn):
-    """Списывает ровно 50% всех ресурсов и предметов с базы жертвы рейдеру."""
-    c = conn.cursor()
-    c.execute("SELECT item_id, count FROM storage WHERE user_id = ? AND count > 0", (victim_id,))
-    rows = c.fetchall()
+def transfer_half_backpack(victim_id, looter_id, conn):
+    """В офлайн-рейде переносит половину каждого предмета из рюкзака защитника."""
+    items = get_backpack_items(victim_id, conn=conn)
     loot_report = []
-    for r in rows:
-        item_id = r["item_id"]
-        count = r["count"]
+    for item_id, count in items.items():
         stolen = max(1, count // 2) if count > 1 else (1 if random.random() < 0.5 else 0)
         if stolen > 0:
-            c.execute("UPDATE storage SET count = count - ? WHERE user_id = ? AND item_id = ?", (stolen, victim_id, item_id))
+            add_backpack_item(victim_id, item_id, -stolen, conn=conn)
             add_backpack_item(looter_id, item_id, stolen, conn=conn)
             name_info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {name_info[0]}: <b>+{stolen}</b>")
-    return "\n".join(loot_report) if loot_report else "<i>На складе было пусто!</i>"
+    return "\n".join(loot_report) if loot_report else "<i>В рюкзаке защитника почти ничего не осталось.</i>"
+
 
 def get_farm_scout_chance(elapsed_seconds):
     """
@@ -3109,7 +3106,7 @@ def handle_raid_defense(uid, raid_id, call):
             add_backpack_item(attacker_id, "syringe", rem_syr, conn=conn)
 
         c.execute("UPDATE players SET raids_won = raids_won + 1, pvp_kills = pvp_kills + 1 WHERE user_id = ?", (attacker_id,))
-        loot_str = transfer_half_storage(defender_id, attacker_id, conn)
+        loot_str = "Весь рюкзак защитника уже передан рейдеру после победы в бою."
         # Включаем щит базе на 24 часа
         c.execute("UPDATE players SET shield_until = ? WHERE user_id = ?", (now + 86400, defender_id))
         conn.commit()
@@ -3121,7 +3118,7 @@ def handle_raid_defense(uid, raid_id, call):
             f"💥 <b>РЕЙД УСПЕШЕН! БАЗА ВЗЯТА ШТУРМОМ!</b>\n\n"
             f"Рейдер <b>{attacker_combat['name']}</b> сломил отчаянную оборону хозяина <b>{defender_combat['name']}</b> и ворвался в дом!\n\n"
             f"<b>Боевой лог штурма:</b>\n{log_text}\n\n"
-            f"🏆 <b>НАГРАБЛЕНО (50% сундука базы):</b>\n{loot_str}\n\n"
+            f"🏆 <b>ДОБЫЧА ИЗ РЮКЗАКА ЗАЩИТНИКА:</b>\n{loot_str}\n\n"
             f"💀 <b>ДОБЫЧА С БОЯ С ТРУПА ЗАЩИТНИКА:</b>\n{trophies_str}\n\n"
             f"🛡 <i>База получила щит неприкосновенности на 24 часа (до починки стен хозяином).</i>"
         )
@@ -3131,9 +3128,9 @@ def handle_raid_defense(uid, raid_id, call):
         except Exception:
             pass
         try:
-            send_game_photo(attacker_id, "raid_win", f"🏆 <b>ТЫ УСПЕШНО ЗАРЕЙДИЛ БАЗУ {defender_combat['name']}!</b>\n\nТы уничтожил защитника и вынес 50% склада:\n{loot_str}\n(У тебя осталось {att_fin['hp']} HP)")
+            send_game_photo(attacker_id, "raid_win", f"🏆 <b>ТЫ УСПЕШНО ЗАРЕЙДИЛ БАЗУ {defender_combat['name']}!</b>\n\nТы уничтожил защитника и забрал часть содержимого рюкзака:\n{loot_str}\n(У тебя осталось {att_fin['hp']} HP)")
             bot.send_message(attacker_id, f"📜 <b>Боевой лог штурма базы:</b>\n\n{log_text}")
-            bot.send_message(defender_id, f"☠️ <b>ТВОЯ БАЗА БЫЛА ВЗЯТА ШТУРМОМ!</b>\n\nРейдер {attacker_combat['name']} одолел тебя в бою и вынес 50% склада.\nБаза переведена в режим щита на 24 часа. Почини стены в /base!\n\n📜 <b>Боевой лог штурма:</b>\n{log_text}")
+            bot.send_message(defender_id, f"☠️ <b>ТВОЯ БАЗА БЫЛА ВЗЯТА ШТУРМОМ!</b>\n\nРейдер {attacker_combat['name']} одолел тебя в бою и забрал часть содержимого рюкзака.\nБаза переведена в режим щита на 24 часа. Почини стены в /base!\n\n📜 <b>Боевой лог штурма:</b>\n{log_text}")
         except Exception:
             pass
 
@@ -7081,14 +7078,14 @@ def background_ticker():
                 c.execute("UPDATE active_raids SET is_resolved = 1, defender_defended = 0 WHERE raid_id = ?", (raid_id,))
                 c.execute("UPDATE players SET raids_won = raids_won + 1 WHERE user_id = ?", (att_id,))
                 
-                loot_str = transfer_half_storage(def_id, att_id, conn)
+                loot_str = transfer_half_backpack(def_id, att_id, conn)
                 c.execute("UPDATE players SET shield_until = ? WHERE user_id = ?", (now + 86400, def_id))
                 conn.commit()
 
                 offline_msg = (
                     f"💥 <b>ОФФЛАЙН-РЕЙД ЗАВЕРШЁН! СТЕНА ВЗОРВАНА!</b>\n\n"
                     f"База игрока <b>{def_name}</b> ({t_name}) пала!\n"
-                    f"Хозяин спал и не вышел на защиту ворот. Рейдер <b>{att_name}</b> подорвал стены и вынес 50% сундука:{turret_bait_note}\n\n"
+                    f"Хозяин спал и не вышел на защиту ворот. Рейдер <b>{att_name}</b> подорвал стены и забрал часть содержимого рюкзака:{turret_bait_note}\n\n"
                     f"🏆 <b>Добыча, помещённая в рюкзак:</b>\n{loot_str}\n\n"
                     f"🛡 <i>База переведена в режим защитного щита на 24 часа (до починки стен).</i>"
                 )
@@ -7098,8 +7095,8 @@ def background_ticker():
                     except Exception:
                         pass
                 try:
-                    send_game_photo(att_id, "raid_win", f"🏆 <b>ОФФЛАЙН-РЕЙД УСПЕШЕН!</b>\n\nСтена базы {def_name} рухнула! Добыча сгружена в твой сундук:\n{loot_str}")
-                    bot.send_message(def_id, f"☠️ <b>ТВОЮ БАЗУ ЗАРЕЙДИЛИ ОФФЛАЙН!</b>\n\nПока тебя не было в сети, рейдер {att_name} взорвал стены и вынес 50% склада.\nБаза получила щит на 24 часа. Зайди в /base и почини стены!")
+                    send_game_photo(att_id, "raid_win", f"🏆 <b>ОФФЛАЙН-РЕЙД УСПЕШЕН!</b>\n\nСтена базы {def_name} рухнула! Добыча помещена в твой рюкзак:\n{loot_str}")
+                    bot.send_message(def_id, f"☠️ <b>ТВОЮ БАЗУ ЗАРЕЙДИЛИ ОФФЛАЙН!</b>\n\nПока тебя не было в сети, рейдер {att_name} взорвал стены и забрал часть содержимого рюкзака.\nБаза получила щит на 24 часа. Зайди в /base и почини стены!")
                 except Exception:
                     pass
 
