@@ -511,62 +511,86 @@ def add_storage_item(user_id, item_id, amount, conn=None):
         conn.commit()
         conn.close()
 
-def get_excursion_backpack(user_id, conn=None):
-    """Получить словарь предметов из походного рюкзака текущей вылазки"""
+def get_backpack_items(user_id, conn=None):
+    """Получить единый постоянный рюкзак игрока: item_id -> count."""
     close_it = False
     if conn is None:
         conn = database.get_connection()
         close_it = True
     c = conn.cursor()
-    c.execute("SELECT backpack FROM excursions WHERE user_id = ?", (user_id,))
+    c.execute("SELECT item_id, count FROM backpack WHERE user_id = ? AND count > 0", (user_id,))
+    items = {row["item_id"]: row["count"] for row in c.fetchall()}
+    if close_it:
+        conn.close()
+    return items
+
+
+def get_backpack_item(user_id, item_id, conn=None):
+    close_it = False
+    if conn is None:
+        conn = database.get_connection()
+        close_it = True
+    c = conn.cursor()
+    c.execute("SELECT count FROM backpack WHERE user_id = ? AND item_id = ?", (user_id, item_id))
     row = c.fetchone()
     if close_it:
         conn.close()
-    if row and row["backpack"]:
-        try:
-            return json.loads(row["backpack"])
-        except Exception:
-            return {}
-    return {}
+    return row["count"] if row else 0
+
+
+def add_backpack_item(user_id, item_id, amount, conn=None):
+    """Изменить количество предмета в постоянном рюкзаке; отрицательное значение тратит предмет."""
+    if not amount:
+        return
+    close_it = False
+    if conn is None:
+        conn = database.get_connection()
+        close_it = True
+    c = conn.cursor()
+    c.execute("""
+        INSERT INTO backpack (user_id, item_id, count) VALUES (?, ?, ?)
+        ON CONFLICT(user_id, item_id) DO UPDATE SET count = MAX(0, count + excluded.count)
+    """, (user_id, item_id, amount))
+    c.execute("DELETE FROM backpack WHERE user_id = ? AND count <= 0", (user_id,))
+    if close_it:
+        conn.commit()
+        conn.close()
+
+
+def set_backpack_items(user_id, items_dict, conn=None):
+    """Полностью заменить содержимое постоянного рюкзака."""
+    close_it = False
+    if conn is None:
+        conn = database.get_connection()
+        close_it = True
+    c = conn.cursor()
+    c.execute("DELETE FROM backpack WHERE user_id = ?", (user_id,))
+    for item_id, count in (items_dict or {}).items():
+        count = int(count or 0)
+        if count > 0:
+            c.execute("INSERT INTO backpack (user_id, item_id, count) VALUES (?, ?, ?)",
+                      (user_id, item_id, count))
+    if close_it:
+        conn.commit()
+        conn.close()
+
+
+# Совместимые имена на время перевода всех сценариев вылазок на единый рюкзак.
+# Эти функции больше не читают и не записывают excursions.backpack.
+def get_excursion_backpack(user_id, conn=None):
+    return get_backpack_items(user_id, conn=conn)
+
 
 def set_excursion_backpack(user_id, bp_dict, conn=None):
-    """Перезаписать походный рюкзак вылазки"""
-    close_it = False
-    if conn is None:
-        conn = database.get_connection()
-        close_it = True
-    c = conn.cursor()
-    c.execute("UPDATE excursions SET backpack = ? WHERE user_id = ?", (json.dumps(bp_dict, ensure_ascii=False), user_id))
-    if close_it:
-        conn.commit()
-        conn.close()
+    set_backpack_items(user_id, bp_dict, conn=conn)
+
 
 def add_excursion_backpack_items(user_id, items_dict, conn=None):
-    """Добавить трофеи и ресурсы в походный рюкзак активной вылазки"""
-    close_it = False
-    if conn is None:
-        conn = database.get_connection()
-        close_it = True
-    c = conn.cursor()
-    c.execute("SELECT backpack FROM excursions WHERE user_id = ?", (user_id,))
-    row = c.fetchone()
-    if not row:
-        if close_it:
-            conn.close()
-        return
-    cur_bp = {}
-    if row["backpack"]:
-        try:
-            cur_bp = json.loads(row["backpack"])
-        except Exception:
-            cur_bp = {}
-    for k, v in items_dict.items():
-        if v > 0:
-            cur_bp[k] = cur_bp.get(k, 0) + v
-    c.execute("UPDATE excursions SET backpack = ? WHERE user_id = ?", (json.dumps(cur_bp, ensure_ascii=False), user_id))
-    if close_it:
-        conn.commit()
-        conn.close()
+    """Добыча, ресурсы и предметы с вылазки сразу попадают в постоянный рюкзак."""
+    for item_id, amount in (items_dict or {}).items():
+        if amount > 0:
+            add_backpack_item(user_id, item_id, amount, conn=conn)
+
 
 # Постоянная нижняя клавиатура под строкой ввода сообщения (4 главные кнопки)
 def get_persistent_reply_keyboard():
