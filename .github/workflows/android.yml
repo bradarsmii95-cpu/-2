@@ -10,7 +10,7 @@ on:
         default: "0.1.1"
   push:
     branches: [ push-infrastructure ]
-        paths:
+    paths:
       - "app/**"
       - "*.gradle.kts"
       - "gradle.properties"
