@@ -1563,8 +1563,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     # Проигравший погибает, спавнится голым на базе
     c.execute("""
     UPDATE players SET 
-        hp = 100,
-        
+        hp = 100
     WHERE user_id = ?
     """, (loser_uid,))
 
@@ -1574,16 +1573,6 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
         info = RES_NAMES.get(item_id, (item_id, ""))
         loot_report.append(f"• {info[0]}: <b>+{count}</b>")
 
-    # Переносим добыча с трупа проигравшего победителю
-    trophies = []
-    l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
-    if l_pick:
-        add_backpack_item(winner_uid, l_pick, 1, conn=conn)
-        trophies.append(f"⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
-    l_knife = loser_row["equipped_knife"] if "equipped_knife" in loser_row.keys() else None
-    if l_knife:
-        add_backpack_item(winner_uid, l_knife, 1, conn=conn)
-        trophies.append(f"🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
 
     # Переносим уцелевшие боеприпасы и аптечки
     # Отправляем сообщения участникам
@@ -1729,8 +1718,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         # Проигравший погибает, спавнится голым на базе
         c.execute("""
         UPDATE players SET 
-            hp = 100,
-            
+            hp = 100
         WHERE user_id = ?
         """, (loser_uid,))
 
@@ -1740,16 +1728,6 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
             info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {info[0]}: <b>+{count}</b>")
 
-        # Переносим добыча с трупа проигравшего победителю
-        trophies = []
-        l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
-        if l_pick:
-            add_backpack_item(winner_uid, l_pick, 1, conn=conn)
-            trophies.append(f"⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
-        l_knife = loser_row["equipped_knife"] if "equipped_knife" in loser_row.keys() else None
-        if l_knife:
-            add_backpack_item(winner_uid, l_knife, 1, conn=conn)
-            trophies.append(f"🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
 
         # Кулдауны на воду
         set_user_cooldown(winner_uid, "water", 300, conn=conn)
@@ -2044,9 +2022,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         # Раздеваем погибшего нападавшего до голого
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
         c.execute("""
-        UPDATE players SET 
-            
-        WHERE user_id = ?
+        UPDATE players SET hp = 100 WHERE user_id = ?
         """, (attacker_uid,))
 
         set_user_cooldown(target_uid, "hunt_shield", 20, conn=conn)
@@ -2755,15 +2731,6 @@ def handle_raid_defense(uid, raid_id, call):
         WHERE user_id = ?
         """, (attacker_id,))
 
-        trophies = []
-        att_pick = get_backpack_tool(attacker_uid, "pickaxe", conn=conn)
-        if att_pick:
-            add_backpack_item(defender_id, att_pick, 1, conn=conn)
-            trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
-        att_knife = get_backpack_tool(attacker_uid, "knife", conn=conn)
-        if att_knife:
-            add_backpack_item(defender_id, att_knife, 1, conn=conn)
-            trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
 
         for item_id, count in att_fin.get("backpack", {}).items():
             info = RES_NAMES.get(item_id, (item_id, ""))
@@ -2803,15 +2770,6 @@ def handle_raid_defense(uid, raid_id, call):
         WHERE user_id = ?
         """, (defender_id,))
 
-        trophies = []
-        def_pick = get_backpack_tool(target_uid, "pickaxe", conn=conn)
-        if def_pick:
-            add_backpack_item(attacker_id, def_pick, 1, conn=conn)
-            trophies.append(f"⛏ {config.TOOLS.get(def_pick, {}).get('name', 'Кирка')}")
-        def_knife = get_backpack_tool(target_uid, "knife", conn=conn)
-        if def_knife:
-            add_backpack_item(attacker_id, def_knife, 1, conn=conn)
-            trophies.append(f"🗡 {config.TOOLS.get(def_knife, {}).get('name', 'Нож')}")
 
         # Включаем щит базе на 24 часа
         c.execute("UPDATE players SET shield_until = ? WHERE user_id = ?", (now + 86400, defender_id))
@@ -6367,8 +6325,7 @@ def background_ticker():
                 # Полная гибель от радиации: сброс экипировки и рюкзака
                 c.execute("""
                 UPDATE players SET 
-                    hp = 100,
-                    
+                    hp = 100
                 WHERE user_id = ?
                 """, (duid,))
                 set_backpack_items(duid, {}, conn=conn)
@@ -6407,10 +6364,8 @@ def background_ticker():
                 ex_type = ex["excursion_type"]
                 card_used = ex["card_used"]
                 
-                c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-                p_knife_row = c.fetchone()
-                equipped_k = p_knife_row["equipped_knife"] if (p_knife_row and p_knife_row["equipped_knife"]) else None
-                has_knife = equipped_k if equipped_k else False
+                equipped_k = get_backpack_tool(uid, "knife", conn=conn)
+                has_knife = bool(equipped_k)
 
                 # Достаем накопленный единый рюкзак (лут памятников + любые добыча с убитых врагов)
                 bp = get_backpack_items(uid, conn=conn)
@@ -6782,14 +6737,6 @@ def background_ticker():
                         for item_id, count in loser_fin.get("backpack", {}).items():
                             info = RES_NAMES.get(item_id, (item_id, ""))
                             extra_tool_desc.append(f"• {info[0]} из рюкзака: +{count}")
-                        l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
-                        if l_pick:
-                            extra_tool_items.append((l_pick, 1))
-                            extra_tool_desc.append(f"• ⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
-                        l_knife = loser_row["equipped_knife"] if "equipped_knife" in loser_row.keys() else None
-                        if l_knife:
-                            extra_tool_items.append((l_knife, 1))
-                            extra_tool_desc.append(f"• 🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
 
                         # Личное уведомление погибшему в ЛС
                         try:
