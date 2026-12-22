@@ -1841,7 +1841,7 @@ class MainActivity : Activity() {
         farmActionDialog = showFarmPopup("RAID · РАЗВЕДАННЫЕ БАЗЫ", body)
     }
 
-    private fun showRaidResult(result: RaidResult) {
+    private fun showRaidResult(result: GameStore.RaidResult) {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
