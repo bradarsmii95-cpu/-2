@@ -138,7 +138,7 @@ def perform_wipe():
 
     # 2. ОЧИСТКА ВСЕХ ТАБЛИЦ МИРА (ВАЙП)
     try:
-        c.execute("DELETE FROM storage")
+        c.execute("DELETE FROM backpack")
         c.execute("DELETE FROM furnaces")
         c.execute("DELETE FROM large_furnaces")
         c.execute("DELETE FROM excursions")
@@ -157,17 +157,8 @@ def perform_wipe():
         c.execute("""
         UPDATE players SET
             hp = 100,
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
             equipped_pickaxe = NULL,
             equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0,
-            pocket_keycard = NULL,
-            pocket_harpoon = 0,
             base_tier = 'wood',
             cabinet_res = 240,
             cabinet_paid_until = ?,
@@ -202,7 +193,7 @@ def perform_wipe():
         new_season_num = season_num + 1
         new_announcement = (
             f"💥 <b>ГЛОБАЛЬНЫЙ ВАЙП СТАРТОВАЛ! ДОБРО ПОЖАЛОВАТЬ НА СЕЗОН #{new_season_num}!</b> 💥\n\n"
-            f"Все старые базы, чертежи, склады, печи и тайники обращены в пепел!\n"
+            f"Все старые базы, чертежи, рюкзаки, печи и тайники обращены в пепел!\n"
             f"Карта чиста, радиация рассеялась, и над островом встаёт новое солнце! 🌅\n\n"
             f"Все выжившие очнулись на пляже абсолютно голышом с верным 🪨 <b>Камнем</b> и кулаками в руках!\n\n"
             f"👑 <b>Действующий Чемпион острова:</b> <b>{winner_name}</b> с титулом <b>[ 👑 ЧЕМПИОН {season_num} ВАЙПА ]</b>!\n"
