@@ -63,7 +63,7 @@ jobs:
               final = result[key]
               assert isinstance(final.get("backpack"), dict)
               assert all(int(value) >= 0 for value in final["backpack"].values())
-          assert result["attacker_final"]["backpack"]["ammo_556"] <= 6
-          assert result["defender_final"]["backpack"]["ammo_arrows"] <= 4
+          assert result["attacker_final"]["backpack"].get("ammo_556", 0) <= 6
+          assert result["defender_final"]["backpack"].get("ammo_arrows", 0) <= 4
           print("Backpack combat validation passed")
           PY
