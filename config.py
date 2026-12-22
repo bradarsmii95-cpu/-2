@@ -462,3 +462,25 @@ EXPLOSIVE_DAMAGE = {
     "satchel": 38,    # 1 Сачель = 38 HP (53 шт на МВК, 27 на Металл, 14 на Камень, 7 на Дерево)
     "molotov": 84,    # 1 Молотов = 84 HP (только по Дереву: 3 шт = 252 HP)
 }
+
+
+# Единая классификация переносимых предметов. Класс определяется по ID
+# и хранится рядом с количеством в таблице backpack.
+def get_item_class(item_id):
+    if item_id in WEAPONS:
+        return "weapon"
+    if item_id in ARMOR_SETS and item_id != "naked":
+        return "armor"
+    if item_id in TOOLS:
+        return "tool"
+    if item_id in MEDICINE:
+        return "medicine"
+    if item_id.startswith("ammo_"):
+        return "ammo"
+    if item_id in EXPLOSIVES:
+        return "explosive"
+    if item_id.startswith("keycard_"):
+        return "keycard"
+    if item_id in ELECTRIC_ITEMS or item_id in ("turret", "large_furnace"):
+        return "base_component"
+    return "resource"
