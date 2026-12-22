@@ -4403,9 +4403,9 @@ def on_callback_query(call):
         
         for t_k, t_info in config.TOOLS.items():
             if t_info["type"] == "pickaxe":
-                has_cnt = get_storage_item(uid, t_k)
+                has_cnt = get_backpack_item(uid, t_k)
                 if has_cnt > 0 or cur_pick == t_k:
-                    active_label = " (В руках)" if cur_pick == t_k else f" ({has_cnt} в сундуке)"
+                    active_label = " (В руках)" if cur_pick == t_k else f" ({has_cnt} в рюкзаке)"
                     markup.add(types.InlineKeyboardButton(f"{t_info['name']}{active_label}", callback_data=f"set_pickaxe_{t_k}"))
         markup.add(
             types.InlineKeyboardButton("🔨 Скрафтить кирку в Верстаке", callback_data="craft_cat_tools"),
@@ -4430,17 +4430,17 @@ def on_callback_query(call):
 
         # Если берём новую кирку — проверяем наличие на складе и забираем 1 шт
         if new_val:
-            c.execute("SELECT count FROM storage WHERE user_id = ? AND item_id = ?", (uid, new_val))
+            c.execute("SELECT count FROM backpack WHERE user_id = ? AND item_id = ?", (uid, new_val))
             st_row = c.fetchone()
             if not st_row or st_row["count"] <= 0:
                 conn.close()
-                bot.answer_callback_query(call.id, "❌ Этой кирки больше нет в сундуке базы!", show_alert=True)
+                bot.answer_callback_query(call.id, "❌ Этой кирки больше нет в рюкзаке базы!", show_alert=True)
                 return
-            add_storage_item(uid, new_val, -1, conn=conn)
+            add_backpack_item(uid, new_val, -1, conn=conn)
 
         # Если в руках уже была кирка — возвращаем её в сундук базы
         if cur_p:
-            add_storage_item(uid, cur_p, 1, conn=conn)
+            add_backpack_item(uid, cur_p, 1, conn=conn)
 
         c.execute("UPDATE players SET equipped_pickaxe = ? WHERE user_id = ?", (new_val, uid))
         conn.commit()
@@ -4459,9 +4459,9 @@ def on_callback_query(call):
         
         for t_k, t_info in config.TOOLS.items():
             if t_info["type"] == "knife":
-                has_cnt = get_storage_item(uid, t_k)
+                has_cnt = get_backpack_item(uid, t_k)
                 if has_cnt > 0 or cur_knife == t_k:
-                    active_label = " (В руках)" if cur_knife == t_k else f" ({has_cnt} в сундуке)"
+                    active_label = " (В руках)" if cur_knife == t_k else f" ({has_cnt} в рюкзаке)"
                     markup.add(types.InlineKeyboardButton(f"{t_info['name']}{active_label}", callback_data=f"set_knife_{t_k}"))
         markup.add(
             types.InlineKeyboardButton("🔨 Скрафтить нож в Верстаке", callback_data="craft_cat_tools"),
@@ -4486,17 +4486,17 @@ def on_callback_query(call):
 
         # Если берём новый нож — проверяем наличие на складе и забираем 1 шт
         if new_val:
-            c.execute("SELECT count FROM storage WHERE user_id = ? AND item_id = ?", (uid, new_val))
+            c.execute("SELECT count FROM backpack WHERE user_id = ? AND item_id = ?", (uid, new_val))
             st_row = c.fetchone()
             if not st_row or st_row["count"] <= 0:
                 conn.close()
-                bot.answer_callback_query(call.id, "❌ Этого ножа больше нет в сундуке базы!", show_alert=True)
+                bot.answer_callback_query(call.id, "❌ Этого ножа больше нет в рюкзаке базы!", show_alert=True)
                 return
-            add_storage_item(uid, new_val, -1, conn=conn)
+            add_backpack_item(uid, new_val, -1, conn=conn)
 
         # Если в руках уже был нож — возвращаем его в сундук базы
         if cur_k:
-            add_storage_item(uid, cur_k, 1, conn=conn)
+            add_backpack_item(uid, cur_k, 1, conn=conn)
 
         c.execute("UPDATE players SET equipped_knife = ? WHERE user_id = ?", (new_val, uid))
         conn.commit()
