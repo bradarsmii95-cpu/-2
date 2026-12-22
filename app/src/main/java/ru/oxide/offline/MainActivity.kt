@@ -1660,7 +1660,7 @@ class MainActivity : Activity() {
 
     private fun showIsland() {
         content.addView(TextView(this).apply {
-            text = "Ты на острове. Здесь начинается твоя история.\\nСобирай материалы, развивай убежище и готовься к вылазкам."
+            text = "Ты на острове. Здесь начинается твоя история.\nСобирай материалы, развивай убежище и готовься к вылазкам."
             textSize = 13f
             setTextColor(0xFFD0D8DA.toInt())
             typeface = Typeface.create("serif", Typeface.NORMAL)
