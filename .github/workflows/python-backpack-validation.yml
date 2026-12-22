@@ -117,6 +117,7 @@ jobs:
               assert all(int(value) >= 0 for value in final["backpack"].values())
           assert result["attacker_final"]["backpack"].get("ammo_556", 0) <= 6
           assert result["defender_final"]["backpack"].get("ammo_arrows", 0) <= 4
+          assert result["attacker_final"]["armor_key"] == "armor_metal"
 
           medicine_used = False
           patient = {
