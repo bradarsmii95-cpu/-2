@@ -609,7 +609,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             if (seconds < 10) return emptyMap()
 
             val selectedPickaxe = BackpackCatalog.bestTool(farmItems, "pickaxe")
-            val mult = BackpackCatalog.tools[selectedPickaxe]?.multiplier ?: 1.0
+            val mult = selectedPickaxe?.let { BackpackCatalog.tools[it]?.multiplier } ?: 1.0
             val minutes = seconds / 60.0
             val loot = linkedMapOf(
                 "wood" to (minutes * Random.nextInt(110, 141) * mult).roundToInt(),
