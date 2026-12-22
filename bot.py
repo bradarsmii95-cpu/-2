@@ -1789,8 +1789,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         # АКУЛА АТАКУЕТ! Игрок погибает, снаряжение теряется, спавн голым на базе
         c.execute("""
         UPDATE players SET 
-            hp = 100,
-            
+            hp = 100
         WHERE user_id = ?
         """, (uid,))
         set_backpack_items(uid, {}, conn=conn)
@@ -1972,8 +1971,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         # Раздеваем погибшего лутера до голого
         c.execute("""
         UPDATE players SET 
-            hp = 100,
-            
+            hp = 100
         WHERE user_id = ?
         """, (target_uid,))
 
@@ -2717,8 +2715,7 @@ def handle_raid_defense(uid, raid_id, call):
         # Рейдер attacker_id погибает: раздеваем до голого и переносим его добыча хозяину
         c.execute("""
         UPDATE players SET 
-            hp = 100,
-            
+            hp = 100
         WHERE user_id = ?
         """, (attacker_id,))
 
@@ -2756,8 +2753,7 @@ def handle_raid_defense(uid, raid_id, call):
         # Хозяин defender_id погибает в бою: раздеваем до голого и переносим его экипировку рейдеру
         c.execute("""
         UPDATE players SET 
-            hp = 100,
-            
+            hp = 100
         WHERE user_id = ?
         """, (defender_id,))
 
