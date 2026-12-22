@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.view.SoundEffectConstants
+import ru.oxide.offline.R
 
 /** Owns background music and short UI/action sounds for the Activity lifecycle. */
 internal class CorrodeAudioController(private val activity: Activity) {
