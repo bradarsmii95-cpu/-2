@@ -585,8 +585,8 @@ def settle_combat_backpacks(combat_result, attacker_uid, defender_uid, conn=None
     else:
         winner_uid, loser_uid = defender_uid, attacker_uid
         winner_final, loser_final = defender_final, attacker_final
-    winner_items = dict(winner_final.get("backpack") or get_backpack_items(winner_uid, conn=conn))
-    loser_items = dict(loser_final.get("backpack") or get_backpack_items(loser_uid, conn=conn))
+    winner_items = dict(winner_final["backpack"]) if "backpack" in winner_final else get_backpack_items(winner_uid, conn=conn)
+    loser_items = dict(loser_final["backpack"]) if "backpack" in loser_final else get_backpack_items(loser_uid, conn=conn)
     for item_id, count in loser_items.items():
         if count > 0:
             winner_items[item_id] = winner_items.get(item_id, 0) + count
@@ -1251,25 +1251,11 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         "name": attacker_row["first_name"] or "Охотник",
         "backpack": get_backpack_items(uid, conn=conn),
         "hp": attacker_row["hp"],
-        "weapon_key": attacker_row["equipped_weapon"],
-        "armor_key": attacker_row["equipped_armor"],
-        "ammo_arrows": attacker_row["pocket_arrows"] if "pocket_arrows" in attacker_row.keys() else 0,
-        "ammo_pistol": attacker_row["pocket_pistol_ammo"],
-        "ammo_rifle": attacker_row["pocket_rifle_ammo"],
-        "bandages": attacker_row["pocket_bandages"],
-        "syringes": attacker_row["pocket_syringes"]
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Фармила",
         "backpack": get_backpack_items(target_uid, conn=conn),
         "hp": defender_row["hp"],
-        "weapon_key": defender_row["equipped_weapon"],
-        "armor_key": defender_row["equipped_armor"],
-        "ammo_arrows": defender_row["pocket_arrows"] if "pocket_arrows" in defender_row.keys() else 0,
-        "ammo_pistol": defender_row["pocket_pistol_ammo"],
-        "ammo_rifle": defender_row["pocket_rifle_ammo"],
-        "bandages": defender_row["pocket_bandages"],
-        "syringes": defender_row["pocket_syringes"]
     }
     
     combat_res = game_logic.resolve_combat(attacker_combat, defender_combat, is_raid_def=False)
@@ -1696,25 +1682,11 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
         "name": p1_row["first_name"] or "Выживший",
         "backpack": get_backpack_items(uid, conn=conn),
         "hp": p1_row["hp"],
-        "weapon_key": p1_row["equipped_weapon"],
-        "armor_key": p1_row["equipped_armor"],
-        "ammo_arrows": p1_row["pocket_arrows"],
-        "ammo_pistol": p1_row["pocket_pistol_ammo"],
-        "ammo_rifle": p1_row["pocket_rifle_ammo"],
-        "bandages": p1_row["pocket_bandages"],
-        "syringes": p1_row["pocket_syringes"]
     }
     p2_combat = {
         "name": p2_row["first_name"] or "Выживший",
         "backpack": get_backpack_items(other_uid, conn=conn),
         "hp": p2_row["hp"],
-        "weapon_key": p2_row["equipped_weapon"],
-        "armor_key": p2_row["equipped_armor"],
-        "ammo_arrows": p2_row["pocket_arrows"],
-        "ammo_pistol": p2_row["pocket_pistol_ammo"],
-        "ammo_rifle": p2_row["pocket_rifle_ammo"],
-        "bandages": p2_row["pocket_bandages"],
-        "syringes": p2_row["pocket_syringes"]
     }
 
     combat_res = game_logic.resolve_combat(p1_combat, p2_combat, is_raid_def=False, combat_context="road")
@@ -1946,35 +1918,17 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         c.execute("SELECT * FROM players WHERE user_id = ?", (other_uid,))
         p2_row = c.fetchone()
 
-        # В воде огнестрел и луки не стреляют, работает только гарпун
-        p1_w = p1_row["equipped_weapon"] if p1_row["equipped_weapon"] == "harpoon" else None
-        p2_w = p2_row["equipped_weapon"] if p2_row["equipped_weapon"] == "harpoon" else None
+        # В воде боевой движок автоматически разрешает только гарпун из рюкзака.
 
         p1_combat = {
             "name": p1_row["first_name"] or "Водолаз",
             "backpack": get_backpack_items(uid, conn=conn),
             "hp": p1_row["hp"],
-            "weapon_key": p1_w,
-            "armor_key": p1_row["equipped_armor"],
-            "ammo_arrows": 0,
-            "ammo_pistol": 0,
-            "ammo_rifle": 0,
-            "ammo_harpoon": p1_row["pocket_harpoon"],
-            "bandages": p1_row["pocket_bandages"],
-            "syringes": p1_row["pocket_syringes"]
         }
         p2_combat = {
             "name": p2_row["first_name"] or "Водолаз",
             "backpack": get_backpack_items(other_uid, conn=conn),
             "hp": p2_row["hp"],
-            "weapon_key": p2_w,
-            "armor_key": p2_row["equipped_armor"],
-            "ammo_arrows": 0,
-            "ammo_pistol": 0,
-            "ammo_rifle": 0,
-            "ammo_harpoon": p2_row["pocket_harpoon"],
-            "bandages": p2_row["pocket_bandages"],
-            "syringes": p2_row["pocket_syringes"]
         }
 
         combat_res = game_logic.resolve_combat(p1_combat, p2_combat, is_raid_def=False, combat_context="water")
@@ -2261,25 +2215,11 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         "name": attacker_row["first_name"] or "Охотник",
         "backpack": get_backpack_items(attacker_uid, conn=conn),
         "hp": attacker_row["hp"],
-        "weapon_key": attacker_row["equipped_weapon"],
-        "armor_key": attacker_row["equipped_armor"],
-        "ammo_arrows": attacker_row["pocket_arrows"],
-        "ammo_pistol": attacker_row["pocket_pistol_ammo"],
-        "ammo_rifle": attacker_row["pocket_rifle_ammo"],
-        "bandages": attacker_row["pocket_bandages"],
-        "syringes": attacker_row["pocket_syringes"]
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Лутер",
         "backpack": get_backpack_items(target_uid, conn=conn),
         "hp": defender_row["hp"],
-        "weapon_key": defender_row["equipped_weapon"],
-        "armor_key": defender_row["equipped_armor"],
-        "ammo_arrows": defender_row["pocket_arrows"],
-        "ammo_pistol": defender_row["pocket_pistol_ammo"],
-        "ammo_rifle": defender_row["pocket_rifle_ammo"],
-        "bandages": defender_row["pocket_bandages"],
-        "syringes": defender_row["pocket_syringes"]
     }
 
     combat_res = game_logic.resolve_combat(attacker_combat, defender_combat, is_raid_def=False)
@@ -3136,25 +3076,11 @@ def handle_raid_defense(uid, raid_id, call):
         "name": attacker_row["first_name"] or "Рейдер",
         "backpack": get_backpack_items(attacker_id, conn=conn),
         "hp": attacker_row["hp"],
-        "weapon_key": attacker_row["equipped_weapon"],
-        "armor_key": attacker_row["equipped_armor"],
-        "ammo_arrows": attacker_row["pocket_arrows"] if "pocket_arrows" in attacker_row.keys() else 0,
-        "ammo_pistol": attacker_row["pocket_pistol_ammo"],
-        "ammo_rifle": attacker_row["pocket_rifle_ammo"],
-        "bandages": attacker_row["pocket_bandages"],
-        "syringes": attacker_row["pocket_syringes"]
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Хозяин базы",
         "backpack": get_backpack_items(defender_id, conn=conn),
         "hp": defender_row["hp"],
-        "weapon_key": defender_row["equipped_weapon"],
-        "armor_key": defender_row["equipped_armor"],
-        "ammo_arrows": defender_row["pocket_arrows"] if "pocket_arrows" in defender_row.keys() else 0,
-        "ammo_pistol": defender_row["pocket_pistol_ammo"],
-        "ammo_rifle": defender_row["pocket_rifle_ammo"],
-        "bandages": defender_row["pocket_bandages"],
-        "syringes": defender_row["pocket_syringes"]
     }
 
     # Честный онлайн-бой (без бойниц и бонусов стен)
@@ -7423,25 +7349,11 @@ def background_ticker():
                             "name": p1_row["first_name"] or p1_row["username"] or "Боец 1",
                             "backpack": get_backpack_items(current_champ_uid, conn=conn),
                             "hp": p1_row["hp"],
-                            "weapon_key": p1_row["equipped_weapon"],
-                            "armor_key": p1_row["equipped_armor"],
-                            "ammo_arrows": p1_row["pocket_arrows"],
-                            "ammo_pistol": p1_row["pocket_pistol_ammo"],
-                            "ammo_rifle": p1_row["pocket_rifle_ammo"],
-                            "bandages": p1_row["pocket_bandages"],
-                            "syringes": p1_row["pocket_syringes"]
                         }
                         p2_combat = {
                             "name": p2_row["first_name"] or p2_row["username"] or "Боец 2",
                             "backpack": get_backpack_items(challenger_uid, conn=conn),
                             "hp": p2_row["hp"],
-                            "weapon_key": p2_row["equipped_weapon"],
-                            "armor_key": p2_row["equipped_armor"],
-                            "ammo_arrows": p2_row["pocket_arrows"],
-                            "ammo_pistol": p2_row["pocket_pistol_ammo"],
-                            "ammo_rifle": p2_row["pocket_rifle_ammo"],
-                            "bandages": p2_row["pocket_bandages"],
-                            "syringes": p2_row["pocket_syringes"]
                         }
                         duel_res = game_logic.resolve_combat(p1_combat, p2_combat, is_raid_def=False)
                         settle_combat_backpacks(duel_res, current_champ_uid, challenger_uid, conn=conn)
