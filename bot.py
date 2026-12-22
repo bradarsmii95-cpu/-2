@@ -6879,8 +6879,8 @@ def background_ticker():
                     current_champ = participants[0]
                     current_champ_uid = current_champ["user_id"]
                     battle_logs = []
-                    all_trophies_items = []
-                    all_trophies_desc = []
+                    extra_tool_items = []
+                    extra_tool_desc = []
 
                     for challenger in participants[1:]:
                         challenger_uid = challenger["user_id"]
@@ -6924,23 +6924,26 @@ def background_ticker():
                         UPDATE players SET hp = ? WHERE user_id = ?
                         """, (max(1, winner_fin["hp"]), winner_row["user_id"]))
 
-                        # Проигравший ПОГИБАЕТ: раздеваем до голого и переносим снаряжение
+                        # Проигравший ПОГИБАЕТ: рюкзак уже передан победителю через settle_combat_backpacks.
                         loser_uid = loser_row["user_id"]
+                        for item_id, count in loser_fin.get("backpack", {}).items():
+                            info = RES_NAMES.get(item_id, (item_id, ""))
+                            extra_tool_desc.append(f"• {info[0]} из рюкзака: +{count}")
                         l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
                         if l_pick:
-                            all_trophies_items.append((l_pick, 1))
-                            all_trophies_desc.append(f"• ⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
+                            extra_tool_items.append((l_pick, 1))
+                            extra_tool_desc.append(f"• ⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
                         l_knife = loser_row["equipped_knife"] if "equipped_knife" in loser_row.keys() else None
                         if l_knife:
-                            all_trophies_items.append((l_knife, 1))
-                            all_trophies_desc.append(f"• 🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
+                            extra_tool_items.append((l_knife, 1))
+                            extra_tool_desc.append(f"• 🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
 
                         # Личное уведомление погибшему в ЛС
                         try:
                             death_alert = (
                                 f"☠️ <b>ТЫ ПОГИБ В БИТВЕ ЗА АИРДРОП!</b>\n\n"
                                 f"Тебя ликвидировал боец <b>{winner_row['first_name'] or 'Враг'}</b> в перестрелке у военного ящика!\n\n"
-                                f"💀 <b>Потери:</b> Всё твоё экипированное оружие, броня и припасы сняты с тела!\n"
+                                f"💀 <b>Потери:</b> Всё содержимое твоего рюкзака перешло победителю.\n"
                                 f"Ты очнулся на базе голым у костра (100 HP)."
                             )
                             send_game_photo(loser_uid, "death", death_alert)
@@ -6951,8 +6954,8 @@ def background_ticker():
                     winner_uid = current_champ_uid
                     award_airdrop(winner_uid)
                     
-                    # Переносим всю добычу из рюкзаков проигравших победителю
-                    for item_id, count in all_trophies_items:
+                    # Дополнительно переносим инструменты, экипированные вне рюкзака
+                    for item_id, count in extra_tool_items:
                         add_backpack_item(winner_uid, item_id, count, conn=conn)
 
                     # Восстанавливаем победителю здоровье до 100 на базе
@@ -6961,7 +6964,7 @@ def background_ticker():
 
                     w_name = winner["first_name"] or winner["username"] or f"Игрок {winner['user_id']}"
                     fight_summary = "\n".join(battle_logs)
-                    trophies_str = "\n".join(all_trophies_desc) if all_trophies_desc else "<i>(Противники нападали голыми)</i>"
+                    trophies_str = "\n".join(extra_tool_desc) if extra_tool_desc else "<i>(Противники нападали голыми)</i>"
                     win_text = (
                         f"💥 <b>КРОВАВАЯ БИТВА ЗА АИРДРОП ЗАВЕРШЕНА!</b>\n\n"
                         f"У контейнера снабжения разгорелась яростная перестрелка:\n"
