@@ -851,7 +851,7 @@ def start_player_excursion(uid, chat_id, ex_type, username="", first_name="Вы�
     pk_row = c.fetchone()
     equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
     initial_loot = game_logic.roll_excursion_loot(ex_type, card_used, has_knife=equipped_k)
-    bp_json = json.dumps(initial_loot, ensure_ascii=False)
+    add_excursion_backpack_items(uid, initial_loot, conn=conn)
 
     duration = config.EXCURSIONS[ex_type]["duration"]
     finish_time = now + duration
@@ -7605,6 +7605,7 @@ def background_ticker():
                         bp = {}
                     for fk, fv in farm_loot.items():
                         bp[fk] = bp.get(fk, 0) + fv
+                        add_backpack_item(uid, fk, fv, conn=conn)
                     
                     # 4-й чекпоинт разведки (60 минут = 50% шанс)
                     f_cp = ex["last_scout_checkpoint"] if ("last_scout_checkpoint" in ex.keys() and ex["last_scout_checkpoint"] is not None) else 0
@@ -7617,15 +7618,11 @@ def background_ticker():
                     if not bp:
                         bp = game_logic.roll_excursion_loot(ex_type, card_used, has_knife=has_knife)
                 
-                # Добавляем в сундук базы всё содержимое рюкзака
+                # Все найденные предметы уже находятся в постоянном рюкзаке.
                 loot_desc = []
                 for item_id, count in bp.items():
-                    c.execute("""
-                    INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-                    ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                    """, (uid, item_id, count, count))
                     info = RES_NAMES.get(item_id, (item_id, ""))
-                    loot_desc.append(f"• {info[0]}: <b>+{count}</b> {info[1]}")
+                    loot_desc.append(f"• {info[0]}: <b>{count}</b> {info[1]}")
                     
                 # Устанавливаем кулдаун
                 cd_duration = config.EXCURSIONS[ex_type]["cooldown"]
