@@ -2214,11 +2214,13 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     attacker_combat = {
         "name": attacker_row["first_name"] or "Охотник",
         "backpack": get_backpack_items(attacker_uid, conn=conn),
+        "require_hazmat": ex_type == "radtown",
         "hp": attacker_row["hp"],
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Лутер",
         "backpack": get_backpack_items(target_uid, conn=conn),
+        "require_hazmat": ex_type == "radtown",
         "hp": defender_row["hp"],
     }
 
@@ -5335,7 +5337,7 @@ def on_callback_query(call):
         c.execute("DELETE FROM rad_emergencies WHERE user_id = ?", (uid,))
         c.execute("DELETE FROM excursions WHERE user_id = ?", (uid,))
         if card_lost:
-            add_backpack_item(uid, card_in_pocket, -1, conn=conn)
+            add_backpack_item(uid, card_lost, -1, conn=conn)
         c.execute("UPDATE players SET hp = 100 WHERE user_id = ?", (uid,))
         conn.commit()
         conn.close()
