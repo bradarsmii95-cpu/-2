@@ -27,6 +27,35 @@ class GameStoreMigrationTest {
     }
 
     @Test
+    fun migratesSchema4To16WithoutDeletingInventory() {
+        createSchema4Database()
+
+        val store = GameStore(context)
+        val db = store.writableDatabase
+
+        assertEquals(16, db.version)
+        assertEquals(125, scalarInt(db, "SELECT amount FROM inventory WHERE item='stone'"))
+        assertEquals(2, scalarInt(db, "SELECT amount FROM inventory WHERE item='diving_tank'"))
+        assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM inventory WHERE item='diving_suit'"))
+        assertEquals(61, scalarInt(db, "SELECT hp FROM profile WHERE id=1"))
+        assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM base_storage"))
+        store.close()
+    }
+
+    private fun createSchema4Database() {
+        val file = context.getDatabasePath(DATABASE_NAME)
+        file.parentFile?.mkdirs()
+        val db = SQLiteDatabase.openOrCreateDatabase(file, null)
+        db.execSQL("CREATE TABLE inventory (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE profile (id INTEGER PRIMARY KEY CHECK(id=1), hp INTEGER NOT NULL, base_level TEXT NOT NULL, created_at INTEGER NOT NULL, farm_started_at INTEGER NOT NULL DEFAULT 0, pickaxe_key TEXT, road_started_at INTEGER NOT NULL DEFAULT 0, road_ready_at INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("INSERT INTO profile (id, hp, base_level, created_at, farm_started_at, road_started_at, road_ready_at) VALUES (1, 61, 'wood', 1700000000000, 0, 0, 0)")
+        db.execSQL("INSERT INTO inventory (item, amount) VALUES ('stone', 125)")
+        db.execSQL("INSERT INTO inventory (item, amount) VALUES ('diving_suit', 2)")
+        db.version = 4
+        db.close()
+    }
+
+    @Test
     fun migratesSchema13To16WithoutLosingPlayerData() {
         createSchema13Database()
 
