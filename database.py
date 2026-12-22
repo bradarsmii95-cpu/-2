@@ -17,6 +17,7 @@ def get_connection():
 def init_db():
     conn = get_connection()
     c = conn.cursor()
+    import config
     
     # 1. Таблица игроков
     c.execute("""
@@ -25,15 +26,6 @@ def init_db():
         username TEXT,
         first_name TEXT,
         hp INTEGER DEFAULT 100,
-        equipped_weapon TEXT DEFAULT NULL,
-        equipped_armor TEXT DEFAULT 'naked',
-        pocket_arrows INTEGER DEFAULT 0,
-        pocket_harpoon INTEGER DEFAULT 0,
-        pocket_pistol_ammo INTEGER DEFAULT 0,
-        pocket_rifle_ammo INTEGER DEFAULT 0,
-        pocket_bandages INTEGER DEFAULT 0,
-        pocket_syringes INTEGER DEFAULT 0,
-        pocket_keycard TEXT DEFAULT NULL,
         base_tier TEXT DEFAULT 'wood',
         cabinet_res INTEGER DEFAULT 240,
         cabinet_paid_until REAL DEFAULT 0,
@@ -42,8 +34,6 @@ def init_db():
         shield_until REAL DEFAULT 0,
         workbench_level INTEGER DEFAULT 0,
         has_furnace INTEGER DEFAULT 0,
-        equipped_pickaxe TEXT DEFAULT NULL,
-        equipped_knife TEXT DEFAULT NULL,
         pvp_kills INTEGER DEFAULT 0,
         raids_won INTEGER DEFAULT 0,
         airdrops_won INTEGER DEFAULT 0,
@@ -53,16 +43,51 @@ def init_db():
     )
     """)
     
-    # 2. Склад / Сундук базы (ресурсы и предметы)
+    # 3. Единый постоянный рюкзак игрока: все переносимые предметы и ресурсы.
     c.execute("""
-    CREATE TABLE IF NOT EXISTS storage (
-        user_id INTEGER,
-        item_id TEXT,
-        count INTEGER DEFAULT 0,
+    CREATE TABLE IF NOT EXISTS backpack (
+        user_id INTEGER NOT NULL,
+        item_id TEXT NOT NULL,
+        item_type TEXT NOT NULL DEFAULT 'resource',
+        count INTEGER NOT NULL DEFAULT 0 CHECK(count >= 0),
         PRIMARY KEY (user_id, item_id)
     )
     """)
-    
+    c.execute("CREATE INDEX IF NOT EXISTS idx_backpack_user ON backpack(user_id)")
+    try:
+        c.execute("ALTER TABLE backpack ADD COLUMN item_type TEXT NOT NULL DEFAULT 'resource'")
+    except Exception:
+        pass
+    # Одноразовый перенос старого складского инвентаря в единый рюкзак.
+    # После перехода storage больше не является источником предметов.
+    c.execute("CREATE TABLE IF NOT EXISTS schema_migrations (migration_id TEXT PRIMARY KEY, applied_at REAL)")
+    c.execute("SELECT 1 FROM schema_migrations WHERE migration_id = ?",
+              ("unified_backpack_storage_cutover_v1",))
+    if not c.fetchone():
+        try:
+            c.execute("SELECT user_id, item_id, count FROM storage WHERE count > 0")
+            stored_rows = c.fetchall()
+        except sqlite3.OperationalError:
+            stored_rows = []
+        for stored in stored_rows:
+            c.execute("""
+                INSERT INTO backpack (user_id, item_id, item_type, count)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(user_id, item_id) DO UPDATE SET
+                    count = count + excluded.count,
+                    item_type = excluded.item_type
+            """, (stored["user_id"], stored["item_id"],
+                  config.get_item_class(stored["item_id"]), stored["count"]))
+        c.execute("DROP TABLE IF EXISTS storage")
+        c.execute("INSERT INTO schema_migrations (migration_id, applied_at) VALUES (?, ?)",
+                  ("unified_backpack_storage_cutover_v1", time.time()))
+
+    # Поддерживаем типы строк в соответствии с актуальным реестром предметов.
+    c.execute("SELECT item_id FROM backpack")
+    for item_row in c.fetchall():
+        c.execute("UPDATE backpack SET item_type = ? WHERE item_id = ?",
+                  (config.get_item_class(item_row["item_id"]), item_row["item_id"]))
+
     # 3. Изученные чертежи
     c.execute("""
     CREATE TABLE IF NOT EXISTS blueprints (
@@ -97,11 +122,15 @@ def init_db():
         chat_id INTEGER,
         message_id INTEGER,
         intercepted_by INTEGER DEFAULT NULL,
-        backpack TEXT DEFAULT NULL,
         last_scout_checkpoint INTEGER DEFAULT 0
     )
     """)
-    
+    # Старое временное хранилище вылазки больше не используется.
+    try:
+        c.execute("ALTER TABLE excursions DROP COLUMN backpack")
+    except Exception:
+        pass
+
     # 6. Кулдауны на вылазки
     c.execute("""
     CREATE TABLE IF NOT EXISTS cooldowns (
@@ -194,27 +223,12 @@ def init_db():
     )
     """)
 
-    # Миграция: добавление pocket_arrows, если колонка отсутствует
-    try:
-        c.execute("ALTER TABLE players ADD COLUMN pocket_arrows INTEGER DEFAULT 0")
-    except Exception:
-        pass
-
     # Миграция: добавление thread_id в authorized_chats
     try:
         c.execute("ALTER TABLE authorized_chats ADD COLUMN thread_id INTEGER DEFAULT NULL")
     except Exception:
         pass
 
-    # Миграция: добавление инструментов (кирка и нож) в players
-    try:
-        c.execute("ALTER TABLE players ADD COLUMN equipped_pickaxe TEXT DEFAULT NULL")
-    except Exception:
-        pass
-    try:
-        c.execute("ALTER TABLE players ADD COLUMN equipped_knife TEXT DEFAULT NULL")
-    except Exception:
-        pass
 
     # Миграция: статистика и суммарный рейтинг (PvP фраги, рейды, аирдропы)
     try:
@@ -242,19 +256,32 @@ def init_db():
     except Exception:
         pass
     try:
-        c.execute("ALTER TABLE players ADD COLUMN pocket_harpoon INTEGER DEFAULT 0")
-    except Exception:
-        pass
-    try:
         c.execute("ALTER TABLE players ADD COLUMN helis_downed INTEGER DEFAULT 0")
     except Exception:
         pass
 
-    # Миграция: рюкзак переносимого хабара на вылазках (excursions.backpack)
-    try:
-        c.execute("ALTER TABLE excursions ADD COLUMN backpack TEXT DEFAULT NULL")
-    except Exception:
-        pass
+    # Перенос старых инструментов из отдельных колонок в постоянный рюкзак.
+    c.execute("PRAGMA table_info(players)")
+    player_columns = {row[1] for row in c.fetchall()}
+    for tool_column in ("equipped_pickaxe", "equipped_knife"):
+        if tool_column in player_columns:
+            c.execute(f"SELECT user_id, {tool_column} FROM players WHERE {tool_column} IS NOT NULL AND {tool_column} != ''")
+            for tool_user_id, tool_item_id in c.fetchall():
+                c.execute("""
+                    INSERT INTO backpack (user_id, item_id, item_type, count)
+                    VALUES (?, ?, 'tool', 1)
+                    ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + 1, item_type = 'tool'
+                """, (tool_user_id, tool_item_id))
+    # Удаляем старые поля экипировки и карманов из существующих БД.
+    for legacy_column in (
+        "equipped_weapon", "equipped_armor", "equipped_pickaxe", "equipped_knife", "pocket_arrows", "pocket_harpoon",
+        "pocket_pistol_ammo", "pocket_rifle_ammo", "pocket_bandages",
+        "pocket_syringes", "pocket_keycard"
+    ):
+        try:
+            c.execute(f"ALTER TABLE players DROP COLUMN {legacy_column}")
+        except Exception:
+            pass
 
     # Миграция: чекпоинт разведки баз на вылазке (excursions.last_scout_checkpoint)
     try:

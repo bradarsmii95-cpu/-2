@@ -3,7 +3,7 @@
 """
 import random
 import time
-from config import WEAPONS, ARMOR_SETS, MEDICINE, BASE_TIERS
+from config import WEAPONS, ARMOR_SETS, MEDICINE, BASE_TIERS, get_item_class
 
 def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_context=None):
     """
@@ -12,15 +12,11 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
     {
         "name": str,
         "hp": int,
-        "weapon_key": str or None,
-        "armor_key": str,
-        "ammo_pistol": int,
-        "ammo_rifle": int,
-        "ammo_arrows": int,
-        "ammo_harpoon": int,
-        "bandages": int,
-        "syringes": int
+        "backpack": {item_id: count}
     }
+    Оружие, броня, боеприпасы и медицина выбираются и расходуются
+    непосредственно из backpack. weapon_key и armor_key — временные
+    результаты автоматического выбора внутри боевого расчёта.
     is_raid_def: True если бой на рейде (хозяин дефает базу).
     combat_context: 'water' (бой водолазов на гарпунах 50/50), 'road' (встречный бой 50/50) или None.
     Возвращает dict с логом боя и результатом:
@@ -63,11 +59,71 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
             first_attacker = "defender"
             log.append(f"⚠️ Под ногой <b>{attacker_data['name']}</b> предательски хрустнула ветка! <b>{defender_data['name']}</b> услышал шум, развернулся и атаковал первым на опережение!")
 
-    # Клонируем данные для боя
-    p1 = dict(attacker_data) # Attacker
-    p2 = dict(defender_data) # Defender
-    
-    # Защита стен убрана: при онлайн-дефе идёт честный бой без бонуса брони
+    # Клонируем данные для боя. Если передан backpack, он является
+    # единственным источником оружия, брони, патронов и медицины.
+    p1 = dict(attacker_data)
+    p2 = dict(defender_data)
+
+    def ammo_key_for_weapon(w_key):
+        w = WEAPONS.get(w_key, {})
+        ammo_type = w.get("ammo_type")
+        return {
+            "pistol": "ammo_pistol",
+            "arrows": "ammo_arrows",
+            "harpoon": "ammo_harpoon",
+            "5.56": "ammo_556",
+        }.get(ammo_type, "ammo_556")
+
+    def normalize_backpack_fighter(p):
+        if "backpack" not in p:
+            return
+        bp = dict(p.get("backpack") or {})
+        p["backpack"] = bp
+        p["ammo_pistol"] = max(0, int(bp.get("ammo_pistol", 0)))
+        p["ammo_556"] = max(0, int(bp.get("ammo_556", 0)))
+        p["ammo_arrows"] = max(0, int(bp.get("ammo_arrows", 0)))
+        p["ammo_harpoon"] = max(0, int(bp.get("ammo_harpoon", 0)))
+        p["bandages"] = max(0, int(bp.get("bandage", 0)))
+        p["syringes"] = max(0, int(bp.get("syringe", 0)))
+
+        # Выбираем лучшую доступную броню автоматически.
+        armor_candidates = []
+        for key, count in bp.items():
+            if count > 0:
+                armor_key = key if get_item_class(key) == "armor" else None
+                if armor_key and armor_key != "naked":
+                    armor_candidates.append((ARMOR_SETS[armor_key].get("protection", 0), armor_key))
+        if p.get("combat_context") == "water":
+            p["armor_key"] = "diving_suit" if bp.get("diving_suit", 0) > 0 else "naked"
+        elif p.get("require_hazmat"):
+            p["armor_key"] = "hazmat" if bp.get("hazmat", 0) > 0 else "naked"
+        else:
+            p["armor_key"] = max(armor_candidates, default=(0, "naked"))[1]
+
+        p["weapon_key"] = choose_available_weapon(p)
+
+    def choose_available_weapon(p, exclude=None):
+        bp = p.get("backpack")
+        if bp is None:
+            return p.get("weapon_key")
+        candidates = []
+        for key, count in bp.items():
+            if count <= 0 or key == exclude or get_item_class(key) != "weapon":
+                continue
+            if p.get("combat_context") == "water" and key != "harpoon":
+                continue
+            ammo_key = ammo_key_for_weapon(key)
+            if int(bp.get(ammo_key, 0)) <= 0:
+                continue
+            w = WEAPONS[key]
+            candidates.append((w.get("damage", 0), w.get("accuracy", 0), w.get("shots_per_round", 1), key))
+        return max(candidates)[3] if candidates else None
+
+    for fighter in (p1, p2):
+        fighter["combat_context"] = combat_context
+        normalize_backpack_fighter(fighter)
+
+    # Защита стен убрана: при онлайн-дефе идёт честный бой без бонуса брони.
     p2_armor_bonus = 0.0
 
     def get_weapon_obj(w_key):
@@ -79,15 +135,34 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
         base_prot = ARMOR_SETS.get(a_key, {}).get("protection", 0.0)
         return min(0.85, base_prot + extra_bonus)
 
+    def set_ammo(p, ammo_key, value):
+        p[ammo_key] = max(0, int(value))
+        if "backpack" in p:
+            item_key = ammo_key
+            if p[ammo_key] > 0:
+                p["backpack"][item_key] = p[ammo_key]
+            else:
+                p["backpack"].pop(item_key, None)
+
     def try_heal(p):
         healed_log = []
         if p["hp"] < 60:
             if p["syringes"] > 0:
                 p["syringes"] -= 1
+                if "backpack" in p:
+                    if p["syringes"] > 0:
+                        p["backpack"]["syringe"] = p["syringes"]
+                    else:
+                        p["backpack"].pop("syringe", None)
                 p["hp"] = min(100, p["hp"] + MEDICINE["syringe"]["heal"])
                 healed_log.append(f"💉 {p['name']} вколол медшприц (+35 HP, стало {p['hp']})!")
             elif p["bandages"] > 0:
                 p["bandages"] -= 1
+                if "backpack" in p:
+                    if p["bandages"] > 0:
+                        p["backpack"]["bandage"] = p["bandages"]
+                    else:
+                        p["backpack"].pop("bandage", None)
                 p["hp"] = min(100, p["hp"] + MEDICINE["bandage"]["heal"])
                 healed_log.append(f"🩹 {p['name']} замотал бинт (+15 HP, стало {p['hp']})!")
         return healed_log
@@ -142,89 +217,65 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
         return action_log
 
     def fire_turn(shooter, target, target_armor_bonus=0.0):
-        w = get_weapon_obj(shooter["weapon_key"])
-        if not w:
-            return melee_turn(shooter, target, target_armor_bonus)
-        
-        if w["ammo_type"] == "pistol":
-            ammo_pool_key = "ammo_pistol"
-        elif w["ammo_type"] == "arrows":
-            ammo_pool_key = "ammo_arrows"
-        elif w["ammo_type"] == "harpoon":
-            ammo_pool_key = "ammo_harpoon"
+        w_key = shooter.get("weapon_key")
+        w = get_weapon_obj(w_key)
+        if "backpack" in shooter:
+            if not w or shooter["backpack"].get(w_key, 0) <= 0 or shooter["backpack"].get(ammo_key_for_weapon(w_key), 0) <= 0:
+                next_weapon = choose_available_weapon(shooter, exclude=w_key)
+                if next_weapon:
+                    shooter["weapon_key"] = next_weapon
+                    nw = WEAPONS[next_weapon]
+                    return [f"🔄 <b>{shooter['name']}</b> переключается на {nw['name']} — смена оружия заняла ход!"]
+                shooter["weapon_key"] = None
+                return melee_turn(shooter, target, target_armor_bonus)
+            ammo_pool_key = ammo_key_for_weapon(w_key)
         else:
-            ammo_pool_key = "ammo_rifle"
+            if not w:
+                return melee_turn(shooter, target, target_armor_bonus)
+            ammo_pool_key = {
+                "pistol": "ammo_pistol", "arrows": "ammo_arrows",
+                "harpoon": "ammo_harpoon", "5.56": "ammo_556"
+            }.get(w["ammo_type"], "ammo_556")
+
         available_ammo = shooter.get(ammo_pool_key, 0)
         shots = min(w["shots_per_round"], available_ammo)
-        
         if shots <= 0:
-            if w["ammo_type"] == "arrows":
-                ammo_name = "стрелы"
-            elif w["ammo_type"] == "harpoon":
-                ammo_name = "гарпунные стрелы"
-            else:
-                ammo_name = "патроны"
-            drop_msg = f"⚠️ У <b>{shooter['name']}</b> закончились {ammo_name}! Он отбросил {w['name']} и пошёл в рукопашную!"
+            if "backpack" in shooter:
+                next_weapon = choose_available_weapon(shooter, exclude=w_key)
+                if next_weapon:
+                    shooter["weapon_key"] = next_weapon
+                    return [f"🔄 <b>{shooter['name']}</b> переключается на {WEAPONS[next_weapon]['name']} — смена оружия заняла ход!"]
             shooter["weapon_key"] = None
-            melee_lines = melee_turn(shooter, target, target_armor_bonus)
-            return [drop_msg] + melee_lines
-        
-        shooter[ammo_pool_key] -= shots
-        
+            return [f"⚠️ У <b>{shooter['name']}</b> закончились боеприпасы! Он переходит в рукопашную."] + melee_turn(shooter, target, target_armor_bonus)
+
+        set_ammo(shooter, ammo_pool_key, available_ammo - shots)
         target_prot = get_armor_protection(target["armor_key"], target_armor_bonus)
         damage_per_bullet = w["damage"] * (1.0 - target_prot)
-        
         hits = 0
         headshots = 0
         total_dmg = 0
-        
         for _ in range(shots):
             if random.random() < w["accuracy"]:
-                is_headshot = random.random() < 0.15
-                if is_headshot:
+                if random.random() < 0.15:
                     headshots += 1
                     total_dmg += damage_per_bullet * 1.5
                 else:
                     hits += 1
                     total_dmg += damage_per_bullet
-        
         total_dmg = int(round(total_dmg))
         target["hp"] = max(0, target["hp"] - total_dmg)
-        
         weapon_icon = "🔱" if w["ammo_type"] == "harpoon" else ("🏹" if w["ammo_type"] == "arrows" else "🔫")
         res_text = f"{weapon_icon} <b>{shooter['name']}</b> ({w['name']}): "
         if hits == 0 and headshots == 0:
-            if w["ammo_type"] == "arrows":
-                res_text += "стрела просвистела мимо!"
-            elif w["ammo_type"] == "harpoon":
-                res_text += "гарпун прорезал воду мимо цели!"
-            else:
-                res_text += "все пули мимо!"
+            res_text += "все выстрелы прошли мимо!"
         else:
             hit_desc = []
-            if hits > 0:
-                if w["ammo_type"] == "arrows":
-                    hit_desc.append("попадание стрелой")
-                elif w["ammo_type"] == "harpoon":
-                    hit_desc.append(f"{hits} точный выстрел гарпуном")
-                else:
-                    hit_desc.append(f"{hits} попал")
-            if headshots > 0:
-                if w["ammo_type"] == "harpoon":
-                    hit_desc.append("💥 ГАРПУН В ГОЛОВУ!")
-                elif w["ammo_type"] == "arrows":
-                    hit_desc.append("💥 ХЕДШОТ В ГОЛОВУ!")
-                else:
-                    hit_desc.append(f"💥 {headshots} В ГОЛОВУ!")
+            if hits > 0: hit_desc.append(f"{hits} попад.")
+            if headshots > 0: hit_desc.append(f"💥 {headshots} попаданий в голову")
             res_text += f"{', '.join(hit_desc)} (-{total_dmg} HP). У {target['name']} осталось <b>{target['hp']} HP</b>."
-        
         action_log = [res_text]
-        
-        # Проверка отхила цели
         if target["hp"] > 0:
-            heal_msgs = try_heal(target)
-            action_log.extend(heal_msgs)
-            
+            action_log.extend(try_heal(target))
         return action_log
 
     # Цикл боя: макс 16 ходов

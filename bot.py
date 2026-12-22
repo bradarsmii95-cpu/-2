@@ -446,11 +446,9 @@ def get_or_create_player(user_id, username, first_name):
         # Новый игрок: спавн на пляже голым с камнем и кулаками
         c.execute("""
         INSERT INTO players (
-            user_id, username, first_name, hp, equipped_weapon, equipped_armor,
-            pocket_arrows, pocket_harpoon, pocket_pistol_ammo, pocket_rifle_ammo, pocket_bandages, pocket_syringes,
-            base_tier, cabinet_res, cabinet_paid_until, is_decaying,
-            workbench_level, has_furnace, created_at, last_action
-        ) VALUES (?, ?, ?, 100, NULL, 'naked', 0, 0, 0, 0, 0, 0, 'wood', 240, ?, 0, 0, 0, ?, ?)
+            user_id, username, first_name, hp, base_tier, cabinet_res, cabinet_paid_until,
+            is_decaying, workbench_level, has_furnace, created_at, last_action
+        ) VALUES (?, ?, ?, 100, 'wood', 240, ?, 0, 0, 0, ?, ?)
         """, (user_id, username or "", first_name or "Выживший", now + 24*3600, now, now))
         conn.commit()
         
@@ -485,88 +483,180 @@ def is_chat_authorized(chat_id):
     conn.close()
     return bool(res)
 
-def get_storage_item(user_id, item_id, conn=None):
+def get_backpack_items(user_id, conn=None):
+    """Получить единый постоянный рюкзак игрока: item_id -> count."""
     close_it = False
     if conn is None:
         conn = database.get_connection()
         close_it = True
     c = conn.cursor()
-    c.execute("SELECT count FROM storage WHERE user_id = ? AND item_id = ?", (user_id, item_id))
+    c.execute("SELECT item_id, count FROM backpack WHERE user_id = ? AND count > 0", (user_id,))
+    items = {row["item_id"]: row["count"] for row in c.fetchall()}
+    if close_it:
+        conn.close()
+    return items
+
+
+def get_backpack_tool(user_id, tool_type, conn=None):
+    """Автоматически выбрать лучший инструмент нужного типа из единого рюкзака."""
+    items = get_backpack_items(user_id, conn=conn)
+    candidates = []
+    for item_id, count in items.items():
+        info = config.TOOLS.get(item_id, {})
+        if count > 0 and info.get("type") == tool_type:
+            candidates.append((float(info.get("bonus_multiplier", 1.0)), int(info.get("tier", 0)), item_id))
+    return max(candidates)[2] if candidates else None
+
+
+def get_backpack_item(user_id, item_id, conn=None):
+    close_it = False
+    if conn is None:
+        conn = database.get_connection()
+        close_it = True
+    c = conn.cursor()
+    c.execute("SELECT count FROM backpack WHERE user_id = ? AND item_id = ?", (user_id, item_id))
     row = c.fetchone()
     if close_it:
         conn.close()
     return row["count"] if row else 0
 
-def add_storage_item(user_id, item_id, amount, conn=None):
-    close_it = False
-    if conn is None:
-        conn = database.get_connection()
-        close_it = True
-    c = conn.cursor()
-    c.execute("""
-    INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-    ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-    """, (user_id, item_id, amount, amount))
-    if close_it:
-        conn.commit()
-        conn.close()
 
-def get_excursion_backpack(user_id, conn=None):
-    """Получить словарь предметов из походного рюкзака текущей вылазки"""
-    close_it = False
-    if conn is None:
-        conn = database.get_connection()
-        close_it = True
-    c = conn.cursor()
-    c.execute("SELECT backpack FROM excursions WHERE user_id = ?", (user_id,))
-    row = c.fetchone()
-    if close_it:
-        conn.close()
-    if row and row["backpack"]:
-        try:
-            return json.loads(row["backpack"])
-        except Exception:
-            return {}
-    return {}
+def add_backpack_items(user_id, items_dict, conn=None):
+    """Добавить набор любых найденных предметов и ресурсов в постоянный рюкзак."""
+    for item_id, amount in (items_dict or {}).items():
+        if amount > 0:
+            add_backpack_item(user_id, item_id, amount, conn=conn)
 
-def set_excursion_backpack(user_id, bp_dict, conn=None):
-    """Перезаписать походный рюкзак вылазки"""
-    close_it = False
-    if conn is None:
-        conn = database.get_connection()
-        close_it = True
-    c = conn.cursor()
-    c.execute("UPDATE excursions SET backpack = ? WHERE user_id = ?", (json.dumps(bp_dict, ensure_ascii=False), user_id))
-    if close_it:
-        conn.commit()
-        conn.close()
 
-def add_excursion_backpack_items(user_id, items_dict, conn=None):
-    """Добавить трофеи и ресурсы в походный рюкзак активной вылазки"""
-    close_it = False
-    if conn is None:
-        conn = database.get_connection()
-        close_it = True
-    c = conn.cursor()
-    c.execute("SELECT backpack FROM excursions WHERE user_id = ?", (user_id,))
-    row = c.fetchone()
-    if not row:
-        if close_it:
-            conn.close()
+def add_backpack_item(user_id, item_id, amount, conn=None):
+    """Безопасно добавить предмет или списать его из единого рюкзака."""
+    amount = int(amount or 0)
+    if amount == 0:
         return
-    cur_bp = {}
-    if row["backpack"]:
-        try:
-            cur_bp = json.loads(row["backpack"])
-        except Exception:
-            cur_bp = {}
-    for k, v in items_dict.items():
-        if v > 0:
-            cur_bp[k] = cur_bp.get(k, 0) + v
-    c.execute("UPDATE excursions SET backpack = ? WHERE user_id = ?", (json.dumps(cur_bp, ensure_ascii=False), user_id))
+    close_it = False
+    if conn is None:
+        conn = database.get_connection()
+        close_it = True
+    c = conn.cursor()
+    if amount < 0:
+        c.execute("""
+            UPDATE backpack SET count = MAX(0, count + ?)
+            WHERE user_id = ? AND item_id = ?
+        """, (amount, user_id, item_id))
+        c.execute("DELETE FROM backpack WHERE user_id = ? AND item_id = ? AND count <= 0",
+                  (user_id, item_id))
+    else:
+        c.execute("""
+            INSERT INTO backpack (user_id, item_id, item_type, count) VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id, item_id) DO UPDATE SET
+                count = count + excluded.count,
+                item_type = excluded.item_type
+        """, (user_id, item_id, config.get_item_class(item_id), amount))
     if close_it:
         conn.commit()
         conn.close()
+
+
+def set_backpack_items(user_id, items_dict, conn=None):
+    """Полностью заменить содержимое постоянного рюкзака."""
+    close_it = False
+    if conn is None:
+        conn = database.get_connection()
+        close_it = True
+    c = conn.cursor()
+    c.execute("DELETE FROM backpack WHERE user_id = ?", (user_id,))
+    for item_id, count in (items_dict or {}).items():
+        count = int(count or 0)
+        if count > 0:
+            c.execute("INSERT INTO backpack (user_id, item_id, item_type, count) VALUES (?, ?, ?, ?)",
+                      (user_id, item_id, config.get_item_class(item_id), count))
+    if close_it:
+        conn.commit()
+        conn.close()
+
+
+def settle_combat_backpacks(combat_result, attacker_uid, defender_uid, conn=None):
+    """Сохранить расход предметов и передать весь рюкзак проигравшего победителю."""
+    attacker_final = combat_result["attacker_final"]
+    defender_final = combat_result["defender_final"]
+    if combat_result["winner"] == "attacker":
+        winner_uid, loser_uid = attacker_uid, defender_uid
+        winner_final, loser_final = attacker_final, defender_final
+    else:
+        winner_uid, loser_uid = defender_uid, attacker_uid
+        winner_final, loser_final = defender_final, attacker_final
+    winner_items = dict(winner_final["backpack"]) if "backpack" in winner_final else get_backpack_items(winner_uid, conn=conn)
+    loser_items = dict(loser_final["backpack"]) if "backpack" in loser_final else get_backpack_items(loser_uid, conn=conn)
+    for item_id, count in loser_items.items():
+        if count > 0:
+            winner_items[item_id] = winner_items.get(item_id, 0) + count
+    set_backpack_items(winner_uid, winner_items, conn=conn)
+    set_backpack_items(loser_uid, {}, conn=conn)
+def get_backpack_weapon(user_id, conn=None, water_only=False):
+    items = get_backpack_items(user_id, conn=conn)
+    ammo_for = {"pistol":"ammo_pistol", "arrows":"ammo_arrows", "harpoon":"ammo_harpoon", "5.56":"ammo_556"}
+    choices = []
+    for key, info in config.WEAPONS.items():
+        if config.get_item_class(key) != "weapon" or items.get(key, 0) <= 0 or (water_only and key != "harpoon"):
+            continue
+        if items.get(ammo_for.get(info.get("ammo_type"), "ammo_556"), 0) <= 0:
+            continue
+        choices.append((info.get("damage", 0), info.get("accuracy", 0), info.get("shots_per_round", 1), key))
+    return max(choices)[3] if choices else None
+
+
+def get_backpack_armor(user_id, conn=None, require_hazmat=False, water_only=False):
+    items = get_backpack_items(user_id, conn=conn)
+    if require_hazmat:
+        return "hazmat" if items.get("hazmat", 0) > 0 else "naked"
+    if water_only:
+        return "diving_suit" if items.get("diving_suit", 0) > 0 else "naked"
+    choices = []
+    for key, count in items.items():
+        if count <= 0:
+            continue
+        armor_key = key if config.get_item_class(key) == "armor" else None
+        if armor_key and armor_key != "naked":
+            choices.append((config.ARMOR_SETS[armor_key].get("protection", 0), armor_key))
+    return max(choices, default=(0, "naked"))[1]
+
+
+def get_backpack_keycard(user_id, conn=None):
+    items = get_backpack_items(user_id, conn=conn)
+    for key in ("keycard_red", "keycard_blue", "keycard_green"):
+        if items.get(key, 0) > 0:
+            return key
+    return None
+
+
+def format_backpack_items(items):
+    labels = {
+        "weapon": "🔫 Оружие",
+        "armor": "🛡 Броня",
+        "ammo": "🎯 Боеприпасы",
+        "medicine": "🩹 Медицина",
+        "tool": "🛠 Инструменты",
+        "explosive": "💣 Взрывчатка",
+        "keycard": "🗝 Карты доступа",
+        "base_component": "🏗 Компоненты базы",
+        "resource": "📦 Ресурсы",
+    }
+    groups = {}
+    for item_id, count in (items or {}).items():
+        if count > 0:
+            item_class = config.get_item_class(item_id)
+            groups.setdefault(item_class, []).append(
+                f"• {RES_NAMES.get(item_id, (item_id, ''))[0]}: <b>{count}</b>"
+            )
+    order = ("weapon", "armor", "ammo", "medicine", "tool", "explosive",
+             "keycard", "base_component", "resource")
+    result = []
+    for item_class in order:
+        if groups.get(item_class):
+            result.append(f"<b>{labels[item_class]}</b>")
+            result.extend(sorted(groups[item_class]))
+    return "\n".join(result) if result else "• Пусто"
+
 
 # Постоянная нижняя клавиатура под строкой ввода сообщения (4 главные кнопки)
 def get_persistent_reply_keyboard():
@@ -587,7 +677,7 @@ def get_main_menu_markup():
         types.InlineKeyboardButton("☢️ Радтаун (РТ, элитные ящики) — 3 мин", callback_data="go_radtown")
     )
     markup.row(
-        types.InlineKeyboardButton("📦 Склад базы", callback_data="menu_chest"),
+        types.InlineKeyboardButton("🎒 Рюкзак", callback_data="menu_inventory"),
         types.InlineKeyboardButton("🔥 Печь", callback_data="menu_furnace")
     )
     markup.row(
@@ -657,38 +747,29 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
     else:
         rank_badge = "Новичок (0 PTS)"
     
-    armor_info = get_armor_info(p["equipped_armor"])
-    weapon_info = config.WEAPONS.get(p["equipped_weapon"])
-    w_name = weapon_info["name"] if weapon_info else "🪨 Булыжник и кулаки 👊 (оружие не скрафчено)"
-    
+    bp_items = get_backpack_items(user_id)
+    armor_key = get_backpack_armor(user_id)
+    weapon_key = get_backpack_weapon(user_id)
+    armor_info = get_armor_info(armor_key)
+    weapon_info = config.WEAPONS.get(weapon_key)
+    w_name = weapon_info["name"] if weapon_info else "🪨 Булыжник и кулаки 👊 (нет подходящего оружия с боезапасом)"
+
     weapon_ammo_note = ""
     if weapon_info:
         req_type = weapon_info["ammo_type"]
-        if req_type == "pistol":
-            cur_ammo = p["pocket_pistol_ammo"]
-            req_label = "пистолетные 9мм"
-        elif req_type == "arrows":
-            cur_ammo = p["pocket_arrows"]
-            req_label = "стрелы"
-        elif req_type == "harpoon":
-            cur_ammo = p["pocket_harpoon"] if "pocket_harpoon" in p.keys() else 0
-            req_label = "гарпунные стрелы"
-        else:
-            cur_ammo = p["pocket_rifle_ammo"]
-            req_label = "патроны 5.56 мм"
-            
-        if cur_ammo > 0:
-            weapon_ammo_note = f"\n• Боезапас в кармане: <b>{cur_ammo} шт.</b> ({req_label}) ✅"
-        else:
-            weapon_ammo_note = f"\n• ⚠️ <b>НЕТ ПАТРОНОВ В КАРМАНЕ!</b> (Нужны: {req_label}) — в бою пойдёшь на кулаках!"
-    
+        ammo_item = {"pistol":"ammo_pistol", "arrows":"ammo_arrows", "harpoon":"ammo_harpoon", "5.56":"ammo_556"}.get(req_type, "ammo_556")
+        cur_ammo = bp_items.get(ammo_item, 0)
+        req_label = weapon_info.get("ammo_name", "боеприпасы")
+        weapon_ammo_note = f"\n• Боезапас в рюкзаке: <b>{cur_ammo} шт.</b> ({req_label}) ✅"
+
     prot_percent = int(armor_info["protection"] * 100)
     rad_text = "Есть (можно на РТ) ☢️" if armor_info.get("rad_protection") else "Нет (радиация убьёт) ❌"
     water_text = "Есть (можно на дно океана) 🌊" if armor_info.get("water_protection") else "Нет ❌"
-    card_name = RES_NAMES.get(p["pocket_keycard"], ("Нет", ""))[0] if p["pocket_keycard"] else "Нет"
-    
-    pickaxe_key = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
-    knife_key = p["equipped_knife"] if "equipped_knife" in p.keys() else None
+    card_key = get_backpack_keycard(user_id)
+    card_name = RES_NAMES.get(card_key, ("Нет", ""))[0] if card_key else "Нет"
+
+    pickaxe_key = get_backpack_tool(user_id, "pickaxe")
+    knife_key = get_backpack_tool(user_id, "knife")
     
     pick_info = config.TOOLS.get(pickaxe_key)
     knife_info = config.TOOLS.get(knife_key)
@@ -696,17 +777,12 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
     pick_text = f"{pick_info['name']} (+{pick_info['bonus_percent']}% фарма) ⛏" if pick_info else "🪨 Обычный булыжник (базовый фарм)"
     knife_text = f"{knife_info['name']} (+{knife_info['bonus_percent']}% с бочек) 🗡" if knife_info else "Нет (руками/камнем)"
     
-    match_arr = " 🎯 (к оружию)" if weapon_info and weapon_info["ammo_type"] == "arrows" else ""
-    match_h = " 🎯 (к оружию)" if weapon_info and weapon_info["ammo_type"] == "harpoon" else ""
-    match_p = " 🎯 (к оружию)" if weapon_info and weapon_info["ammo_type"] == "pistol" else ""
-    match_r = " 🎯 (к оружию)" if weapon_info and weapon_info["ammo_type"] == "5.56" else ""
-    cur_h = p["pocket_harpoon"] if "pocket_harpoon" in p.keys() else 0
-    
+
     ex_warning = ""
     if on_ex:
         ex_warning = (
             "🚨 <b>ТЫ НАХОДИШЬСЯ НА ВЫЛАЗКЕ!</b>\n"
-            "<i>Доступ к сундуку базы, смена экипировки (брони/оружия) и пополнение карманов закрыты до возвращения домой.</i>\n\n"
+            "<i>Крафт и установка базы недоступны до возвращения. Всё найденное сразу учитывается в едином рюкзаке.</i>\n\n"
         )
 
     champ_badge = get_player_champion_badge(user_id)
@@ -725,46 +801,28 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
         f"🛠 <b>Инструменты:</b>\n"
         f"• Кирка: <b>{pick_text}</b>\n"
         f"• Нож для бочек: <b>{knife_text}</b>\n\n"
-        f"🎒 <b>В карманах (на вылазке):</b>\n"
-        f"• Стрелы (к Луку): <b>{p['pocket_arrows']} шт.</b>{match_arr}\n"
-        f"• Гарпунные стрелы (к Гарпуну): <b>{cur_h} шт.</b>{match_h}\n"
-        f"• Пистолетные 9мм (к ПЭшке/Револьверу/СМГ): <b>{p['pocket_pistol_ammo']} шт.</b>{match_p}\n"
-        f"• Патроны 5.56 мм (к АК-47): <b>{p['pocket_rifle_ammo']} шт.</b>{match_r}\n"
-        f"• Бинты (+15 HP): <b>{p['pocket_bandages']} / 2 шт.</b>\n"
-        f"• Медшприцы (+35 HP): <b>{p['pocket_syringes']} / 1 шт.</b>\n"
-        f"• Ключ-карта: <b>{card_name}</b>\n\n"
-        "<i>(При гибели в поле экипированная кирка выпадает охотнику в трофеи!)</i>"
+        f"🎒 <b>Единый рюкзак:</b>\n"
+        + format_backpack_items(bp_items)
+        + "\n\n"
+        "<i>При гибели в поле кирка переходит победителю вместе с остальным снаряжением.</i>"
     )
     
     markup = types.InlineKeyboardMarkup(row_width=2)
     if not on_ex:
-        top_row = [
-            types.InlineKeyboardButton("🎯 Боеприпасы (Взять/Скинуть)", callback_data="ammo_management_menu"),
-            types.InlineKeyboardButton("🩹 Аптечки и бинты", callback_data="restock_meds")
-        ]
-        markup.add(*top_row)
         if p["hp"] < 100:
-            markup.add(types.InlineKeyboardButton(f"🩹 Перевязаться / Использовать медицину ({p['hp']}/100 HP)", callback_data="use_meds"))
-        markup.add(
-            types.InlineKeyboardButton("💳 Взять ключ-карту", callback_data="equip_keycard_menu"),
-            types.InlineKeyboardButton("🔄 Добрать всё", callback_data="quick_restock")
-        )
+            markup.add(types.InlineKeyboardButton(f"🩹 Использовать медицину из рюкзака ({p['hp']}/100 HP)", callback_data="use_meds"))
         markup.add(
             types.InlineKeyboardButton("🛠 Сменить инструменты (кирка/нож)", callback_data="equip_tools_menu"),
             types.InlineKeyboardButton("🏆 Зал Славы (Топ-1)", callback_data="menu_top")
-        )
-        markup.add(
-            types.InlineKeyboardButton("👕 Сменить броню", callback_data="equip_armor_menu"),
-            types.InlineKeyboardButton("🔫 Сменить оружие", callback_data="equip_weapon_menu")
         )
         markup.add(
             types.InlineKeyboardButton("⛏ Пойти фармить", callback_data="menu_excursions"),
             types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
         )
     else:
-        # Во время вылазки доступна только карманная медицина и возврат
+        # Во время вылазки медицина расходуется прямо из единого рюкзака.
         if p["hp"] < 100:
-            markup.add(types.InlineKeyboardButton(f"🩹 Использовать медицину из кармана ({p['hp']}/100 HP)", callback_data="use_meds"))
+            markup.add(types.InlineKeyboardButton(f"🩹 Использовать медицину из рюкзака ({p['hp']}/100 HP)", callback_data="use_meds"))
         markup.add(
             types.InlineKeyboardButton("🏆 Зал Славы (Топ-1)", callback_data="menu_top"),
             types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
@@ -815,26 +873,24 @@ def start_player_excursion(uid, chat_id, ex_type, username="", first_name="Вы�
         
     card_used = None
     if ex_type == "radtown":
-        if p["equipped_armor"] != "hazmat":
+        if get_backpack_armor(uid, conn=conn, require_hazmat=True) != "hazmat":
             conn.close()
             start_radtown_emergency(uid, chat_id)
             return False, "EMERGENCY"
-        card_used = p["pocket_keycard"]
+        card_used = get_backpack_keycard(uid, conn=conn)
         if card_used:
-            c.execute("UPDATE players SET pocket_keycard = NULL WHERE user_id = ?", (uid,))
+            add_backpack_item(uid, card_used, -1, conn=conn)
         
-    c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-    pk_row = c.fetchone()
-    equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
+    equipped_k = get_backpack_tool(uid, "knife", conn=conn)
     initial_loot = game_logic.roll_excursion_loot(ex_type, card_used, has_knife=equipped_k)
-    bp_json = json.dumps(initial_loot, ensure_ascii=False)
+    add_backpack_items(uid, initial_loot, conn=conn)
 
     duration = config.EXCURSIONS[ex_type]["duration"]
     finish_time = now + duration
     c.execute("""
-    INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack)
-    VALUES (?, ?, ?, ?, ?, ?, 0, ?)
-    """, (uid, ex_type, card_used, now, finish_time, chat_id, bp_json))
+    INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
+    VALUES (?, ?, ?, ?, ?, ?, 0)
+    """, (uid, ex_type, card_used, now, finish_time, chat_id))
     conn.commit()
     conn.close()
     
@@ -989,7 +1045,7 @@ def cmd_start(message):
             types.InlineKeyboardButton("☢️ Радтаун (РТ, элитные ящики) — 3 мин", callback_data="go_radtown")
         )
         start_markup.row(
-            types.InlineKeyboardButton("📦 Склад базы", callback_data="menu_chest"),
+            types.InlineKeyboardButton("🎒 Рюкзак", callback_data="menu_inventory"),
             types.InlineKeyboardButton("🔥 Печь", callback_data="menu_furnace")
         )
         start_markup.row(
@@ -1000,7 +1056,7 @@ def cmd_start(message):
         text = (
             f"🔫 <b>{message.from_user.first_name}</b> на связи на сервере Rust!\n\n"
             "Выбирай вылазку или отправляйся на охоту прямо здесь:\n"
-            "<i>(Личное управление базой, сундуком и инвентарём — строго в личке с ботом)</i>"
+            "<i>(Личное управление базой и рюкзаком — строго в личке с ботом)</i>"
         )
         send_chat_msg(message.chat.id, text, reply_markup=get_group_menu_markup(), thread_id=thread_id)
 
@@ -1191,37 +1247,23 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         conn.close()
         return
 
-    target_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
+    target_pick = get_backpack_tool(target_uid, "pickaxe", conn=conn)
     loot_drop = game_logic.calculate_farm_loot(target_elapsed, pickaxe_key=target_pick) or {}
-    # Добавляем в дроп содержимое рюкзака фармилы (включая трофеи с прошлых убитых охотников!)
-    bp = get_excursion_backpack(target_uid, conn=conn)
-    for k, v in bp.items():
-        loot_drop[k] = loot_drop.get(k, 0) + v
-        
+    # Весь рюкзак проигравшего передаётся победителю через боевую обработку.
+    
     attacker_combat = {
         "name": attacker_row["first_name"] or "Охотник",
+        "backpack": get_backpack_items(uid, conn=conn),
         "hp": attacker_row["hp"],
-        "weapon_key": attacker_row["equipped_weapon"],
-        "armor_key": attacker_row["equipped_armor"],
-        "ammo_arrows": attacker_row["pocket_arrows"] if "pocket_arrows" in attacker_row.keys() else 0,
-        "ammo_pistol": attacker_row["pocket_pistol_ammo"],
-        "ammo_rifle": attacker_row["pocket_rifle_ammo"],
-        "bandages": attacker_row["pocket_bandages"],
-        "syringes": attacker_row["pocket_syringes"]
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Фармила",
+        "backpack": get_backpack_items(target_uid, conn=conn),
         "hp": defender_row["hp"],
-        "weapon_key": defender_row["equipped_weapon"],
-        "armor_key": defender_row["equipped_armor"],
-        "ammo_arrows": defender_row["pocket_arrows"] if "pocket_arrows" in defender_row.keys() else 0,
-        "ammo_pistol": defender_row["pocket_pistol_ammo"],
-        "ammo_rifle": defender_row["pocket_rifle_ammo"],
-        "bandages": defender_row["pocket_bandages"],
-        "syringes": defender_row["pocket_syringes"]
     }
     
     combat_res = game_logic.resolve_combat(attacker_combat, defender_combat, is_raid_def=False)
+    settle_combat_backpacks(combat_res, uid, target_uid, conn=conn)
     winner = combat_res["winner"]
     log_text = "\n".join(combat_res["log"])
     
@@ -1229,24 +1271,12 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
     def_fin = combat_res["defender_final"]
     
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, att_fin["hp"]) if winner == "attacker" else 100,
-        att_fin.get("ammo_arrows", 0), att_fin["ammo_pistol"], att_fin["ammo_rifle"], att_fin["bandages"], att_fin["syringes"],
-        uid
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, att_fin["hp"]) if winner == "attacker" else 100, uid))
     
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, def_fin["hp"]) if winner == "defender" else 100,
-        def_fin.get("ammo_arrows", 0), def_fin["ammo_pistol"], def_fin["ammo_rifle"], def_fin["bandages"], def_fin["syringes"],
-        target_uid
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, def_fin["hp"]) if winner == "defender" else 100, target_uid))
     
     if winner == "attacker":
         # Охотник победил! Забирает весь нафармленный лут
@@ -1257,103 +1287,16 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         set_user_cooldown(uid, "hunt", 10, conn=conn)
         loot_report = []
         for item_id, count in loot_drop.items():
-            c.execute("""
-            INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-            ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-            """, (uid, item_id, count, count))
+            add_backpack_item(uid, item_id, count, conn=conn)
             info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {info[0]}: <b>+{count}</b>")
+        for item_id, count in def_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            loot_report.append(f"• {info[0]} с рюкзака погибшего: <b>+{count}</b>")
 
-        # Охотник также отбирает экипированную кирку фармилы!
-        if target_pick:
-            c.execute("UPDATE players SET equipped_pickaxe = NULL WHERE user_id = ?", (target_uid,))
-            add_storage_item(uid, target_pick, 1, conn=conn)
-            pick_title = config.TOOLS.get(target_pick, {}).get("name", "Кирка")
-            loot_report.append(f"⛏ <b>ТРОФЕЙ: Отобрана {pick_title}!</b>")
-
-        # Переносим всё оружие, броню и припасы с погибшего фармилы охотнику
-        target_w = defender_row["equipped_weapon"]
-        if target_w:
-            add_storage_item(uid, target_w, 1, conn=conn)
-            loot_report.append(f"🔫 <b>ТРОФЕЙ: Снято {config.WEAPONS.get(target_w, {}).get('name', 'Оружие')}!</b>")
-        target_a = defender_row["equipped_armor"]
-        if target_a and target_a != "naked":
-            add_storage_item(uid, target_a, 1, conn=conn)
-            loot_report.append(f"🛡 <b>ТРОФЕЙ: Снята {get_armor_info(target_a).get('name', 'Броня')}!</b>")
-        target_knife = defender_row["equipped_knife"] if "equipped_knife" in defender_row.keys() else None
-        if target_knife:
-            add_storage_item(uid, target_knife, 1, conn=conn)
-            loot_report.append(f"🗡 <b>ТРОФЕЙ: Отобран {config.TOOLS.get(target_knife, {}).get('name', 'Нож')}!</b>")
+        # Инструменты уже переданы вместе со всем рюкзаком проигравшего.
 
         # Переносим уцелевшие боеприпасы и аптечки погибшего фармилы
-        rem_arr = def_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            add_storage_item(uid, "ammo_arrows", rem_arr, conn=conn)
-            loot_report.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = def_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            add_storage_item(uid, "ammo_pistol", rem_p, conn=conn)
-            loot_report.append(f"🔫 9мм патроны: +{rem_p} шт.")
-        rem_r = def_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            add_storage_item(uid, "ammo_556", rem_r, conn=conn)
-            loot_report.append(f"🎯 5.56 мм патроны: +{rem_r} шт.")
-        rem_band = def_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_storage_item(uid, "bandage", rem_band, conn=conn)
-            loot_report.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = def_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_storage_item(uid, "syringe", rem_syr, conn=conn)
-            loot_report.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
-        # Раздеваем погибшего фармилу до голого
-        c.execute("""
-        UPDATE players SET 
-            hp = 100,
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
-        WHERE user_id = ?
-        """, (target_uid,))
-            
-        loot_str = "\n".join(loot_report) if loot_report else "<i>У него в рюкзаке ещё ничего не было!</i>"
-        conn.commit()
-        conn.close()
-        
-        if attacker_combat["weapon_key"]:
-            w_obj = config.WEAPONS.get(attacker_combat["weapon_key"])
-            w_name = w_obj["name"] if w_obj else "оружие"
-            intro_action = f"Ты вскинул <b>{w_name}</b> и открыл огонь на поражение!"
-        else:
-            intro_action = "Ты сжал верный булыжник в кулаке и ринулся в рукопашную!"
-
-        res_msg = (
-            f"💥 <b>ЗАСАДА! ТЫ ВЫСЛЕДИЛ ФАРМИЛУ!</b>\n\n"
-            f"В кустах у карьера замечен <b>{target_name}</b> (шумел киркой {mins} мин. {secs} сек.).\n"
-            f"{intro_action}\n\n"
-            f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-            f"🏆 <b>ПОБЕДА!</b> Ты ликвидировал фармилу и забрал весь его рюкзак:\n"
-            f"{loot_str}\n\n"
-            f"<i>(Вся добыча сгружена в твой сундук базы!)</i>"
-        )
-        markup_win = types.InlineKeyboardMarkup(row_width=1)
-        markup_win.add(
-            types.InlineKeyboardButton("🎯 Искать снова (10с)", callback_data="hunt_farmer"),
-            types.InlineKeyboardButton("⛏ Пойти фармить самому", callback_data="go_farm"),
-            types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
-        )
-        if is_edit and message_id:
-            bot.edit_message_text(res_msg, chat_id, message_id, reply_markup=markup_win)
-        else:
-            send_chat_msg(chat_id, res_msg, reply_markup=markup_win, thread_id=thread_id)
-            
         # Уведомление убитому фармиле в личку
         try:
             pick_loss_msg = f"\n⚠️ Твоя {config.TOOLS.get(target_pick, {}).get('name', 'кирка')} была отобрана охотником!" if target_pick else ""
@@ -1377,89 +1320,13 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         # Фармила отбился и ликвидировал охотника!
         # Охотник (uid) погибает и роняет ВСЁ экипированное снаряжение и припасы в рюкзак фармилы!
         trophies = []
-        trophies_dict = {}
-        att_w = attacker_row["equipped_weapon"]
-        if att_w:
-            trophies_dict[att_w] = trophies_dict.get(att_w, 0) + 1
-            trophies.append(f"🔫 {config.WEAPONS.get(att_w, {}).get('name', 'Оружие')}")
-        att_a = attacker_row["equipped_armor"]
-        if att_a and att_a != "naked":
-            trophies_dict[att_a] = trophies_dict.get(att_a, 0) + 1
-            trophies.append(f"🛡 {get_armor_info(att_a).get('name', 'Броня')}")
-        att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
-        if att_pick:
-            trophies_dict[att_pick] = trophies_dict.get(att_pick, 0) + 1
-            trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
-        att_knife = attacker_row["equipped_knife"] if "equipped_knife" in attacker_row.keys() else None
-        if att_knife:
-            trophies_dict[att_knife] = trophies_dict.get(att_knife, 0) + 1
-            trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
+        for item_id, count in att_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            trophies.append(f"{info[0]}: +{count}")
+
         
         # Переносим уцелевшие патроны и аптечки охотника в рюкзак фармилы
-        rem_arr = att_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            trophies_dict["ammo_arrows"] = trophies_dict.get("ammo_arrows", 0) + rem_arr
-            trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = att_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            trophies_dict["ammo_pistol"] = trophies_dict.get("ammo_pistol", 0) + rem_p
-            trophies.append(f"🔫 9мм патроны: +{rem_p} шт.")
-        rem_r = att_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            trophies_dict["ammo_556"] = trophies_dict.get("ammo_556", 0) + rem_r
-            trophies.append(f"🎯 5.56 мм патроны: +{rem_r} шт.")
-        rem_band = att_fin.get("bandages", 0)
-        if rem_band > 0:
-            trophies_dict["bandage"] = trophies_dict.get("bandage", 0) + rem_band
-            trophies.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = att_fin.get("syringes", 0)
-        if rem_syr > 0:
-            trophies_dict["syringe"] = trophies_dict.get("syringe", 0) + rem_syr
-            trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
-        # Складываем трофеи в походный рюкзак фармилы (не на базу!)
-        add_excursion_backpack_items(target_uid, trophies_dict, conn=conn)
-
-        # Раздеваем погибшего охотника до голого и сбрасываем карманы
-        c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
-        c.execute("""
-        UPDATE players SET 
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
-        WHERE user_id = ?
-        """, (uid,))
-
-        # Охотнику 10 секунд кулдауна в БД SQLite
-        set_user_cooldown(uid, "hunt", 10, conn=conn)
-        # Фармиле 15 секунд щита передышки от любых атак в БД SQLite
-        set_user_cooldown(target_uid, "hunt_shield", 15, conn=conn)
-        conn.commit()
-        conn.close()
-        
-        trophies_str = "\n".join([f"• {t}" for t in trophies]) if trophies else "<i>(Охотник нападал голым с кулаками)</i>"
-        res_msg = (
-            f"💥 <b>ЗАСАДА ПРОВАЛИЛАСЬ! ТЫ ПОГИБ И ПОТЕРЯЛ ВСЁ СНАРЯЖЕНИЕ!</b>\n\n"
-            f"Ты выскочил из кустов на <b>{target_name}</b>, но тот оказался начеку и уложил тебя в схватке!\n\n"
-            f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-            f"💀 <b>РАЗГРОМ:</b> Фармила снял с твоего трупа всё оружие, броню и припасы! Ты возродился на базе голым.\n"
-            f"<i>(Возрождение и передышка: 10 секунд)</i>"
-        )
-        markup_loss = types.InlineKeyboardMarkup(row_width=1)
-        markup_loss.add(
-            types.InlineKeyboardButton("🎯 Искать снова (10с)", callback_data="hunt_farmer"),
-            types.InlineKeyboardButton("⛏ Пойти фармить самому", callback_data="go_farm"),
-            types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
-        )
-        send_game_photo(chat_id, "death", res_msg, reply_markup=markup_loss, thread_id=thread_id)
-            
-        # Уведомление фармиле в личку с кнопками быстрого спасения лута и трофеями
+        # Уведомление фармиле в личку с кнопками быстрого спасения лута и добычей
         try:
             markup_def = types.InlineKeyboardMarkup(row_width=1)
             markup_def.add(
@@ -1469,9 +1336,9 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             farm_alive_msg = (
                 f"🛡 <b>ТЫ ЛИКВИДИРОВАЛ НАПАДАВШЕГО ОХОТНИКА И ОБЛУТАЛ ЕГО ТРУП!</b>\n\n"
                 f"Охотник <b>{attacker_combat['name']}</b> попытался напасть на тебя, но ты одержал безоговорочную победу!\n\n"
-                f"🎒 <b>ТРОФЕИ С ТРУПА ВРАГА (сложены в твой походный рюкзак):</b>\n"
+                f"🎒 <b>ДОБЫЧА С БОЯ С ТРУПА ВРАГА (сложены в твой единый рюкзак):</b>\n"
                 f"{trophies_str}\n\n"
-                f"<b>Внимание: трофеи у тебя в рюкзаке!</b> У тебя осталось <b>{def_fin['hp']} HP</b>.\n"
+                f"<b>Внимание: добыча у тебя в рюкзаке!</b> У тебя осталось <b>{def_fin['hp']} HP</b>.\n"
                 f"<i>Тебе дано 15 секунд передышки (щит от повторных атак). Срочно реши: продолжить фармить или забрать весь лут и сбежать на базу, пока не пришёл новый охотник!</i>"
             )
             bot.send_message(target_uid, farm_alive_msg, reply_markup=markup_def)
@@ -1487,22 +1354,22 @@ def start_radtown_emergency(uid, chat_id, message_id=None, call=None, thread_id=
     c = conn.cursor()
     c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
     p = c.fetchone()
-    card_in_pocket = p["pocket_keycard"]
+    card_in_backpack = get_backpack_keycard(uid)
     deadline = now + 10.0
     
     c.execute("""
     INSERT OR REPLACE INTO rad_emergencies (user_id, deadline, chat_id, message_id, card_lost)
     VALUES (?, ?, ?, ?, ?)
-    """, (uid, deadline, chat_id, message_id or 0, card_in_pocket))
+    """, (uid, deadline, chat_id, message_id or 0, card_in_backpack))
     
     c.execute("""
     INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
     VALUES (?, 'radtown_danger', ?, ?, ?, ?, ?)
-    """, (uid, card_in_pocket, now, deadline, chat_id, message_id or 0))
+    """, (uid, card_in_backpack, now, deadline, chat_id, message_id or 0))
     conn.commit()
     conn.close()
     
-    card_note = f"\n\n⚠️ <i>Внимание: в кармане лежит <b>{RES_NAMES.get(card_in_pocket, (card_in_pocket, ''))[0]}</b>. При экстренном бегстве ты в панике её потеряешь!</i>" if card_in_pocket else ""
+    card_note = f"\n\n⚠️ <i>Внимание: в рюкзаке лежит <b>{RES_NAMES.get(card_in_backpack, (card_in_backpack, ''))[0]}</b>. При экстренном бегстве ты в панике её потеряешь!</i>" if card_in_backpack else ""
     alert_text = (
         f"☢️ <b>ВНИМАНИЕ! СМЕРТЕЛЬНАЯ ДОЗА РАДИАЦИИ!</b>\n\n"
         f"Ты ворвался на территорию Радтауна <b>БЕЗ костюма Хазмат</b>!\n"
@@ -1606,15 +1473,13 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     if not encounter:
         # ДОРОГА СВОБОДНА (или игроки разминулись на длинной трассе): спокойный лутинг
         finish_time = now + duration
-        c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-        pk_row = c.fetchone()
-        equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
+        equipped_k = get_backpack_tool(uid, "knife", conn=conn)
         initial_loot = game_logic.roll_excursion_loot("road", None, has_knife=equipped_k)
-        bp_json = json.dumps(initial_loot, ensure_ascii=False)
+        add_backpack_items(uid, initial_loot, conn=conn)
         c.execute("""
-        INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack)
-        VALUES (?, 'road', NULL, ?, ?, ?, ?, ?)
-        """, (uid, now, finish_time, chat_id, message_id or 0, bp_json))
+        INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
+        VALUES (?, 'road', NULL, ?, ?, ?, ?)
+        """, (uid, now, finish_time, chat_id, message_id or 0))
         conn.commit()
         conn.close()
 
@@ -1645,28 +1510,17 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
 
     p1_combat = {
         "name": p1_row["first_name"] or "Выживший",
+        "backpack": get_backpack_items(uid, conn=conn),
         "hp": p1_row["hp"],
-        "weapon_key": p1_row["equipped_weapon"],
-        "armor_key": p1_row["equipped_armor"],
-        "ammo_arrows": p1_row["pocket_arrows"],
-        "ammo_pistol": p1_row["pocket_pistol_ammo"],
-        "ammo_rifle": p1_row["pocket_rifle_ammo"],
-        "bandages": p1_row["pocket_bandages"],
-        "syringes": p1_row["pocket_syringes"]
     }
     p2_combat = {
         "name": p2_row["first_name"] or "Выживший",
+        "backpack": get_backpack_items(other_uid, conn=conn),
         "hp": p2_row["hp"],
-        "weapon_key": p2_row["equipped_weapon"],
-        "armor_key": p2_row["equipped_armor"],
-        "ammo_arrows": p2_row["pocket_arrows"],
-        "ammo_pistol": p2_row["pocket_pistol_ammo"],
-        "ammo_rifle": p2_row["pocket_rifle_ammo"],
-        "bandages": p2_row["pocket_bandages"],
-        "syringes": p2_row["pocket_syringes"]
     }
 
     combat_res = game_logic.resolve_combat(p1_combat, p2_combat, is_raid_def=False, combat_context="road")
+    settle_combat_backpacks(combat_res, uid, other_uid, conn=conn)
     winner = combat_res["winner"]
     winner_uid = uid if winner == "attacker" else other_uid
     loser_uid = other_uid if winner == "attacker" else uid
@@ -1684,111 +1538,24 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
 
     # Начисляем победителю +1 фраг и обновляем HP/патроны
     c.execute("""
-    UPDATE players SET 
-        pvp_kills = pvp_kills + 1,
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(1, winner_fin["hp"]),
-        winner_fin.get("ammo_arrows", 0), winner_fin.get("ammo_pistol", 0), winner_fin.get("ammo_rifle", 0),
-        winner_fin.get("bandages", 0), winner_fin.get("syringes", 0),
-        winner_uid
-    ))
+    UPDATE players SET pvp_kills = pvp_kills + 1, hp = ? WHERE user_id = ?
+    """, (max(1, winner_fin["hp"]), winner_uid))
 
     # Проигравший погибает, спавнится голым на базе
     c.execute("""
     UPDATE players SET 
-        hp = 100, equipped_weapon = NULL, equipped_armor = 'naked',
-        equipped_pickaxe = NULL, equipped_knife = NULL,
-        pocket_arrows = 0, pocket_pistol_ammo = 0, pocket_rifle_ammo = 0,
-        pocket_bandages = 0, pocket_syringes = 0
+        hp = 100
     WHERE user_id = ?
     """, (loser_uid,))
 
-    # Генерируем лут с бочек дороги для победителя
-    winner_knife = winner_row["equipped_knife"] if "equipped_knife" in winner_row.keys() else None
-    road_loot = game_logic.roll_excursion_loot("road", None, has_knife=winner_knife)
+    # Добыча победителя и проигравшего уже учтена в постоянных рюкзаках.
     loot_report = []
-    for item_id, count in road_loot.items():
-        add_storage_item(winner_uid, item_id, count, conn=conn)
+    for item_id, count in loser_fin.get("backpack", {}).items():
         info = RES_NAMES.get(item_id, (item_id, ""))
         loot_report.append(f"• {info[0]}: <b>+{count}</b>")
 
-    # Переносим трофеи с трупа проигравшего победителю
-    trophies = []
-    l_w = loser_row["equipped_weapon"]
-    if l_w:
-        add_storage_item(winner_uid, l_w, 1, conn=conn)
-        trophies.append(f"🔫 {config.WEAPONS.get(l_w, {}).get('name', 'Оружие')}")
-    l_a = loser_row["equipped_armor"]
-    if l_a and l_a != "naked":
-        add_storage_item(winner_uid, l_a, 1, conn=conn)
-        trophies.append(f"🛡 {get_armor_info(l_a).get('name', 'Броня')}")
-    l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
-    if l_pick:
-        add_storage_item(winner_uid, l_pick, 1, conn=conn)
-        trophies.append(f"⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
-    l_knife = loser_row["equipped_knife"] if "equipped_knife" in loser_row.keys() else None
-    if l_knife:
-        add_storage_item(winner_uid, l_knife, 1, conn=conn)
-        trophies.append(f"🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
 
     # Переносим уцелевшие боеприпасы и аптечки
-    rem_arr = loser_fin.get("ammo_arrows", 0)
-    if rem_arr > 0:
-        add_storage_item(winner_uid, "ammo_arrows", rem_arr, conn=conn)
-        trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-    rem_p = loser_fin.get("ammo_pistol", 0)
-    if rem_p > 0:
-        add_storage_item(winner_uid, "ammo_pistol", rem_p, conn=conn)
-        trophies.append(f"🔫 Пистолетные патроны 9мм: +{rem_p} шт.")
-    rem_r = loser_fin.get("ammo_rifle", 0)
-    if rem_r > 0:
-        add_storage_item(winner_uid, "ammo_556", rem_r, conn=conn)
-        trophies.append(f"🎯 Патроны 5.56 мм: +{rem_r} шт.")
-    rem_band = loser_fin.get("bandages", 0)
-    if rem_band > 0:
-        add_storage_item(winner_uid, "bandage", rem_band, conn=conn)
-        trophies.append(f"🩹 Бинты: +{rem_band} шт.")
-    rem_syr = loser_fin.get("syringes", 0)
-    if rem_syr > 0:
-        add_storage_item(winner_uid, "syringe", rem_syr, conn=conn)
-        trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
-    # Кулдаун на дорогу победителю
-    set_user_cooldown(winner_uid, "road", 60, conn=conn)
-    conn.commit()
-    conn.close()
-
-    if call:
-        bot.answer_callback_query(call.id, f"💥 СТОЛКНОВЕНИЕ НА ДОРОГЕ!")
-
-    trophies_str = "\n".join(trophies) if trophies else "<i>(Снаряжения не было)</i>"
-    loot_str = "\n".join(loot_report) if loot_report else "<i>Пусто!</i>"
-
-    # Сообщение победителю
-    win_msg = (
-        f"⚔️ <b>СТОЛКНОВЕНИЕ НА ДОРОГЕ! ВСТРЕЧНЫЙ БОЙ!</b>\n\n"
-        f"Ты вышел лутать бочки и нос к носу столкнулся с выжившим <b>{loser_name}</b>!\n"
-        f"Завязалась яростная дуэль за контроль над Дорогой:\n\n"
-        f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-        f"🏆 <b>ТЫ ОДЕРЖАЛ ПОБЕДУ!</b>\n"
-        f"Враг уничтожен и возродился голым на пляже!\n\n"
-        f"🛢 <b>ЛУТ С БОЧЕК (сгружен в сундук базы):</b>\n{loot_str}\n\n"
-        f"📦 <b>ТРОФЕИ С ТРУПА ВРАГА:</b>\n{trophies_str}\n\n"
-        f"❤️ Твоё здоровье: <b>{winner_fin['hp']} HP</b>"
-    )
-
-    # Сообщение проигравшему
-    lose_msg = (
-        f"💀 <b>СТОЛКНОВЕНИЕ НА ДОРОГЕ! ТЫ ПОГИБ!</b>\n\n"
-        f"Пока ты лутал бочки у обочины, на эту же дорогу вышел <b>{winner_name}</b>!\n"
-        f"Внезапная встреча нос к носу переросла в смертельную перестрелку:\n\n"
-        f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-        f"☠️ <b>{winner_name}</b> оказался сильнее или удачливее. Ты погиб и потерял своё экипированное снаряжение.\n"
-        f"Ты очнулся на базе абсолютно голым (100 HP)."
-    )
-
     # Отправляем сообщения участникам
     if uid == winner_uid:
         if call and message_id:
@@ -1824,10 +1591,10 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
     - Время лутания 3 минуты (180 сек).
     - Добыча как на дороге, но топлива в 3 раза больше!
     - Если два игрока зашли в воду одновременно (3-минутное окно), шанс встретить друг друга 50%.
-      При встрече — бой на гарпунах. Огнестрел под водой не стреляет. Победитель забирает лут ящиков и трофеи проигравшего.
+      При встрече — бой на гарпунах. Огнестрел под водой не стреляет. Победитель забирает лут ящиков и добыча проигравшего.
     - Шанс встретить акулу 20%:
       «Внезапно мимо вас проплыла стая испуганных рыб... Вы обернулись и увидели большую акулу, но бежать уже некуда!»
-      Акула убивает игрока (потеря снаряжения и содержимого карманов, возрождение голым на базе).
+      Акула убивает игрока (потеря снаряжения и содержимого рюкзака, возрождение голым на базе).
     - Кулдаун 300 секунд (5 мин).
     """
     p = get_or_create_player(uid, username, first_name)
@@ -1862,13 +1629,13 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         return
 
     # 3. Проверяем наличие экипированного Подводного сета (акваланга)
-    if p["equipped_armor"] != "diving_suit":
+    if get_backpack_armor(uid, water_only=True) != "diving_suit":
         conn.close()
         msg_text = (
             "🤿 <b>Погружение невозможно без акваланга!</b>\n\n"
             "Для исследования морских глубин необходим <b>🤿 Подводный сет</b>!\n"
             "Его можно найти среди редкого лута в <b>Синей комнате РТ 🔵</b>.\n\n"
-            "<i>(Если он уже есть у тебя в сундуке базы — надень его в Инвентаре 🎒)</i>"
+            "<i>(Если он уже есть у тебя в рюкзаке базы — надень его в Инвентаре 🎒)</i>"
         )
         if call:
             bot.answer_callback_query(call.id, "❌ Нужен Подводный сет (акваланг) из Синей комнаты РТ!", show_alert=True)
@@ -1894,36 +1661,21 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         c.execute("SELECT * FROM players WHERE user_id = ?", (other_uid,))
         p2_row = c.fetchone()
 
-        # В воде огнестрел и луки не стреляют, работает только гарпун
-        p1_w = p1_row["equipped_weapon"] if p1_row["equipped_weapon"] == "harpoon" else None
-        p2_w = p2_row["equipped_weapon"] if p2_row["equipped_weapon"] == "harpoon" else None
+        # В воде боевой движок автоматически разрешает только гарпун из рюкзака.
 
         p1_combat = {
             "name": p1_row["first_name"] or "Водолаз",
+            "backpack": get_backpack_items(uid, conn=conn),
             "hp": p1_row["hp"],
-            "weapon_key": p1_w,
-            "armor_key": p1_row["equipped_armor"],
-            "ammo_arrows": 0,
-            "ammo_pistol": 0,
-            "ammo_rifle": 0,
-            "ammo_harpoon": p1_row["pocket_harpoon"],
-            "bandages": p1_row["pocket_bandages"],
-            "syringes": p1_row["pocket_syringes"]
         }
         p2_combat = {
             "name": p2_row["first_name"] or "Водолаз",
+            "backpack": get_backpack_items(other_uid, conn=conn),
             "hp": p2_row["hp"],
-            "weapon_key": p2_w,
-            "armor_key": p2_row["equipped_armor"],
-            "ammo_arrows": 0,
-            "ammo_pistol": 0,
-            "ammo_rifle": 0,
-            "ammo_harpoon": p2_row["pocket_harpoon"],
-            "bandages": p2_row["pocket_bandages"],
-            "syringes": p2_row["pocket_syringes"]
         }
 
         combat_res = game_logic.resolve_combat(p1_combat, p2_combat, is_raid_def=False, combat_context="water")
+        settle_combat_backpacks(combat_res, uid, other_uid, conn=conn)
         winner = combat_res["winner"]
         winner_uid = uid if winner == "attacker" else other_uid
         loser_uid = other_uid if winner == "attacker" else uid
@@ -1941,67 +1693,22 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
 
         # Начисляем победителю +1 фраг и обновляем HP/гарпуны/медицину
         c.execute("""
-        UPDATE players SET 
-            pvp_kills = pvp_kills + 1,
-            hp = ?, pocket_harpoon = ?, pocket_bandages = ?, pocket_syringes = ?
-        WHERE user_id = ?
-        """, (
-            max(1, winner_fin["hp"]),
-            winner_fin.get("ammo_harpoon", 0),
-            winner_fin.get("bandages", 0), winner_fin.get("syringes", 0),
-            winner_uid
-        ))
+        UPDATE players SET pvp_kills = pvp_kills + 1, hp = ? WHERE user_id = ?
+        """, (max(1, winner_fin["hp"]), winner_uid))
 
         # Проигравший погибает, спавнится голым на базе
         c.execute("""
         UPDATE players SET 
-            hp = 100, equipped_weapon = NULL, equipped_armor = 'naked',
-            equipped_pickaxe = NULL, equipped_knife = NULL,
-            pocket_harpoon = 0, pocket_arrows = 0, pocket_pistol_ammo = 0, pocket_rifle_ammo = 0,
-            pocket_bandages = 0, pocket_syringes = 0
+            hp = 100
         WHERE user_id = ?
         """, (loser_uid,))
 
-        # Генерируем лут затонувших ящиков (вода, топлива в 3 раза больше) для победителя
-        winner_knife = winner_row["equipped_knife"] if "equipped_knife" in winner_row.keys() else None
-        water_loot = game_logic.roll_excursion_loot("water", None, has_knife=winner_knife)
+        # Вся добыча обоих водолазов уже находится в рюкзаках; рюкзак проигравшего передан победителю.
         loot_report = []
-        for item_id, count in water_loot.items():
-            add_storage_item(winner_uid, item_id, count, conn=conn)
+        for item_id, count in loser_fin.get("backpack", {}).items():
             info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {info[0]}: <b>+{count}</b>")
 
-        # Переносим трофеи с трупа проигравшего победителю
-        trophies = []
-        l_w = loser_row["equipped_weapon"]
-        if l_w:
-            add_storage_item(winner_uid, l_w, 1, conn=conn)
-            trophies.append(f"🔱 {config.WEAPONS.get(l_w, {}).get('name', 'Оружие')}")
-        l_a = loser_row["equipped_armor"]
-        if l_a and l_a != "naked":
-            add_storage_item(winner_uid, l_a, 1, conn=conn)
-            trophies.append(f"🤿 {config.ARMOR_SETS.get(l_a, {}).get('name', 'Броня')}")
-        l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
-        if l_pick:
-            add_storage_item(winner_uid, l_pick, 1, conn=conn)
-            trophies.append(f"⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
-        l_knife = loser_row["equipped_knife"] if "equipped_knife" in loser_row.keys() else None
-        if l_knife:
-            add_storage_item(winner_uid, l_knife, 1, conn=conn)
-            trophies.append(f"🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
-
-        rem_harp = loser_fin.get("ammo_harpoon", 0)
-        if rem_harp > 0:
-            add_storage_item(winner_uid, "ammo_harpoon", rem_harp, conn=conn)
-            trophies.append(f"🔱 Стрелы для гарпуна: +{rem_harp} шт.")
-        rem_band = loser_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_storage_item(winner_uid, "bandage", rem_band, conn=conn)
-            trophies.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = loser_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_storage_item(winner_uid, "syringe", rem_syr, conn=conn)
-            trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
 
         # Кулдауны на воду
         set_user_cooldown(winner_uid, "water", 300, conn=conn)
@@ -2012,7 +1719,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         if call:
             bot.answer_callback_query(call.id, "💥 СТОЛКНОВЕНИЕ В ОКЕАНЕ!")
 
-        trophies_str = "\n".join(trophies) if trophies else "<i>(Снаряжения не было)</i>"
+        trophies_str = "\n".join(loot_report) if loot_report else "<i>(Рюкзак пуст)</i>"
         loot_str = "\n".join(loot_report) if loot_report else "<i>Пусто!</i>"
 
         win_msg = (
@@ -2022,8 +1729,8 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
             f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
             f"🏆 <b>ТЫ ОДЕРЖАЛ ПОБЕДУ!</b>\n"
             f"Пробитый гидрокостюм врага пошёл на дно, а сам он очнулся на базе голым!\n\n"
-            f"🌊 <b>ЛУТ С ЗАТОНУВШИХ ЯЩИКОВ (сгружен в сундук базы):</b>\n{loot_str}\n\n"
-            f"📦 <b>ТРОФЕИ С ТРУПА ВОДОЛАЗА:</b>\n{trophies_str}\n\n"
+            f"🌊 <b>ДОБЫЧА С ЗАТОНУВШИХ ЯЩИКОВ (в едином рюкзаке):</b>\n{loot_str}\n\n"
+            f"📦 <b>ДОБЫЧА С БОЯ С ТРУПА ВОДОЛАЗА:</b>\n{trophies_str}\n\n"
             f"❤️ Твоё здоровье: <b>{winner_fin['hp']} HP</b>"
         )
 
@@ -2063,12 +1770,10 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         # АКУЛА АТАКУЕТ! Игрок погибает, снаряжение теряется, спавн голым на базе
         c.execute("""
         UPDATE players SET 
-            hp = 100, equipped_weapon = NULL, equipped_armor = 'naked',
-            equipped_pickaxe = NULL, equipped_knife = NULL,
-            pocket_harpoon = 0, pocket_arrows = 0, pocket_pistol_ammo = 0, pocket_rifle_ammo = 0,
-            pocket_bandages = 0, pocket_syringes = 0
+            hp = 100
         WHERE user_id = ?
         """, (uid,))
+        set_backpack_items(uid, {}, conn=conn)
         set_user_cooldown(uid, "water", 300, conn=conn)
         conn.commit()
         conn.close()
@@ -2094,15 +1799,13 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
 
     # 7. СПОКОЙНОЕ ПОГРУЖЕНИЕ (80% шанс, акула не напала, противников нет)
     finish_time = now + duration
-    c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-    pk_row = c.fetchone()
-    equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
+    equipped_k = get_backpack_tool(uid, "knife", conn=conn)
     initial_loot = game_logic.roll_excursion_loot("water", None, has_knife=equipped_k)
-    bp_json = json.dumps(initial_loot, ensure_ascii=False)
+    add_backpack_items(uid, initial_loot, conn=conn)
     c.execute("""
-    INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack)
-    VALUES (?, 'water', NULL, ?, ?, ?, ?, ?)
-    """, (uid, now, finish_time, chat_id, message_id or 0, bp_json))
+    INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
+    VALUES (?, 'water', NULL, ?, ?, ?, ?)
+    """, (uid, now, finish_time, chat_id, message_id or 0))
     conn.commit()
     conn.close()
 
@@ -2152,7 +1855,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     c.execute("SELECT * FROM players WHERE user_id = ?", (target_uid,))
     defender_row = c.fetchone()
 
-    if ex_type == "radtown" and attacker_row["equipped_armor"] != "hazmat":
+    if ex_type == "radtown" and get_backpack_armor(attacker_uid, conn=conn, require_hazmat=True) != "hazmat":
         conn.close()
         bot.answer_callback_query(call.id, "☢️ Радиация смертельна! Чтобы ворваться на РТ для засады, тебе нужен костюм Хазмат!", show_alert=True)
         return
@@ -2199,33 +1902,24 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
 
     # 5. Бой!
     card_used = ex_row["card_used"] if ex_type == "radtown" else None
-    target_knife = defender_row["equipped_knife"] if "equipped_knife" in defender_row.keys() else None
+    target_knife = get_backpack_tool(target_uid, "knife", conn=conn)
     stolen_loot = game_logic.roll_excursion_loot(ex_type, card_used, has_knife=target_knife)
 
     attacker_combat = {
         "name": attacker_row["first_name"] or "Охотник",
+        "backpack": get_backpack_items(attacker_uid, conn=conn),
+        "require_hazmat": ex_type == "radtown",
         "hp": attacker_row["hp"],
-        "weapon_key": attacker_row["equipped_weapon"],
-        "armor_key": attacker_row["equipped_armor"],
-        "ammo_arrows": attacker_row["pocket_arrows"],
-        "ammo_pistol": attacker_row["pocket_pistol_ammo"],
-        "ammo_rifle": attacker_row["pocket_rifle_ammo"],
-        "bandages": attacker_row["pocket_bandages"],
-        "syringes": attacker_row["pocket_syringes"]
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Лутер",
+        "backpack": get_backpack_items(target_uid, conn=conn),
+        "require_hazmat": ex_type == "radtown",
         "hp": defender_row["hp"],
-        "weapon_key": defender_row["equipped_weapon"],
-        "armor_key": defender_row["equipped_armor"],
-        "ammo_arrows": defender_row["pocket_arrows"],
-        "ammo_pistol": defender_row["pocket_pistol_ammo"],
-        "ammo_rifle": defender_row["pocket_rifle_ammo"],
-        "bandages": defender_row["pocket_bandages"],
-        "syringes": defender_row["pocket_syringes"]
     }
 
     combat_res = game_logic.resolve_combat(attacker_combat, defender_combat, is_raid_def=False)
+    settle_combat_backpacks(combat_res, attacker_uid, target_uid, conn=conn)
     winner = combat_res["winner"]
     log_text = "\n".join(combat_res["log"])
     att_fin = combat_res["attacker_final"]
@@ -2233,95 +1927,32 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
 
     # Обновляем HP и патроны
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, att_fin["hp"]) if winner == "attacker" else 100,
-        att_fin.get("ammo_arrows", 0), att_fin["ammo_pistol"], att_fin["ammo_rifle"], att_fin["bandages"], att_fin["syringes"],
-        attacker_uid
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, att_fin["hp"]) if winner == "attacker" else 100, attacker_uid))
 
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, def_fin["hp"]) if winner == "defender" else 100,
-        def_fin.get("ammo_arrows", 0), def_fin["ammo_pistol"], def_fin["ammo_rifle"], def_fin["bandages"], def_fin["syringes"],
-        target_uid
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, def_fin["hp"]) if winner == "defender" else 100, target_uid))
 
     set_user_cooldown(attacker_uid, "hunt", 10, conn=conn)
 
     place_name = "в зоне Радтауна" if ex_type == "radtown" else "на обочине Дороги"
 
     if winner == "attacker":
-        # Охотник победил: забирает весь лут вылазки и трофеи с трупа погибшего лутера
+        # Охотник победил: забирает весь лут вылазки и добыча с трупа погибшего лутера
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (attacker_uid,))
-        bp = get_excursion_backpack(target_uid, conn=conn)
-        if not bp:
-            bp = stolen_loot
         c.execute("DELETE FROM excursions WHERE user_id = ?", (target_uid,))
         loot_report = []
-        for item_id, count in bp.items():
-            add_storage_item(attacker_uid, item_id, count, conn=conn)
+        for item_id, count in def_fin.get("backpack", {}).items():
             info = RES_NAMES.get(item_id, (item_id, ""))
-            loot_report.append(f"• {info[0]}: <b>+{count}</b>")
+            loot_report.append(f"• {info[0]} из рюкзака: <b>+{count}</b>")
 
-        # Переносим трофеи с трупа погибшего лутера охотнику
-        target_w = defender_row["equipped_weapon"]
-        if target_w:
-            add_storage_item(attacker_uid, target_w, 1, conn=conn)
-            loot_report.append(f"🔫 <b>ТРОФЕЙ: Снят {config.WEAPONS.get(target_w, {}).get('name', 'Оружие')}!</b>")
-        target_a = defender_row["equipped_armor"]
-        if target_a and target_a != "naked":
-            add_storage_item(attacker_uid, target_a, 1, conn=conn)
-            loot_report.append(f"🛡 <b>ТРОФЕЙ: Снят {get_armor_info(target_a).get('name', 'Броня')}!</b>")
-        target_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
-        if target_pick:
-            add_storage_item(attacker_uid, target_pick, 1, conn=conn)
-            loot_report.append(f"⛏ <b>ТРОФЕЙ: Отобрана {config.TOOLS.get(target_pick, {}).get('name', 'Кирка')}!</b>")
-        if target_knife:
-            add_storage_item(attacker_uid, target_knife, 1, conn=conn)
-            knife_title = config.TOOLS.get(target_knife, {}).get("name", "Нож")
-            loot_report.append(f"🗡 <b>ТРОФЕЙ: Отобран {knife_title}!</b>")
 
         # Переносим уцелевшие боеприпасы и аптечки погибшего
-        rem_arr = def_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            add_storage_item(attacker_uid, "ammo_arrows", rem_arr, conn=conn)
-            loot_report.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = def_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            add_storage_item(attacker_uid, "ammo_pistol", rem_p, conn=conn)
-            loot_report.append(f"🔫 9мм патроны: +{rem_p} шт.")
-        rem_r = def_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            add_storage_item(attacker_uid, "ammo_556", rem_r, conn=conn)
-            loot_report.append(f"🎯 5.56 мм патроны: +{rem_r} шт.")
-        rem_band = def_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_storage_item(attacker_uid, "bandage", rem_band, conn=conn)
-            loot_report.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = def_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_storage_item(attacker_uid, "syringe", rem_syr, conn=conn)
-            loot_report.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
         # Раздеваем погибшего лутера до голого
         c.execute("""
         UPDATE players SET 
-            hp = 100,
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
+            hp = 100
         WHERE user_id = ?
         """, (target_uid,))
 
@@ -2335,7 +1966,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             f"Охотник <b>{attacker_combat['name']}</b> подкараулил <b>{defender_combat['name']}</b> и ликвидировал его в перестрелке!\n\n"
             f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
             f"🏆 <b>ЗАХВАЧЕННЫЙ ХАБАР:</b>\n{loot_str}\n\n"
-            f"<i>(Вся добыча с вылазки сгружена в сундук охотника!)</i>"
+            f"<i>(Вся добыча с вылазки уже находится в рюкзаке охотника.)</i>"
         )
         send_chat_msg(call.message.chat.id, res_text)
 
@@ -2347,63 +1978,15 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     else:
         # Лутер отбился от засады и уничтожил нападавшего!
         trophies = []
-        trophies_dict = {}
-        att_w = attacker_row["equipped_weapon"]
-        if att_w:
-            trophies_dict[att_w] = trophies_dict.get(att_w, 0) + 1
-            trophies.append(f"🔫 {config.WEAPONS.get(att_w, {}).get('name', 'Оружие')}")
-        att_a = attacker_row["equipped_armor"]
-        if att_a and att_a != "naked":
-            trophies_dict[att_a] = trophies_dict.get(att_a, 0) + 1
-            trophies.append(f"🛡 {get_armor_info(att_a).get('name', 'Броня')}")
-        att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
-        if att_pick:
-            trophies_dict[att_pick] = trophies_dict.get(att_pick, 0) + 1
-            trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
-        att_knife = attacker_row["equipped_knife"] if "equipped_knife" in attacker_row.keys() else None
-        if att_knife:
-            trophies_dict[att_knife] = trophies_dict.get(att_knife, 0) + 1
-            trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
+        for item_id, count in att_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            trophies.append(f"{info[0]}: +{count}")
         
         # Переносим уцелевшие боеприпасы и медикаменты нападавшего
-        rem_arr = att_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            trophies_dict["ammo_arrows"] = trophies_dict.get("ammo_arrows", 0) + rem_arr
-            trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = att_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            trophies_dict["ammo_pistol"] = trophies_dict.get("ammo_pistol", 0) + rem_p
-            trophies.append(f"🔫 9мм патроны: +{rem_p} шт.")
-        rem_r = att_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            trophies_dict["ammo_556"] = trophies_dict.get("ammo_556", 0) + rem_r
-            trophies.append(f"🎯 5.56 мм патроны: +{rem_r} шт.")
-        rem_band = att_fin.get("bandages", 0)
-        if rem_band > 0:
-            trophies_dict["bandage"] = trophies_dict.get("bandage", 0) + rem_band
-            trophies.append(f"🩹 Бинты: +{rem_band} шт.")
-        rem_syr = att_fin.get("syringes", 0)
-        if rem_syr > 0:
-            trophies_dict["syringe"] = trophies_dict.get("syringe", 0) + rem_syr
-            trophies.append(f"💉 Медшприцы: +{rem_syr} шт.")
-
-        # Складываем трофеи охотника в рюкзак вылазки лутера (не на базу!)
-        add_excursion_backpack_items(target_uid, trophies_dict, conn=conn)
-
         # Раздеваем погибшего нападавшего до голого
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
         c.execute("""
-        UPDATE players SET 
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
-        WHERE user_id = ?
+        UPDATE players SET hp = 100 WHERE user_id = ?
         """, (attacker_uid,))
 
         set_user_cooldown(target_uid, "hunt_shield", 20, conn=conn)
@@ -2416,7 +1999,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             f"🛡 <b>ЗАСАДА ПРОВАЛИЛАСЬ {place_name.upper()}!</b>\n\n"
             f"Охотник <b>{attacker_combat['name']}</b> напал на <b>{defender_combat['name']}</b> {place_name}, но защитник оказался начеку и уложил нападавшего!\n\n"
             f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
-            f"💀 Охотник уничтожен и полностью облутан! Защитник забрал его сет в свой походный рюкзак и продолжает лутать (осталось {def_fin['hp']} HP)."
+            f"💀 Охотник уничтожен и полностью облутан! Защитник забрал его сет в свой единый рюкзак и продолжает лутать (осталось {def_fin['hp']} HP)."
         )
         send_chat_msg(call.message.chat.id, res_text)
 
@@ -2425,8 +2008,8 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
                 target_uid,
                 f"🛡 <b>ТЫ ОТБИЛ ЗАСАДУ И ПОЛНОСТЬЮ ОБЛУТАЛ ВРАГА!</b>\n\n"
                 f"Охотник {attacker_combat['name']} напал на тебя {place_name}, но ты застрелил его!\n\n"
-                f"🎒 <b>ТРОФЕИ С ТРУПА ВРАГА СЛОЖЕНЫ В ТВОЙ ПОХОДНЫЙ РЮКЗАК:</b>\n{trophies_str}\n\n"
-                f"<b>Внимание:</b> трофеи лежат у тебя в рюкзаке! Дождись окончания вылазки для эвакуации на базу (осталось {def_fin['hp']} HP).\n"
+                f"🎒 <b>ДОБЫЧА С БОЯ УЖЕ В ТВОЁМ ЕДИНОМ РЮКЗАКЕ:</b>\n{trophies_str}\n\n"
+                f"<b>Внимание:</b> вся добыча уже находится у тебя в рюкзаке! Дождись окончания вылазки для эвакуации на базу (осталось {def_fin['hp']} HP).\n"
                 f"<i>Опасайся новых перехватов — если тебя убьют до эвакуации, победитель заберёт весь накопленный хабар!</i>"
             )
         except Exception:
@@ -2442,25 +2025,19 @@ def cmd_hunt(message):
 
 # ----------------- СИСТЕМА РЕЙДОВ БАЗ (1 на 1) -----------------
 
-def transfer_half_storage(victim_id, looter_id, conn):
-    """Списывает ровно 50% всех ресурсов и предметов с базы жертвы рейдеру."""
-    c = conn.cursor()
-    c.execute("SELECT item_id, count FROM storage WHERE user_id = ? AND count > 0", (victim_id,))
-    rows = c.fetchall()
+def transfer_half_backpack(victim_id, looter_id, conn):
+    """В офлайн-рейде переносит половину каждого предмета из рюкзака защитника."""
+    items = get_backpack_items(victim_id, conn=conn)
     loot_report = []
-    for r in rows:
-        item_id = r["item_id"]
-        count = r["count"]
+    for item_id, count in items.items():
         stolen = max(1, count // 2) if count > 1 else (1 if random.random() < 0.5 else 0)
         if stolen > 0:
-            c.execute("UPDATE storage SET count = count - ? WHERE user_id = ? AND item_id = ?", (stolen, victim_id, item_id))
-            c.execute("""
-            INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-            ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-            """, (looter_id, item_id, stolen, stolen))
+            add_backpack_item(victim_id, item_id, -stolen, conn=conn)
+            add_backpack_item(looter_id, item_id, stolen, conn=conn)
             name_info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {name_info[0]}: <b>+{stolen}</b>")
-    return "\n".join(loot_report) if loot_report else "<i>На складе было пусто!</i>"
+    return "\n".join(loot_report) if loot_report else "<i>В рюкзаке защитника почти ничего не осталось.</i>"
+
 
 def get_farm_scout_chance(elapsed_seconds):
     """
@@ -2645,7 +2222,7 @@ def roll_farm_base_scouting_event(scout_id, conn=None):
 
 def calculate_optimal_raid_mix(c4, rockets, satchels, molotovs, wall_hp, is_wood=False):
     """
-    Рассчитывает оптимальный набор взрывчатки со склада для сноса стены:
+    Рассчитывает оптимальный набор взрывчатки из единого рюкзака для сноса стены:
     1 C4 = 250 HP
     1 Rocket = 135 HP
     1 Satchel = 38 HP
@@ -2732,8 +2309,8 @@ def show_raid_menu(uid, chat_id, message_id=None, is_edit=False, thread_id=None)
             "• Каменная база (500 HP) ➔ 14x Сачелей / 4x Ракеты / 2x С4\n"
             "• Железная база (1000 HP) ➔ 27x Сачелей / 8x Ракет / 4x С4\n"
             "• МВК-бункер (2000 HP) ➔ 53x Сачелей / 15x Ракет / 8x С4\n"
-            "<i>💡 Можно использовать комбинированный урон разной взрывчатки со склада!</i>\n\n"
-            "<i>При успешном рейде ты выносишь ровно 50% всех запасов сундука жертвы!</i>"
+            "<i>💡 Можно использовать комбинированный урон разной взрывчатки из рюкзака!</i>\n\n"
+            "<i>При оффлайн-рейде ты забираешь 50% содержимого рюкзака защитника; при победе в бою — весь его рюкзак!</i>"
         )
         markup = types.InlineKeyboardMarkup(row_width=1)
         for t in targets:
@@ -2801,10 +2378,10 @@ def show_raid_target_card(uid, target_uid, chat_id, message_id=None, is_edit=Fal
     wall_hp = tier_info.get("hp", 2000)
     is_wood = (t_tier == "wood")
 
-    have_c4 = get_storage_item(uid, "c4")
-    have_rockets = get_storage_item(uid, "rocket")
-    have_satchels = get_storage_item(uid, "satchel")
-    have_molotovs = get_storage_item(uid, "molotov") if is_wood else 0
+    have_c4 = get_backpack_item(uid, "c4")
+    have_rockets = get_backpack_item(uid, "rocket")
+    have_satchels = get_backpack_item(uid, "satchel")
+    have_molotovs = get_backpack_item(uid, "molotov") if is_wood else 0
 
     optimal_mix, total_dmg = calculate_optimal_raid_mix(have_c4, have_rockets, have_satchels, have_molotovs, wall_hp, is_wood=is_wood)
     shield_left = max(0, int(target["shield_until"] - now))
@@ -2839,7 +2416,7 @@ def show_raid_target_card(uid, target_uid, chat_id, message_id=None, is_edit=Fal
             stock_lines.append(f"• 💣 Сачели: <b>{have_satchels} шт.</b> (+{have_satchels * 38} HP)")
         if is_wood and have_molotovs > 0:
             stock_lines.append(f"• 🔥 Молотовы: <b>{have_molotovs} шт.</b> (+{have_molotovs * 84} HP)")
-        stock_text = "\n".join(stock_lines) if stock_lines else "<i>У тебя в сундуке нет взрывчатки!</i>"
+        stock_text = "\n".join(stock_lines) if stock_lines else "<i>У тебя в рюкзаке нет взрывчатки!</i>"
 
         if optimal_mix is None:
             missing_hp = wall_hp - total_dmg
@@ -2847,7 +2424,7 @@ def show_raid_target_card(uid, target_uid, chat_id, message_id=None, is_edit=Fal
                 f"🎯 <b>ПЛАН ШТУРМА БАЗЫ: {t_name}</b>\n\n"
                 f"🧱 Тип постройки: <b>{tier_info['name']}</b>\n"
                 f"❤️ Прочность стен: <b>{wall_hp} HP</b>\n\n"
-                f"📦 <b>Твоя взрывчатка на складе:</b>\n"
+                f"📦 <b>Твоя взрывчатка в рюкзаке:</b>\n"
                 f"{stock_text}\n"
                 f"📊 Твой потенциал: <b>{total_dmg} / {wall_hp} HP</b>\n"
                 f"❌ <b>Не хватает: {missing_hp} HP урона!</b>\n\n"
@@ -2862,11 +2439,11 @@ def show_raid_target_card(uid, target_uid, chat_id, message_id=None, is_edit=Fal
                 f"🎯 <b>ПЛАН ШТУРМА БАЗЫ: {t_name}</b>\n\n"
                 f"🧱 Тип постройки: <b>{tier_info['name']}</b>\n"
                 f"❤️ Прочность стен: <b>{wall_hp} HP</b>\n\n"
-                f"📦 <b>Твоя взрывчатка на складе:</b>\n"
+                f"📦 <b>Твоя взрывчатка в рюкзаке:</b>\n"
                 f"{stock_text}\n"
                 f"📊 Твой потенциал: <b>{total_dmg} HP</b>\n"
                 f"🟢 <b>ГОТОВ К ШТУРМУ! ХВАТАЕТ ДЛЯ ПРОБИТИЯ!</b>\n"
-                f"🧨 К списанию со склада: <b>{mix_desc}</b> ({used_dmg} HP)\n\n"
+                f"🧨 К списанию из рюкзака: <b>{mix_desc}</b> ({used_dmg} HP)\n\n"
                 f"⏱ <b>Время штурма: 3 минуты</b>\n"
                 f"После подрыва фитиля в общий чат и хозяину базы завоет сирена тревоги. Если хозяин не выйдет дефать базу — стена рухнет оффлайн, и ты заберёшь 50% всего хабара!"
             )
@@ -2892,7 +2469,7 @@ def show_raid_target_card(uid, target_uid, chat_id, message_id=None, is_edit=Fal
                 markup.add(types.InlineKeyboardButton(f"🔥 Использовать только Молотовы ({pure_m}x)", callback_data=f"do_raid_{target_uid}_molotov"))
 
         markup.add(
-            types.InlineKeyboardButton("🔄 Обновить склад", callback_data=f"raid_tgt_{target_uid}"),
+            types.InlineKeyboardButton("🔄 Обновить рюкзак", callback_data=f"raid_tgt_{target_uid}"),
             types.InlineKeyboardButton("🔙 К списку баз", callback_data="menu_raid")
         )
 
@@ -2948,10 +2525,10 @@ def start_raid(uid, target_uid, chat_id, message_id=None, thread_id=None, raid_m
     wall_hp = tier_info.get("hp", 2000)
     is_wood = (t_tier == "wood")
 
-    have_c4 = get_storage_item(uid, "c4", conn=conn)
-    have_rockets = get_storage_item(uid, "rocket", conn=conn)
-    have_satchels = get_storage_item(uid, "satchel", conn=conn)
-    have_molotovs = get_storage_item(uid, "molotov", conn=conn) if is_wood else 0
+    have_c4 = get_backpack_item(uid, "c4", conn=conn)
+    have_rockets = get_backpack_item(uid, "rocket", conn=conn)
+    have_satchels = get_backpack_item(uid, "satchel", conn=conn)
+    have_molotovs = get_backpack_item(uid, "molotov", conn=conn) if is_wood else 0
 
     if raid_mode == "c4":
         need = math.ceil(wall_hp / 250)
@@ -2975,16 +2552,16 @@ def start_raid(uid, target_uid, chat_id, message_id=None, thread_id=None, raid_m
 
     # Проверяем фактическое наличие каждого предмета
     for exp_k, exp_c in mix.items():
-        cur_c = get_storage_item(uid, exp_k, conn=conn)
+        cur_c = get_backpack_item(uid, exp_k, conn=conn)
         if cur_c < exp_c:
             conn.close()
             item_name = config.EXPLOSIVES.get(exp_k, {}).get("name", exp_k)
             send_chat_msg(chat_id, f"❌ Недостаточно {item_name}! Требуется {exp_c} шт., а у тебя {cur_c} шт.", thread_id=thread_id)
             return
 
-    # Списываем взрывчатку со склада
+    # Списываем взрывчатку из единого рюкзака.
     for exp_k, exp_c in mix.items():
-        c.execute("UPDATE storage SET count = count - ? WHERE user_id = ? AND item_id = ?", (exp_c, uid, exp_k))
+        add_backpack_item(uid, exp_k, -exp_c, conn=conn)
     
     exp_desc = ", ".join([f"{exp_c}x {config.EXPLOSIVES.get(exp_k, {}).get('name', exp_k)}" for exp_k, exp_c in mix.items()])
     total_exp_count = sum(mix.values())
@@ -3008,9 +2585,9 @@ def start_raid(uid, target_uid, chat_id, message_id=None, thread_id=None, raid_m
     ack_text = (
         f"🧨 <b>ФИТИЛЬ ПОДОЖЖЁН! ТЫ НАЧАЛ РЕЙД БАЗЫ: {target_name}!</b>\n\n"
         f"🧱 Тип стен: <b>{tier_info['name']} ({wall_hp} HP)</b>\n"
-        f"💥 Списано со склада: <b>{exp_desc}</b>\n"
+        f"💥 Списано из рюкзака: <b>{exp_desc}</b>\n"
         f"⏳ Стена рухнет через <b>3 минуты</b>!\n\n"
-        f"<i>Если хозяин спит и не нажмёт кнопку защиты — ты автоматически вынесешь 50% его сундука!</i>"
+        f"<i>Если хозяин спит и не нажмёт кнопку защиты — ты автоматически заберёшь 50% содержимого его рюкзака!</i>"
     )
     send_chat_msg(chat_id, ack_text, thread_id=thread_id)
 
@@ -3037,7 +2614,7 @@ def start_raid(uid, target_uid, chat_id, message_id=None, thread_id=None, raid_m
             f"Рейдер <b>{att_name}</b> заложил взрывчатку у твоих стен ({tier_info['name']})!\n"
             f"💥 До взрыва стены осталось <b>3 минуты</b>.\n\n"
             f"Выходи на защиту базы и вступай в честный бой с рейдером! Если победишь — спасёшь ресурсы, а вся его взрывчатка сгорит!\n"
-            f"<i>Если не нажмёшь защиту — рейд завершится оффлайн со взломом 50% твоего склада!</i>"
+            f"<i>Если не нажмёшь защиту — рейд завершится оффлайн: противник заберёт 50% содержимого твоего рюкзака!</i>"
         )
         bot.send_message(target_uid, def_pm, reply_markup=siren_markup)
     except Exception:
@@ -3083,108 +2660,45 @@ def handle_raid_defense(uid, raid_id, call):
 
     attacker_combat = {
         "name": attacker_row["first_name"] or "Рейдер",
+        "backpack": get_backpack_items(attacker_id, conn=conn),
         "hp": attacker_row["hp"],
-        "weapon_key": attacker_row["equipped_weapon"],
-        "armor_key": attacker_row["equipped_armor"],
-        "ammo_arrows": attacker_row["pocket_arrows"] if "pocket_arrows" in attacker_row.keys() else 0,
-        "ammo_pistol": attacker_row["pocket_pistol_ammo"],
-        "ammo_rifle": attacker_row["pocket_rifle_ammo"],
-        "bandages": attacker_row["pocket_bandages"],
-        "syringes": attacker_row["pocket_syringes"]
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Хозяин базы",
+        "backpack": get_backpack_items(defender_id, conn=conn),
         "hp": defender_row["hp"],
-        "weapon_key": defender_row["equipped_weapon"],
-        "armor_key": defender_row["equipped_armor"],
-        "ammo_arrows": defender_row["pocket_arrows"] if "pocket_arrows" in defender_row.keys() else 0,
-        "ammo_pistol": defender_row["pocket_pistol_ammo"],
-        "ammo_rifle": defender_row["pocket_rifle_ammo"],
-        "bandages": defender_row["pocket_bandages"],
-        "syringes": defender_row["pocket_syringes"]
     }
 
     # Честный онлайн-бой (без бойниц и бонусов стен)
     combat_res = game_logic.resolve_combat(attacker_combat, defender_combat, is_raid_def=True)
+    settle_combat_backpacks(combat_res, attacker_id, defender_id, conn=conn)
     winner = combat_res["winner"]
     log_text = "\n".join(combat_res["log"])
     att_fin = combat_res["attacker_final"]
     def_fin = combat_res["defender_final"]
 
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, att_fin["hp"]) if winner == "attacker" else 100,
-        att_fin.get("ammo_arrows", 0), att_fin["ammo_pistol"], att_fin["ammo_rifle"], att_fin["bandages"], att_fin["syringes"],
-        attacker_id
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, att_fin["hp"]) if winner == "attacker" else 100, attacker_id))
 
     c.execute("""
-    UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-    WHERE user_id = ?
-    """, (
-        max(0, def_fin["hp"]) if winner == "defender" else 100,
-        def_fin.get("ammo_arrows", 0), def_fin["ammo_pistol"], def_fin["ammo_rifle"], def_fin["bandages"], def_fin["syringes"],
-        defender_id
-    ))
+    UPDATE players SET hp = ? WHERE user_id = ?
+    """, (max(0, def_fin["hp"]) if winner == "defender" else 100, defender_id))
 
+    trophies = []
     if winner == "defender":
         # Хозяин отбил рейд!
-        # Рейдер attacker_id погибает: раздеваем до голого и переносим его трофеи хозяину
+        # Рейдер attacker_id погибает: раздеваем до голого и переносим его добыча хозяину
         c.execute("""
         UPDATE players SET 
-            hp = 100,
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
+            hp = 100
         WHERE user_id = ?
         """, (attacker_id,))
 
-        trophies = []
-        att_w = attacker_row["equipped_weapon"]
-        if att_w:
-            add_storage_item(defender_id, att_w, 1, conn=conn)
-            trophies.append(f"🔫 {config.WEAPONS.get(att_w, {}).get('name', 'Оружие')}")
-        att_a = attacker_row["equipped_armor"]
-        if att_a and att_a != "naked":
-            add_storage_item(defender_id, att_a, 1, conn=conn)
-            trophies.append(f"🛡 {get_armor_info(att_a).get('name', 'Броня')}")
-        att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
-        if att_pick:
-            add_storage_item(defender_id, att_pick, 1, conn=conn)
-            trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
-        att_knife = attacker_row["equipped_knife"] if "equipped_knife" in attacker_row.keys() else None
-        if att_knife:
-            add_storage_item(defender_id, att_knife, 1, conn=conn)
-            trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
 
-        rem_arr = att_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            add_storage_item(defender_id, "ammo_arrows", rem_arr, conn=conn)
-            trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = att_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            add_storage_item(defender_id, "ammo_pistol", rem_p, conn=conn)
-            trophies.append(f"🔫 9мм: +{rem_p} шт.")
-        rem_r = att_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            add_storage_item(defender_id, "ammo_556", rem_r, conn=conn)
-            trophies.append(f"🎯 5.56: +{rem_r} шт.")
-        rem_band = att_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_storage_item(defender_id, "bandage", rem_band, conn=conn)
-        rem_syr = att_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_storage_item(defender_id, "syringe", rem_syr, conn=conn)
+        for item_id, count in att_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            trophies.append(f"{info[0]}: +{count}")
 
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (defender_id,))
         conn.commit()
@@ -3206,67 +2720,22 @@ def handle_raid_defense(uid, raid_id, call):
             pass
         try:
             bot.send_message(attacker_id, f"💀 <b>ТВОЙ РЕЙД ПРОВАЛИЛСЯ!</b>\n\nХозяин базы {defender_combat['name']} вышел на защиту и ликвидировал тебя в бою у ворот базы!\nТы очнулся на базе голым.\n\n📜 <b>Боевой лог боя:</b>\n{log_text}")
-            bot.send_message(defender_id, f"🏆 <b>ТЫ ЗАЩИТИЛ СВОЮ БАЗУ!</b>\n\nТы ликвидировал рейдера {attacker_combat['name']}! Все ресурсы сундука в полной безопасности.\nУ тебя осталось {def_fin['hp']} HP.\n\n🎒 <b>Трофеи с трупа рейдера (сложены на склад):</b>\n{trophies_str}\n\n📜 <b>Боевой лог защиты:</b>\n{log_text}")
+            bot.send_message(defender_id, f"🏆 <b>ТЫ ЗАЩИТИЛ СВОЮ БАЗУ!</b>\n\nТы ликвидировал рейдера {attacker_combat['name']}! Твой рюкзак не пострадал.\nУ тебя осталось {def_fin['hp']} HP.\n\n🎒 <b>Добыча с побеждённого рейдера (уже в рюкзаке):</b>\n{trophies_str}\n\n📜 <b>Боевой лог защиты:</b>\n{log_text}")
         except Exception:
             pass
 
     else:
-        # Рейдер победил в онлайн-перестрелке!
-        # Хозяин defender_id погибает в бою: раздеваем до голого и переносим его экипировку рейдеру
+        # Рейдер победил: рюкзак защитника уже передан через settle_combat_backpacks.
+        for item_id, count in def_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            trophies.append(f"{info[0]}: +{count}")
         c.execute("""
         UPDATE players SET 
-            hp = 100,
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
+            hp = 100
         WHERE user_id = ?
         """, (defender_id,))
 
-        trophies = []
-        def_w = defender_row["equipped_weapon"]
-        if def_w:
-            add_storage_item(attacker_id, def_w, 1, conn=conn)
-            trophies.append(f"🔫 {config.WEAPONS.get(def_w, {}).get('name', 'Оружие')}")
-        def_a = defender_row["equipped_armor"]
-        if def_a and def_a != "naked":
-            add_storage_item(attacker_id, def_a, 1, conn=conn)
-            trophies.append(f"🛡 {get_armor_info(def_a).get('name', 'Броня')}")
-        def_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
-        if def_pick:
-            add_storage_item(attacker_id, def_pick, 1, conn=conn)
-            trophies.append(f"⛏ {config.TOOLS.get(def_pick, {}).get('name', 'Кирка')}")
-        def_knife = defender_row["equipped_knife"] if "equipped_knife" in defender_row.keys() else None
-        if def_knife:
-            add_storage_item(attacker_id, def_knife, 1, conn=conn)
-            trophies.append(f"🗡 {config.TOOLS.get(def_knife, {}).get('name', 'Нож')}")
 
-        rem_arr = def_fin.get("ammo_arrows", 0)
-        if rem_arr > 0:
-            add_storage_item(attacker_id, "ammo_arrows", rem_arr, conn=conn)
-            trophies.append(f"🏹 Стрелы: +{rem_arr} шт.")
-        rem_p = def_fin.get("ammo_pistol", 0)
-        if rem_p > 0:
-            add_storage_item(attacker_id, "ammo_pistol", rem_p, conn=conn)
-            trophies.append(f"🔫 9мм: +{rem_p} шт.")
-        rem_r = def_fin.get("ammo_rifle", 0)
-        if rem_r > 0:
-            add_storage_item(attacker_id, "ammo_556", rem_r, conn=conn)
-            trophies.append(f"🎯 5.56: +{rem_r} шт.")
-        rem_band = def_fin.get("bandages", 0)
-        if rem_band > 0:
-            add_storage_item(attacker_id, "bandage", rem_band, conn=conn)
-        rem_syr = def_fin.get("syringes", 0)
-        if rem_syr > 0:
-            add_storage_item(attacker_id, "syringe", rem_syr, conn=conn)
-
-        c.execute("UPDATE players SET raids_won = raids_won + 1, pvp_kills = pvp_kills + 1 WHERE user_id = ?", (attacker_id,))
-        loot_str = transfer_half_storage(defender_id, attacker_id, conn)
         # Включаем щит базе на 24 часа
         c.execute("UPDATE players SET shield_until = ? WHERE user_id = ?", (now + 86400, defender_id))
         conn.commit()
@@ -3278,8 +2747,8 @@ def handle_raid_defense(uid, raid_id, call):
             f"💥 <b>РЕЙД УСПЕШЕН! БАЗА ВЗЯТА ШТУРМОМ!</b>\n\n"
             f"Рейдер <b>{attacker_combat['name']}</b> сломил отчаянную оборону хозяина <b>{defender_combat['name']}</b> и ворвался в дом!\n\n"
             f"<b>Боевой лог штурма:</b>\n{log_text}\n\n"
-            f"🏆 <b>НАГРАБЛЕНО (50% сундука базы):</b>\n{loot_str}\n\n"
-            f"💀 <b>ТРОФЕИ С ТРУПА ЗАЩИТНИКА:</b>\n{trophies_str}\n\n"
+            f"🏆 <b>ДОБЫЧА ИЗ РЮКЗАКА ЗАЩИТНИКА:</b>\n{loot_str}\n\n"
+            f"💀 <b>ДОБЫЧА С БОЯ С ТРУПА ЗАЩИТНИКА:</b>\n{trophies_str}\n\n"
             f"🛡 <i>База получила щит неприкосновенности на 24 часа (до починки стен хозяином).</i>"
         )
         target_group = raid["chat_id"] if (raid["chat_id"] and raid["chat_id"] < 0) else -1004296336537
@@ -3288,9 +2757,9 @@ def handle_raid_defense(uid, raid_id, call):
         except Exception:
             pass
         try:
-            send_game_photo(attacker_id, "raid_win", f"🏆 <b>ТЫ УСПЕШНО ЗАРЕЙДИЛ БАЗУ {defender_combat['name']}!</b>\n\nТы уничтожил защитника и вынес 50% склада:\n{loot_str}\n(У тебя осталось {att_fin['hp']} HP)")
+            send_game_photo(attacker_id, "raid_win", f"🏆 <b>ТЫ УСПЕШНО ЗАРЕЙДИЛ БАЗУ {defender_combat['name']}!</b>\n\nТы уничтожил защитника и забрал часть содержимого рюкзака:\n{loot_str}\n(У тебя осталось {att_fin['hp']} HP)")
             bot.send_message(attacker_id, f"📜 <b>Боевой лог штурма базы:</b>\n\n{log_text}")
-            bot.send_message(defender_id, f"☠️ <b>ТВОЯ БАЗА БЫЛА ВЗЯТА ШТУРМОМ!</b>\n\nРейдер {attacker_combat['name']} одолел тебя в бою и вынес 50% склада.\nБаза переведена в режим щита на 24 часа. Почини стены в /base!\n\n📜 <b>Боевой лог штурма:</b>\n{log_text}")
+            bot.send_message(defender_id, f"☠️ <b>ТВОЯ БАЗА БЫЛА ВЗЯТА ШТУРМОМ!</b>\n\nРейдер {attacker_combat['name']} одолел тебя в бою и забрал часть содержимого рюкзака.\nБаза переведена в режим щита на 24 часа. Почини стены в /base!\n\n📜 <b>Боевой лог штурма:</b>\n{log_text}")
         except Exception:
             pass
 
@@ -3332,20 +2801,20 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
     furnace_text = "Построена 🔥" if p["has_furnace"] else "Не построена ❌"
     
     has_large_furnace = p["has_large_furnace"] if "has_large_furnace" in p.keys() else 0
-    st_lf = get_storage_item(uid, "large_furnace", conn=conn)
+    st_lf = get_backpack_item(uid, "large_furnace", conn=conn)
     if has_large_furnace >= 2:
         large_furnace_text = f"Установлено 2 шт. (МАКС) {em('large_furnace', '🏭')}{em('large_furnace', '🏭')}"
     elif has_large_furnace == 1:
-        extra_txt = f" (в сундуке ещё {st_lf} шт. 📦)" if st_lf > 0 else ""
+        extra_txt = f" (в рюкзаке ещё {st_lf} шт. 📦)" if st_lf > 0 else ""
         large_furnace_text = f"Установлена 1 шт. {em('large_furnace', '🏭')}{extra_txt}"
     else:
-        large_furnace_text = f"В сундуке ({st_lf} шт.) 📦" if st_lf > 0 else "Не установлена ❌ (Добывается на Красной карте 🔴)"
+        large_furnace_text = f"В рюкзаке ({st_lf} шт.) 🎒" if st_lf > 0 else "Не установлена ❌ (Добывается на Красной карте 🔴)"
     
     has_turret = p["has_turret"] if "has_turret" in p.keys() else 0
     turret_ammo = p["turret_ammo"] if "turret_ammo" in p.keys() else 0
-    st_turrets = get_storage_item(uid, "turret", conn=conn)
-    st_wm = get_storage_item(uid, "windmill", conn=conn)
-    st_bat = get_storage_item(uid, "battery", conn=conn)
+    st_turrets = get_backpack_item(uid, "turret", conn=conn)
+    st_wm = get_backpack_item(uid, "windmill", conn=conn)
+    st_bat = get_backpack_item(uid, "battery", conn=conn)
     
     can_install_turret = (st_turrets > 0 and st_wm > 0 and st_bat > 0)
     has_any_turret_part = (st_turrets > 0 or st_wm > 0 or st_bat > 0)
@@ -3358,7 +2827,7 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
             turret_status += " ✅ (Полная боеготовность)"
     else:
         if can_install_turret:
-            turret_status = "Готова к монтажу ⚡ (В сундуке: турель, ветряк и АКБ)"
+            turret_status = "Готова к монтажу ⚡ (в рюкзаке есть турель, ветряк и АКБ)"
         elif has_any_turret_part:
             parts = [
                 f"Турель: {'✅' if st_turrets > 0 else '❌'}",
@@ -3373,8 +2842,8 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
     text = (
         f"🏰 <b>Твоя база: {tier_info['name']}</b>\n\n"
         f"❤️ Здоровье: <b>{p['hp']} / 100 HP</b> {hp_status}\n"
-        f"🔫 В руках: <b>{config.WEAPONS.get(p['equipped_weapon'], {}).get('name', '🪨 Булыжник и кулаки 👊')}</b>\n"
-        f"🛡 Броня: <b>{get_armor_info(p['equipped_armor']).get('name', 'Голышом')}</b>\n"
+        f"🔫 В руках: <b>{config.WEAPONS.get(get_backpack_weapon(uid), {}).get('name', '🪨 Булыжник и кулаки 👊')}</b>\n"
+        f"🛡 Броня: <b>{get_armor_info(get_backpack_armor(uid)).get('name', 'Голышом')}</b>\n"
         f"🛠 Верстак: <b>{wb_text}</b>\n"
         f"🔥 Печь: <b>{furnace_text}</b>\n"
         f"{'🏭 Большие печи' if has_large_furnace > 1 else '🏭 Большая печь'}: <b>{large_furnace_text}</b>\n"
@@ -3399,7 +2868,7 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
             types.InlineKeyboardButton(btn_label, callback_data="menu_large_furnace")
         )
     if has_large_furnace < 2 and st_lf > 0:
-        install_label = f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)" if has_large_furnace == 1 else f"🏭 Установить Большую печь ({st_lf} в сундуке)"
+        install_label = f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)" if has_large_furnace == 1 else f"🏭 Установить Большую печь ({st_lf} в рюкзаке)"
         markup.add(
             types.InlineKeyboardButton(install_label, callback_data="install_large_furnace")
         )
@@ -3419,7 +2888,7 @@ def render_base_menu(uid, chat_id, message_id=None, is_edit=False, call=None, th
             )
             
     markup.add(
-        types.InlineKeyboardButton("📦 Склад базы", callback_data="menu_chest"),
+        types.InlineKeyboardButton("🎒 Рюкзак", callback_data="menu_inventory"),
         types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
     )
     conn.close()
@@ -3446,24 +2915,24 @@ def cmd_base(message):
 @bot.message_handler(commands=['chest'])
 def cmd_chest(message):
     if message.chat.type != "private":
-        bot.reply_to(message, "📦 Просмотр склада доступен только в личных сообщениях с ботом!")
+        bot.reply_to(message, "📦 Просмотр рюкзака доступен только в личных сообщениях с ботом!")
         return
         
     if is_player_on_excursion(message.from_user.id):
-        safe_reply(message, "⛔ Твой сундук находится дома на базе! Ты сейчас на вылазке.")
+        show_inventory(message.from_user.id, message.chat.id)
         return
 
     p = get_or_create_player(message.from_user.id, message.from_user.username, message.from_user.first_name)
     
     conn = database.get_connection()
     c = conn.cursor()
-    c.execute("SELECT item_id, count FROM storage WHERE user_id = ? AND count > 0", (message.from_user.id,))
+    c.execute("SELECT item_id, count FROM backpack WHERE user_id = ? AND count > 0", (message.from_user.id,))
     rows = c.fetchall()
     conn.close()
     
-    text = f"📦 <b>Склад (Сундук) базы игрока {p['first_name']}:</b>\n\n"
+    text = f"🎒 <b>Единый рюкзак игрока {p['first_name']}:</b>\n\n"
     if not rows:
-        text += "<i>Сундук абсолютно пуст... Пора отправиться на вылазку и нафармить ресурсов!</i>"
+        text += "<i>Рюкзак пуст. Отправляйся за добычей.</i>"
     else:
         for r in rows:
             info = RES_NAMES.get(r["item_id"], (r["item_id"], ""))
@@ -3471,9 +2940,9 @@ def cmd_chest(message):
             
     markup = types.InlineKeyboardMarkup(row_width=2)
     has_turret = p["has_turret"] if "has_turret" in p.keys() else 0
-    st_turrets = get_storage_item(message.from_user.id, "turret")
-    st_wm = get_storage_item(message.from_user.id, "windmill")
-    st_bat = get_storage_item(message.from_user.id, "battery")
+    st_turrets = get_backpack_item(message.from_user.id, "turret")
+    st_wm = get_backpack_item(message.from_user.id, "windmill")
+    st_bat = get_backpack_item(message.from_user.id, "battery")
     if not has_turret and (st_turrets > 0 or st_wm > 0 or st_bat > 0):
         if st_turrets > 0 and st_wm > 0 and st_bat > 0:
             markup.add(types.InlineKeyboardButton("⚡ Смонтировать авто-турель на базу", callback_data="install_turret"))
@@ -3481,9 +2950,9 @@ def cmd_chest(message):
             markup.add(types.InlineKeyboardButton("⚡ Монтаж турели (Требуется ветряк + АКБ)", callback_data="install_turret"))
 
     has_lf = p["has_large_furnace"] if "has_large_furnace" in p.keys() else 0
-    st_lf = get_storage_item(message.from_user.id, "large_furnace")
+    st_lf = get_backpack_item(message.from_user.id, "large_furnace")
     if has_lf < 2 and st_lf > 0:
-        btn_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в сундуке)"
+        btn_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в рюкзаке)"
         markup.add(types.InlineKeyboardButton(btn_txt, callback_data="install_large_furnace"))
 
     markup.add(
@@ -3503,7 +2972,7 @@ def get_top_leaderboard():
                p.pvp_kills, p.raids_won, p.airdrops_won, COALESCE(p.helis_downed, 0) as helis_downed,
                COALESCE(s.count, 0) as scrap_count
         FROM players p
-        LEFT JOIN storage s ON p.user_id = s.user_id AND s.item_id = 'scrap'
+        LEFT JOIN backpack s ON p.user_id = s.user_id AND s.item_id = 'scrap'
     """)
     rows = c.fetchall()
     conn.close()
@@ -3556,7 +3025,7 @@ def build_top_message(user_id=None):
     text += f"• {em('skull', '💀')} PvP Убийство: <b>+100 PTS</b>\n"
     text += f"• 🏰 Тир базы: {em('wood', '🪵')} Дерево (+50) | {em('stone', '🪨')} Камень (+150) | {em('metal', '⚙️')} Металл (+350) | {em('hqm', '🛡')} МВК (+750)\n"
     text += f"• ⚒ Верстак: {em('workbench_1', '1️⃣')} I (+100) | {em('workbench_2', '2️⃣')} II (+250) | {em('workbench_3', '3️⃣')} III (+500)\n"
-    text += f"• {em('scrap', '⚙️')} Скрап в сундуке: <b>+1 PTS за каждые 2 шт.</b>\n"
+    text += f"• {em('scrap', '⚙️')} Скрап в рюкзаке: <b>+1 PTS за каждые 2 шт.</b>\n"
     
     if user_id and user_rank:
         king_tag = " 👑 <b>(КОРОЛЬ ОСТРОВА)</b>" if user_rank == 1 else ""
@@ -3601,32 +3070,32 @@ def build_rules_message(page=1):
             "• <b>🛣 Дорога (1 мин):</b> разбивание бочек на обочине (скрап, ткань, ТНК, трубы, зелёные карты). Скрафти нож для бочек (Костяной +50% или Боевой +80% к луту) в меню «Крафт» ➔ «Инструменты»! Опасность: если на дороге одновременно находятся двое или больше выживших — шанс встречного боя за бочки составляет 50% (в остальных 50% игроки разминаются на трассе и лутают бочки спокойно)!\n"
             "• <b>🌊 Подводный мир (3 мин):</b> исследование морского дна и затонувших ящиков! Доступен строго в 🤿 <b>Подводном сете (акваланге)</b> из Синей комнаты РТ 🔵. Лут как на дороге, а топлива выпадает от 100 до 150 ед.! В воде огнестрел не работает — бери с собой скрафченный 🔱 <b>Гарпун</b> и стрелы! Опасности: 50% шанс встретить другого водолаза (дуэль на гарпунах) и 20% шанс атаки свирепой белой акулы (мгновенная гибель).\n"
             "• <b>☢️ Радтаун (3 мин):</b> лаборатории и военные ящики. Требуется костюм Хазмат! Даёт синие и красные карты, детали пушек и скрап.\n\n"
-            "🎯 <b>3. ОХОТА, ПЕРЕХВАТЫ И ПОХОДНЫЙ РЮКЗАК:</b>\n"
+            "🎯 <b>3. ОХОТА, ПЕРЕХВАТЫ И ЕДИНЫЙ РЮКЗАК:</b>\n"
             "• <b>Охота на фармил:</b> 1 попытка с <b>шансом 50%</b> выследить копающего игрока. При неудаче — кулдаун 3 минуты, а фармилы слышат эхо выстрелов!\n"
             "• <b>Засада на РТ:</b> при тревоге в Радтауне перехватчик в Хазмате имеет 1 попытку (<b>шанс 50%</b>) перехватить цель. При срыве — кд 3 минуты, а лутер успевает уйти на базу.\n"
-            "• <b>🎒 Походный рюкзак вылазок:</b> весь хабар (с ящиков РТ, руда с делянки, лут со дна океана), а также <b>сеты и оружие убитых тобою врагов</b> теперь лежат строго в твоём походном рюкзаке до возвращения в хату! Если тебя убьют на вылазке — новый охотник заберёт абсолютно ВСЁ из твоего рюкзака (включая трофеи с твоих прошлых жертв)!\n\n"
+            "• <b>🎒 Единый постоянный рюкзак:</b> оружие, броня, патроны, медицина и вся добыча с дороги, РТ, фарма, подводных ящиков, аирдропов и боёв хранятся вместе. Никаких отдельных карманов и временного рюкзака вылазки. При гибели содержимое рюкзака переходит победителю или теряется по правилам события.\n\n"
             "🎒 <b>4. ВЕРСТАКИ, ЧЕРТЕЖИ И КРАФТ:</b>\n"
             "• <b>Дерево технологий:</b> базовые вещи (лук, стрелы, порох, бинты, деревянный сет, каменная кирка, костяной нож) доступны <b>бесплатно со старта</b> без верстака!\n"
             "• <b>Изучение чертежей:</b> всё продвинутое снаряжение требует постройки Верстака (Т1/Т2/Т3) и изучения чертежа за скрап в меню «🛠 Верстаки базы» ➔ <b>«🔬 Изучение чертежей»</b>:\n"
             "  — <i>Т1 (50 скрапа):</i> Револьвер (75 ⚙️), 9мм (50 ⚙️), Молотов (50 ⚙️), Хазмат (75 ⚙️);\n"
             "  — <i>Т2 (250 скрапа):</i> ПЭшка (175 ⚙️), СМГ (250 ⚙️), Гарпун (150 ⚙️) и стрелы (75 ⚙️), Железная кирка (125 ⚙️), Боевой нож (125 ⚙️), Медшприц (125 ⚙️), Сачель (150 ⚙️);\n"
             "  — <i>Т3 (750 скрапа):</i> АК-47 (750 ⚙️), 5.56 (250 ⚙️), Сет дорожных знаков (350 ⚙️), МВК-броня (750 ⚙️), Ракета (500 ⚙️), С4 (500 ⚙️), Ветряк (300 ⚙️), АКБ (300 ⚙️);\n"
-            "• Изученные чертежи <b>сохраняются навсегда до вайпа</b> и позволяют крафтить предметы в сундук в любом количестве!\n"
-            "• В меню «Инвентарь» оружие, броня, кирки и ножи при надевании <b>забираются из сундука в руки</b> (а не копируются). При гибели вне базы экипированное снаряжение теряется безвозвратно!\n"
-            "• В меню «Инвентарь» ➔ «🎯 Боеприпасы» можно свободно брать и скидывать стрелы, патроны 9mm и 5.56 (вместимость карманов до <b>300 шт.</b> каждого типа). Ствол стреляет только своими патронами!\n\n"
+            "• Изученные чертежи <b>сохраняются навсегда до вайпа</b> и позволяют крафтить предметы прямо в единый рюкзак!\n"
+            "• Оружие и броня автоматически выбираются из единого рюкзака: берётся лучшее доступное оружие с подходящими патронами и броня с максимальной защитой. При смене оружия в бою тратится отдельный ход.\n"
+            "• Все типы патронов, бинты и шприцы находятся в рюкзаке без отдельных лимитов. Бой расходует боеприпасы и медицину непосредственно из него.\n\n"
             "<i>(Продолжение правил — базы, рейды, вертолёт и Зал славы — на странице 2 👇)</i>"
         )
     else:
         return (
             "📜 <b>ПРАВИЛА И РУКОВОДСТВО ОСТРОВА RUST (Часть 2/2):</b>\n\n"
             "🏰 <b>5. БАЗА, ТУРЕЛЬ И РЕЙДЫ:</b>\n"
-            "• Твоя хата защищает сундук. Не забывай <b>заправлять шкаф</b> ресурсами в меню «Моя база», иначе стены сгниют!\n"
+            "• Твоя хата защищает базу. Не забывай <b>заправлять шкаф</b> ресурсами из рюкзака в меню «Моя база», иначе стены сгниют!\n"
             "• Улучшай тир стен: Дерево ➔ Камень ➔ Металл ➔ МВК-бункер.\n"
             "• 🗺 <b>Разведка баз перед рейдом:</b> чужие базы больше не видны в списке рейдов по умолчанию! Чтобы нанести базу врага на карту, отправляйся на <b>⛏ Фарм ресурсов</b> (до 1 ч). Возможность обнаружить дом появляется сразу со старта (<b>10%</b>), а затем каждые 15 минут в поле: 15 мин. — <b>15%</b>, 30 мин. — <b>25%</b>, 45 мин. — <b>40%</b>, 60 мин. — <b>50%</b>. Можно наткнуться и на уже известную базу — тогда ты обновляешь разведданные!\n"
             "• Для рейда разведанных стен нужна взрывчатка (урон по ХП стен: Дерево 250 HP, Камень 500 HP, Металл 1000 HP, МВК 2000 HP). Каждая единица взрывчатки наносит фиксированный урон: С4 — 250 HP, Ракета — 135 HP, Сачель — 38 HP, Молотов — 84 HP (по дереву). Можно рейдить как одним типом взрывчатки, так и комбинировать разные виды!\n"
-            "• 💥 <b>Рейды и онлайн-деф:</b> После закладки взрывчатки у хозяина есть 3 минуты на реакцию. Нажав «Выйти на защиту», защитник вступает в честную дуэль 50/50 у ворот (без бойниц и бонусов стен!). Если побеждает рейдер — база падает и выносится 50% склада (щит на 24ч). Если побеждает защитник — база спасена, а вся потраченная рейдером взрывчатка сгорает безвозвратно!\n"
-            "• 🔫 <b>Автоматическая турель и электричество:</b> чтобы установить турель на базу, теперь необходим полный комплект электричества: сама <b>Турель</b> (дроп с Патрульного вертолёта 🚁), <b>Ветрогенератор</b> (500 МВК + 1000 скрапа на Т3) и <b>Большой аккумулятор</b> (500 МВК + 1000 скрапа на Т3). Турель заправляется до 300 патронами 5.56 (нужно от 50 шт.). При оффлайн-рейде имеет <b>шанс 50%</b> срезать рейдера на подходе (взрывчатка рейдера сгорает, база спасена). Внимание: после успешного отражения рейда турель <b>сгорает на 100%</b> от боевой перегрузки цепи! Если же рейдер успешно разбайтил турель (шанс 50%) — база взрывается, турель разрушается взрывной волной, а рейдер забирает 50% склада!\n"
-            "• 🏭 <b>Большие печи (до 2 шт.):</b> печи для масштабной переплавки (партии по 500 и 1000 ед. руды!). Теперь на базе можно установить до <b>2-х Больших печей</b> одновременно! Каждая плавит независимо (15 мин. на 500 шт., 30 мин. на 1000 шт.) и выдаёт тонны металла, серы и угля. Скрафтить нельзя — добывается только как редкий трофей в Красной комнате Радтауна (по красной карте 🔴)!\n\n"
+            "• 💥 <b>Рейды и онлайн-деф:</b> После закладки взрывчатки у хозяина есть 3 минуты на реакцию. Нажав «Выйти на защиту», защитник вступает в честную дуэль 50/50 у ворот (без бойниц и бонусов стен!). Если побеждает рейдер — база падает, а рюкзак защитника полностью переходит рейдеру (щит на 24ч). Если побеждает защитник — база спасена, а вся потраченная рейдером взрывчатка сгорает безвозвратно!\n"
+            "• 🔫 <b>Автоматическая турель и электричество:</b> чтобы установить турель на базу, теперь необходим полный комплект электричества: сама <b>Турель</b> (дроп с Патрульного вертолёта 🚁), <b>Ветрогенератор</b> (500 МВК + 1000 скрапа на Т3) и <b>Большой аккумулятор</b> (500 МВК + 1000 скрапа на Т3) — все компоненты лежат в рюкзаке до установки. Турель заправляется до 300 патронами 5.56 (нужно от 50 шт.). При оффлайн-рейде имеет <b>шанс 50%</b> срезать рейдера на подходе (взрывчатка рейдера сгорает, база спасена). Внимание: после успешного отражения рейда турель <b>сгорает на 100%</b> от боевой перегрузки цепи! Если рейдер обошёл турель (шанс 50%) — база взрывается, а рейдер забирает 50% рюкзака защитника!\n"
+            "• 🏭 <b>Большие печи (до 2 шт.):</b> печи для масштабной переплавки (партии по 500 и 1000 ед. руды!). Теперь на базе можно установить до <b>2-х Больших печей</b> одновременно! Каждая плавит независимо (15 мин. на 500 шт., 30 мин. на 1000 шт.) и выдаёт тонны металла, серы и угля. Скрафтить нельзя — добывается только как редкий предмет в Красной комнате Радтауна (по красной карте 🔴)!\n\n"
             "🚁 <b>6. ПАТРУЛЬНЫЙ ВЕРТОЛЁТ:</b>\n"
             "• Прилетает на остров каждые 6 часов. Прочность: <b>300 HP</b> (1 HP = 1 патрон 5.56).\n"
             "• Сбить вертолёт можно <b>ТОЛЬКО из АК-47</b> непрерывным зажимом со скоростью ~100 выстр./мин (5 патронов каждые 3 сек).\n"
@@ -3636,7 +3105,7 @@ def build_rules_message(page=1):
             "✈️ <b>7. АИРДРОП:</b>\n"
             "• Самолёт сбрасывает военный контейнер в чат. У игроков есть 3 минуты, чтобы нажать «Бежать на Аирдроп». Если претендентов несколько — происходит королевская битва за дроп!\n\n"
             "🏆 <b>8. ЗАЛ СЛАВЫ И ВАЙПЫ:</b>\n"
-            "• Зарабатывай PTS (очки доминирования) за сбитые вертолёты (+300 PTS), победы в рейдах (+250 PTS), аирдропы (+150 PTS), фраги (+100 PTS), уровень базы и скрап в сундуке!\n"
+            "• Зарабатывай PTS (очки доминирования) за сбитые вертолёты (+300 PTS), победы в рейдах (+250 PTS), аирдропы (+150 PTS), фраги (+100 PTS), уровень базы и скрап в рюкзаке!\n"
             "• Каждый понедельник в 12:00 МСК — вайп острова. Топ-1 игрок навсегда заносится в Зал Славы чемпионов сервера и получает особый титул победителя!"
         )
 
@@ -3792,7 +3261,7 @@ def build_heli_text_and_markup(heli_id, hp, max_hp=300, shooter_name=None, is_sh
         f"🚁 <b>ПАТРУЛЬНЫЙ ВЕРТОЛЁТ НАД ОСТРОВОМ!</b>\n\n"
         f"❤️ Прочность: <b>{hp} / {max_hp} HP</b> {hp_bar}\n"
         f"{status_text}\n\n"
-        f"📦 <b>Трофеи при сбитии (забирает добивший боец):</b>\n"
+        f"📦 <b>Добыча при сбитии (забирает добивший боец):</b>\n"
         f"• ⚙️ Скрап (300-600) | 🔩 МВК (150-250)\n"
         f"• 📦 Патроны 5.56 (100-200) | 🧨 Ракета / C4\n"
         f"• 🔫 Шанс 50% на <b>Автоматическую турель</b> для базы!"
@@ -3901,7 +3370,7 @@ def cmd_water(message):
 def cmd_radtown(message):
     thread_id = getattr(message, 'message_thread_id', None)
     p = get_or_create_player(message.from_user.id, message.from_user.username, message.from_user.first_name)
-    card_used = p["pocket_keycard"]
+    card_used = get_backpack_keycard(uid)
     success, res = start_player_excursion(message.from_user.id, message.chat.id, "radtown", message.from_user.username, message.from_user.first_name)
     if not success:
         if res != "EMERGENCY":
@@ -3963,24 +3432,26 @@ def cmd_heal(message):
         safe_reply(message, "❤️ <b>Ты находишься на базе!</b>\nОтдых у костра полностью восстановил твоё здоровье: <b>100 / 100 HP</b>.")
         return
 
-    # На вылазке — используем шприц или бинт
-    cur_syr = p["pocket_syringes"]
-    cur_band = p["pocket_bandages"]
+    # На вылазке — медицина расходуется из единого постоянного рюкзака.
+    cur_syr = get_backpack_item(uid, "syringe", conn=conn)
+    cur_band = get_backpack_item(uid, "bandage", conn=conn)
     if cur_syr > 0:
         new_hp = min(100, p["hp"] + 35)
-        c.execute("UPDATE players SET hp = ?, pocket_syringes = pocket_syringes - 1 WHERE user_id = ?", (new_hp, uid))
+        add_backpack_item(uid, "syringe", -1, conn=conn)
+        c.execute("UPDATE players SET hp = ? WHERE user_id = ?", (new_hp, uid))
         conn.commit()
         conn.close()
         safe_reply(message, f"💉 <b>Использован медшприц (+35 HP)!</b>\nТекущее здоровье: <b>{new_hp} / 100 HP</b>.")
     elif cur_band > 0:
         new_hp = min(100, p["hp"] + 15)
-        c.execute("UPDATE players SET hp = ?, pocket_bandages = pocket_bandages - 1 WHERE user_id = ?", (new_hp, uid))
+        add_backpack_item(uid, "bandage", -1, conn=conn)
+        c.execute("UPDATE players SET hp = ? WHERE user_id = ?", (new_hp, uid))
         conn.commit()
         conn.close()
         safe_reply(message, f"🩹 <b>Использован бинт (+15 HP)!</b>\nТекущее здоровье: <b>{new_hp} / 100 HP</b>.")
     else:
         conn.close()
-        safe_reply(message, f"❌ <b>В карманах нет медицины!</b> У тебя <b>{p['hp']} / 100 HP</b>. Забери лут и вернись на базу или скрафти бинты.")
+        safe_reply(message, "❌ В едином рюкзаке нет медицины. Вернись на базу или найди/скрафти бинты.")
 
 @bot.message_handler(commands=['craft'])
 def cmd_craft(message):
@@ -4035,7 +3506,7 @@ def cmd_menu(message):
         text = (
             f"🔫 <b>{message.from_user.first_name}</b> на связи на сервере Rust!\n\n"
             "Выбирай вылазку или отправляйся на охоту прямо здесь:\n"
-            "<i>(Личное управление базой, сундуком и инвентарём — строго в личке с ботом)</i>"
+            "<i>(Личное управление базой и рюкзаком — строго в личке с ботом)</i>"
         )
         send_chat_msg(message.chat.id, text, reply_markup=get_group_menu_markup(), thread_id=getattr(message, 'message_thread_id', None))
 
@@ -4059,12 +3530,12 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
 
     if not has_lf:
         conn_lf = database.get_connection()
-        st_lf = get_storage_item(uid, "large_furnace", conn=conn_lf)
+        st_lf = get_backpack_item(uid, "large_furnace", conn=conn_lf)
         conn_lf.close()
         if st_lf > 0:
             text = (
                 "🏭 <b>БОЛЬШАЯ ПЕЧЬ (ГОТОВА К УСТАНОВКЕ)</b>\n\n"
-                f"У тебя в сундуке базы лежит: <b>{st_lf} шт.</b> Большой печи!\n\n"
+                f"У тебя в рюкзаке базы лежит: <b>{st_lf} шт.</b> Большой печи!\n\n"
                 "• Вместимость: огромные партии по <b>500</b> и <b>1000</b> единиц руды.\n"
                 "• Скорость плавки: 1.8 сек. на 1 руду (15 мин. на 500 шт., 30 мин. на 1000 шт.).\n"
                 "• Позволяет одновременно плавить руду в Малой и Большой печи!\n"
@@ -4076,7 +3547,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
             text = (
                 "🏭 <b>БОЛЬШАЯ ПЕЧЬ НЕ НАЙДЕНА</b>\n\n"
                 "Большую печь <b>НЕЛЬЗЯ скрафтить</b> на верстаке!\n"
-                "Её можно добыть исключительно как редкий трофей в <b>Красной комнате Радтауна (по красной карте 🔴)</b>.\n"
+                "Её можно добыть исключительно как редкий предмет в <b>Красной комнате Радтауна (по красной карте 🔴)</b>.\n"
                 "На базе можно установить до <b>2-х Больших печей</b> одновременно!\n\n"
                 "<i>Отправляйся на РТ в костюме Хазмат, активируй красную карту и выбей Большую печь для массовой переплавки!</i>"
             )
@@ -4116,12 +3587,12 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
         else:
             slots_info[s] = {"status": "idle", "left": 0, "data": s_data}
 
-    # Ресурсы на складе
-    ore_m = get_storage_item(uid, "ore_metal")
-    ore_s = get_storage_item(uid, "ore_sulfur")
-    ore_h = get_storage_item(uid, "ore_hqm")
-    wood_cnt = get_storage_item(uid, "wood")
-    st_lf = get_storage_item(uid, "large_furnace")
+    # Ресурсы в рюкзаке
+    ore_m = get_backpack_item(uid, "ore_metal")
+    ore_s = get_backpack_item(uid, "ore_sulfur")
+    ore_h = get_backpack_item(uid, "ore_hqm")
+    wood_cnt = get_backpack_item(uid, "wood")
+    st_lf = get_backpack_item(uid, "large_furnace")
 
     # Формируем текст и меню
     if has_lf == 1:
@@ -4141,15 +3612,15 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
             text = (
                 "🏭 <b>БОЛЬШАЯ ПЕЧЬ: ПЛАВКА ПОЛНОСТЬЮ ЗАВЕРШЕНА!</b>\n\n"
                 f"Готова гигантская партия: <b>{s1['data']['ore_type']} ({s1['data']['ore_in']} шт.)</b> и тонны угля!\n"
-                "Жми кнопку ниже, чтобы забрать ресурсы в сундук базы."
+                "Жми кнопку ниже, чтобы забрать ресурсы в единый рюкзак."
             )
-            markup.add(types.InlineKeyboardButton("📥 Забрать готовую плавку в сундук", callback_data="collect_large_furnace_1"))
+            markup.add(types.InlineKeyboardButton("📥 Забрать готовую плавку в рюкзак", callback_data="collect_large_furnace_1"))
         else:
             text = (
                 "🏭 <b>БОЛЬШАЯ ПЕЧЬ ДЛЯ МАССОВОЙ ПЛАВКИ</b>\n\n"
                 "Вместимость: огромные партии по <b>500</b> и <b>1000</b> единиц руды!\n"
                 "⏱ <i>Скорость плавки: 1.8 сек. на 1 руду (15 мин. на 500 шт., 30 мин. на 1000 шт.)</i>\n\n"
-                f"📦 <b>Твои ресурсы на складе базы:</b>\n"
+                f"📦 <b>Твои ресурсы в едином рюкзаке:</b>\n"
                 f"• 🪵 Дерево: <b>{wood_cnt}</b>\n"
                 f"• 🪨 Жел. руда: <b>{ore_m}</b> | Серная руда: <b>{ore_s}</b> | МВК руда: <b>{ore_h}</b>\n\n"
                 "<b>Выбери загрузку Большой печи:</b>"
@@ -4179,7 +3650,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
                 markup.add(types.InlineKeyboardButton("🦾 МВК: 100 шт. ➔ 30 мин. (-1000 дерева)", callback_data="smelt_lf_1_hqm_100"))
 
         if st_lf > 0:
-            markup.add(types.InlineKeyboardButton(f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)", callback_data="install_large_furnace"))
+            markup.add(types.InlineKeyboardButton(f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)", callback_data="install_large_furnace"))
 
     else:
         # has_lf == 2
@@ -4198,7 +3669,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
 
         ready_slots = [s for s in (1, 2) if slots_info[s]["status"] == "ready"]
         if len(ready_slots) == 2:
-            markup.add(types.InlineKeyboardButton("📥 Забрать со ВСЕХ печей (в сундук)", callback_data="collect_large_furnace_all"))
+            markup.add(types.InlineKeyboardButton("📥 Забрать со ВСЕХ печей (в рюкзак)", callback_data="collect_large_furnace_all"))
         elif len(ready_slots) == 1:
             rs = ready_slots[0]
             markup.add(types.InlineKeyboardButton(f"📥 Забрать из Печи №{rs} ({slots_info[rs]['data']['ore_type']})", callback_data=f"collect_large_furnace_{rs}"))
@@ -4210,7 +3681,7 @@ def show_large_furnace_menu(uid, chat_id, message_id=None):
         idle_slots = [s for s in (1, 2) if slots_info[s]["status"] == "idle"]
         if idle_slots:
             target_slot = idle_slots[0]
-            lines.append(f"📦 <b>Склад базы:</b> 🪵 {wood_cnt} | 🪨 Жел: {ore_m} | Сер: {ore_s} | МВК: {ore_h}\n")
+            lines.append(f"🎒 <b>Ресурсы в рюкзаке:</b> 🪵 {wood_cnt} | 🪨 Жел: {ore_m} | Сер: {ore_s} | МВК: {ore_h}\n")
             lines.append(f"⚡ <b>Загрузить свободную Печь №{target_slot}:</b>")
 
             if ore_m >= 500 and wood_cnt >= 500:
@@ -4257,7 +3728,7 @@ def render_research_menu(uid, selected_tier=None):
     """Отображение стола исследований чертежей (Т1, Т2, Т3)"""
     p = get_or_create_player(uid, "", "")
     wb_lvl = p["workbench_level"]
-    c_scrap = get_storage_item(uid, "scrap")
+    c_scrap = get_backpack_item(uid, "scrap")
     user_bps = database.get_user_blueprints(uid)
     markup = types.InlineKeyboardMarkup(row_width=1)
 
@@ -4273,7 +3744,7 @@ def render_research_menu(uid, selected_tier=None):
         text = (
             f"🔬 <b>СТОЛ ИССЛЕДОВАНИЙ ЧЕРТЕЖЕЙ</b>\n\n"
             f"🛠 Твой верстак: <b>{'Без верстака' if wb_lvl == 0 else f'Уровень {wb_lvl}'}</b>\n"
-            f"⚙️ Скрапа в сундуке базы: <b>{c_scrap} шт.</b>\n\n"
+            f"⚙️ Скрапа в рюкзаке: <b>{c_scrap} шт.</b>\n\n"
             f"<i>Чертежи изучаются за скрап навсегда (до глобального вайпа острова). "
             f"Изучив чертёж, ты сможешь крафтить предмет в любом количестве!</i>\n\n"
             f"<b>Уровни исследований:</b>\n"
@@ -4303,7 +3774,7 @@ def render_research_menu(uid, selected_tier=None):
     text = (
         f"🔬 <b>ИЗУЧЕНИЕ ЧЕРТЕЖЕЙ (ВЕРСТАК Т{selected_tier})</b>\n\n"
         f"🛠 Твой верстак: <b>{'Без верстака' if wb_lvl == 0 else f'Уровень {wb_lvl}'}</b>\n"
-        f"⚙️ Скрапа в сундуке базы: <b>{c_scrap} шт.</b>\n"
+        f"⚙️ Скрапа в рюкзаке: <b>{c_scrap} шт.</b>\n"
         f"Прогресс ветки: <b>{tier_unlocked} / {len(tier_items)}</b>\n\n"
     )
 
@@ -4335,7 +3806,7 @@ def render_craft_ammo_menu(uid):
     wb_lvl = p["workbench_level"]
     user_bps = database.get_user_blueprints(uid)
     text = (
-        f"🧨 <b>КРАФТ ПАТРОНОВ И ПОРОХА (Твой Верстак: Т{wb_lvl})</b>\n\n"
+        f"🧨 <b>КРАФТ ПАТРОНОВ И ПОРОХА ИЗ РЕСУРСОВ РЮКЗАКАА (Твой Верстак: Т{wb_lvl})</b>\n\n"
         "<i>Выбирай разовый крафт (+10 шт.) или жми «⚡ НА ВСЁ», чтобы изготовить максимум за один клик!</i>\n\n"
     )
     markup = types.InlineKeyboardMarkup(row_width=2)
@@ -4350,7 +3821,7 @@ def render_craft_ammo_menu(uid):
         batches_list = []
         for r_k, r_amt in am_info["craft_cost"].items():
             r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-            avail = get_storage_item(uid, r_k)
+            avail = get_backpack_item(uid, r_k)
             cost_parts.append(f"{r_title}: <b>{avail}/{r_amt}</b>")
             batches_list.append(avail // r_amt)
 
@@ -4387,7 +3858,7 @@ def render_craft_ammo_menu(uid):
         elif max_batches == 1:
             markup.add(types.InlineKeyboardButton(f"🔨 {short_name} (+10 шт.)", callback_data=f"do_craft_am_{am_key}"))
         else:
-            markup.add(types.InlineKeyboardButton(f"❌ {short_name} (Мало ресурсов)", callback_data="menu_chest"))
+            markup.add(types.InlineKeyboardButton(f"❌ {short_name} (Мало ресурсов)", callback_data="menu_inventory"))
 
     markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
     return text, markup
@@ -4432,20 +3903,18 @@ def on_callback_query(call):
         if call.data in private_callbacks or call.data.startswith(private_prefixes):
             bot.answer_callback_query(
                 call.id,
-                "🔒 Инвентарь, склад и база доступны только в личке с ботом @rustdlkgame_bot, чтобы не раскрывать твой лут!",
+                "🔒 Инвентарь и база доступны только в личке с ботом @rustdlkgame_bot, чтобы не раскрывать твой лут!",
                 show_alert=True
             )
             return
 
-    # Защита от действий на базе во время вылазок (смена брони/оружия, пополнение карманов, сундук, крафт)
+    # Защита от действий на базе во время вылазок (смена брони/оружия, рюкзак, инструменты и крафт)
     base_only_prefixes = (
         "set_armor_", "set_weapon_", "set_keycard_", "set_pickaxe_", "set_knife_",
         "ammo_take_", "ammo_drop_", "smelt_", "craft_cat_", "do_craft_", "collect_large_",
         "do_learn_bp_", "research_tier_"
     )
     base_only_callbacks = {
-        "restock_ammo", "ammo_management_menu", "restock_meds", "quick_restock",
-        "equip_armor_menu", "equip_weapon_menu", "equip_keycard_menu",
         "equip_tools_menu", "equip_pickaxe_menu", "equip_knife_menu",
         "menu_chest", "menu_furnace", "menu_large_furnace", "install_large_furnace", "collect_large_furnace",
         "menu_craft", "craft_cat_tools", "cabinet_fill", "upgrade_base", "install_turret", "fill_turret_ammo",
@@ -4456,7 +3925,7 @@ def on_callback_query(call):
             try:
                 bot.answer_callback_query(
                     call.id,
-                    "⛔ Ты находишься на вылазке! Смена экипировки, крафт и доступ к сундуку базы возможны только дома.",
+                    "⛔ Ты находишься на вылазке! Экипировка инструментов, крафт и установка базы доступны только дома.",
                     show_alert=True
                 )
             except Exception:
@@ -4468,723 +3937,66 @@ def on_callback_query(call):
         show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
         return
 
-    # Пополнение только патронов
-    if call.data == "restock_ammo":
-        conn = database.get_connection()
-        try:
-            c = conn.cursor()
-            c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
-            p = c.fetchone()
-            
-            ammo_msgs = []
-            cur_arr = p["pocket_arrows"] if "pocket_arrows" in p.keys() else 0
-            need_arr = max(0, 30 - cur_arr)
-            avail_arr = get_storage_item(uid, "ammo_arrows", conn=conn)
-            add_arr = min(need_arr, avail_arr)
-            if add_arr > 0:
-                add_storage_item(uid, "ammo_arrows", -add_arr, conn=conn)
-                c.execute("UPDATE players SET pocket_arrows = pocket_arrows + ? WHERE user_id = ?", (add_arr, uid))
-                ammo_msgs.append(f"стрелы (+{add_arr} шт.)")
-
-            cur_p = p["pocket_pistol_ammo"]
-            need_p = max(0, 60 - cur_p)
-            avail_p = get_storage_item(uid, "ammo_pistol", conn=conn)
-            add_p = min(need_p, avail_p)
-            if add_p > 0:
-                add_storage_item(uid, "ammo_pistol", -add_p, conn=conn)
-                c.execute("UPDATE players SET pocket_pistol_ammo = pocket_pistol_ammo + ? WHERE user_id = ?", (add_p, uid))
-                ammo_msgs.append(f"пистолетные (+{add_p} шт.)")
-                
-            cur_r = p["pocket_rifle_ammo"]
-            need_r = max(0, 60 - cur_r)
-            avail_r = get_storage_item(uid, "ammo_556", conn=conn)
-            add_r = min(need_r, avail_r)
-            if add_r > 0:
-                add_storage_item(uid, "ammo_556", -add_r, conn=conn)
-                c.execute("UPDATE players SET pocket_rifle_ammo = pocket_rifle_ammo + ? WHERE user_id = ?", (add_r, uid))
-                ammo_msgs.append(f"5.56 мм (+{add_r} шт.)")
-                
-            conn.commit()
-            
-            # Проверяем, есть ли боезапас к текущему оружию
-            warn_line = ""
-            w_info = config.WEAPONS.get(p["equipped_weapon"])
-            if w_info:
-                req_t = w_info["ammo_type"]
-                total_r = cur_r + add_r
-                total_p = cur_p + add_p
-                total_arr = cur_arr + add_arr
-                if req_t == "5.56" and total_r == 0:
-                    warn_line = "\n\n⚠️ ВНИМАНИЕ: Для твоего АК-47 нет патронов 5.56 мм на складе! Скрафти их в /craft, иначе в бою пойдёшь на кулаках!"
-                elif req_t == "pistol" and total_p == 0:
-                    warn_line = "\n\n⚠️ ВНИМАНИЕ: Для твоего оружия (ПЭшка/Револьвер/СМГ) нет 9мм патронов на складе! Скрафти их в /craft!"
-                elif req_t == "arrows" and total_arr == 0:
-                    warn_line = "\n\n⚠️ ВНИМАНИЕ: Для твоего лука нет стрел на складе! Скрафти их в /craft!"
-
-            if ammo_msgs:
-                bot.answer_callback_query(call.id, f"🎯 Взяты боеприпасы: {', '.join(ammo_msgs)}!{warn_line}", show_alert=True)
-            else:
-                w_info = config.WEAPONS.get(p["equipped_weapon"])
-                req_t = w_info["ammo_type"] if w_info else None
-                
-                if req_t == "pistol":
-                    if cur_p >= 60:
-                        bot.answer_callback_query(call.id, f"🎯 Твои карманы уже под завязку забиты 9мм патронами ({cur_p} из 60 шт.)! Больше с собой унести нельзя.{warn_line}", show_alert=True)
-                    else:
-                        bot.answer_callback_query(call.id, f"❌ На складе базы закончились 9мм патроны! Скрафти их в /craft.{warn_line}", show_alert=True)
-                elif req_t == "5.56":
-                    if cur_r >= 60:
-                        bot.answer_callback_query(call.id, f"🎯 Твои карманы уже под завязку забиты патронами 5.56 мм ({cur_r} из 60 шт.)! Больше с собой унести нельзя.{warn_line}", show_alert=True)
-                    else:
-                        bot.answer_callback_query(call.id, f"❌ На складе базы закончились патроны 5.56 мм! Скрафти их в /craft.{warn_line}", show_alert=True)
-                elif req_t == "arrows":
-                    if cur_arr >= 30:
-                        bot.answer_callback_query(call.id, f"🎯 Колчан уже полон стрел ({cur_arr} из 30 шт.)! Больше с собой унести нельзя.{warn_line}", show_alert=True)
-                    else:
-                        bot.answer_callback_query(call.id, f"❌ На складе базы закончились стрелы! Скрафти их в /craft.{warn_line}", show_alert=True)
-                else:
-                    if cur_p >= 60 or cur_r >= 60 or cur_arr >= 30:
-                        bot.answer_callback_query(call.id, f"🎯 Карманы уже полны боеприпасов!{warn_line}", show_alert=True)
-                    else:
-                        bot.answer_callback_query(call.id, f"❌ На складе базы нет подходящих патронов или стрел!{warn_line}", show_alert=True)
-        finally:
-            conn.close()
-            
+    # Боеприпасы и медицина не имеют отдельных карманов: они лежат в общем рюкзаке.
+    if (call.data in ("restock_ammo", "ammo_management_menu", "restock_meds", "quick_restock")
+            or call.data.startswith("ammo_take_") or call.data.startswith("ammo_drop_")):
+        bot.answer_callback_query(call.id, "🎒 Боеприпасы и медицина уже хранятся в едином рюкзаке. Скрафченные предметы попадают туда напрямую.", show_alert=True)
         show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
         return
 
-    # Меню управления боеприпасами (Взять / Скинуть патроны с лимитом до 300 шт.)
-    if call.data == "ammo_management_menu":
-        conn = database.get_connection()
-        c = conn.cursor()
-        c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
-        p = c.fetchone()
-        
-        st_arr = get_storage_item(uid, "ammo_arrows", conn=conn)
-        st_h = get_storage_item(uid, "ammo_harpoon", conn=conn)
-        st_p = get_storage_item(uid, "ammo_pistol", conn=conn)
-        st_r = get_storage_item(uid, "ammo_556", conn=conn)
-        conn.close()
-        
-        cur_arr = p["pocket_arrows"] if "pocket_arrows" in p.keys() else 0
-        cur_h = p["pocket_harpoon"] if "pocket_harpoon" in p.keys() else 0
-        cur_p = p["pocket_pistol_ammo"]
-        cur_r = p["pocket_rifle_ammo"]
-        
-        w_info = config.WEAPONS.get(p["equipped_weapon"])
-        w_line = f"🔫 В руках: <b>{w_info['name']}</b> (требуются: <b>{w_info['ammo_name']}</b>)" if w_info else "👊 В руках оружие не экипировано (голые кулаки)"
-        
-        text = (
-            "🎯 <b>УПРАВЛЕНИЕ БОЕПРИПАСАМИ:</b>\n\n"
-            f"{w_line}\n\n"
-            f"<i>Вместимость карманов: до 300 шт. каждого калибра. Нажимай кнопки, чтобы переложить патроны между складом и карманами:</i>\n\n"
-            f"🏹 <b>Стрелы (к Луку):</b>\n"
-            f"• В кармане: <b>{cur_arr} / 300 шт.</b> | На складе: <b>{st_arr} шт.</b>\n\n"
-            f"🔱 <b>Гарпунные стрелы (к Гарпуну):</b>\n"
-            f"• В кармане: <b>{cur_h} / 300 шт.</b> | На складе: <b>{st_h} шт.</b>\n\n"
-            f"🔫 <b>Пистолетные 9мм (к Револьверу / ПЭшке / СМГ):</b>\n"
-            f"• В кармане: <b>{cur_p} / 300 шт.</b> | На складе: <b>{st_p} шт.</b>\n\n"
-            f"🎯 <b>Патроны 5.56 мм (к АК-47 / по Вертолёту):</b>\n"
-            f"• В кармане: <b>{cur_r} / 300 шт.</b> | На складе: <b>{st_r} шт.</b>\n\n"
-            "⚠️ <i>Осторожно: если взять с собой неподходящие патроны или забыть их на базе — в перестрелке придётся драться на кулаках!</i>"
-        )
-        markup = types.InlineKeyboardMarkup(row_width=3)
-        # Стрелы
-        markup.row(
-            types.InlineKeyboardButton("🏹 +50", callback_data="ammo_take_arrows_50"),
-            types.InlineKeyboardButton("🏹 +100", callback_data="ammo_take_arrows_100"),
-            types.InlineKeyboardButton("🏹 Взять всё", callback_data="ammo_take_arrows_all")
-        )
-        markup.row(
-            types.InlineKeyboardButton("🏹 -50", callback_data="ammo_drop_arrows_50"),
-            types.InlineKeyboardButton("🏹 Скинуть все стрелы", callback_data="ammo_drop_arrows_all")
-        )
-        # Гарпунные стрелы
-        markup.row(
-            types.InlineKeyboardButton("🔱 +10", callback_data="ammo_take_harpoon_10"),
-            types.InlineKeyboardButton("🔱 +25", callback_data="ammo_take_harpoon_25"),
-            types.InlineKeyboardButton("🔱 Взять всё", callback_data="ammo_take_harpoon_all")
-        )
-        markup.row(
-            types.InlineKeyboardButton("🔱 -10", callback_data="ammo_drop_harpoon_10"),
-            types.InlineKeyboardButton("🔱 Скинуть все гарпуны", callback_data="ammo_drop_harpoon_all")
-        )
-        # Пистолетные
-        markup.row(
-            types.InlineKeyboardButton("🔫 +50", callback_data="ammo_take_pistol_50"),
-            types.InlineKeyboardButton("🔫 +100", callback_data="ammo_take_pistol_100"),
-            types.InlineKeyboardButton("🔫 Взять всё", callback_data="ammo_take_pistol_all")
-        )
-        markup.row(
-            types.InlineKeyboardButton("🔫 -50", callback_data="ammo_drop_pistol_50"),
-            types.InlineKeyboardButton("🔫 Скинуть все 9мм", callback_data="ammo_drop_pistol_all")
-        )
-        # 5.56
-        markup.row(
-            types.InlineKeyboardButton("🎯 +50", callback_data="ammo_take_rifle_50"),
-            types.InlineKeyboardButton("🎯 +100", callback_data="ammo_take_rifle_100"),
-            types.InlineKeyboardButton("🎯 Взять всё", callback_data="ammo_take_rifle_all")
-        )
-        markup.row(
-            types.InlineKeyboardButton("🎯 -50", callback_data="ammo_drop_rifle_50"),
-            types.InlineKeyboardButton("🎯 Скинуть все 5.56", callback_data="ammo_drop_rifle_all")
-        )
-        markup.row(
-            types.InlineKeyboardButton("🔙 Назад в инвентарь", callback_data="menu_inventory")
-        )
-        safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
-        return
-
-    # Обработка добавления / сброса патронов
-    if call.data.startswith("ammo_take_") or call.data.startswith("ammo_drop_"):
-        parts = call.data.split("_")
-        act = parts[1] # take or drop
-        a_type = parts[2] # arrows, pistol, rifle
-        amt_str = parts[3] # 50, 100, all
-        
-        if a_type == "arrows":
-            res_key = "ammo_arrows"
-            pocket_col = "pocket_arrows"
-        elif a_type == "harpoon":
-            res_key = "ammo_harpoon"
-            pocket_col = "pocket_harpoon"
-        elif a_type == "pistol":
-            res_key = "ammo_pistol"
-            pocket_col = "pocket_pistol_ammo"
-        else:
-            res_key = "ammo_556"
-            pocket_col = "pocket_rifle_ammo"
-        
-        conn = database.get_connection()
-        c = conn.cursor()
-        c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
-        p = c.fetchone()
-        
-        cur_pocket = p[pocket_col] if pocket_col in p.keys() else 0
-        st_avail = get_storage_item(uid, res_key, conn=conn)
-        
-        if act == "take":
-            max_can_take = max(0, 300 - cur_pocket)
-            if max_can_take <= 0:
-                conn.close()
-                bot.answer_callback_query(call.id, "❌ Карман уже полон (максимум 300 шт.)!", show_alert=True)
-                return
-            if st_avail <= 0:
-                conn.close()
-                bot.answer_callback_query(call.id, f"❌ На складе базы нет этих патронов! Скрафти их в /craft.", show_alert=True)
-                return
-            req_amt = max_can_take if amt_str == "all" else min(int(amt_str), max_can_take)
-            actual_take = min(req_amt, st_avail)
-            if actual_take > 0:
-                add_storage_item(uid, res_key, -actual_take, conn=conn)
-                c.execute(f"UPDATE players SET {pocket_col} = {pocket_col} + ? WHERE user_id = ?", (actual_take, uid))
-                conn.commit()
-                bot.answer_callback_query(call.id, f"✅ Взято в карман: +{actual_take} шт.")
-        else: # drop
-            if cur_pocket <= 0:
-                conn.close()
-                bot.answer_callback_query(call.id, "❌ В кармане пусто, нечего скидывать!", show_alert=True)
-                return
-            actual_drop = cur_pocket if amt_str == "all" else min(int(amt_str), cur_pocket)
-            if actual_drop > 0:
-                add_storage_item(uid, res_key, actual_drop, conn=conn)
-                c.execute(f"UPDATE players SET {pocket_col} = {pocket_col} - ? WHERE user_id = ?", (actual_drop, uid))
-                conn.commit()
-                bot.answer_callback_query(call.id, f"✅ Сброшено в сундук: -{actual_drop} шт.")
-        conn.close()
-        
-        # Обновляем меню управления боеприпасами
-        call.data = "ammo_management_menu"
-        on_callback_query(call)
-        return
-
-    # Пополнение медицины
-    if call.data == "restock_meds":
-        conn = database.get_connection()
-        try:
-            c = conn.cursor()
-            c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
-            p = c.fetchone()
-            
-            cur_band = p["pocket_bandages"]
-            need_band = max(0, 2 - cur_band)
-            avail_band = get_storage_item(uid, "bandage", conn=conn)
-            add_band = min(need_band, avail_band)
-            if add_band > 0:
-                add_storage_item(uid, "bandage", -add_band, conn=conn)
-                c.execute("UPDATE players SET pocket_bandages = pocket_bandages + ? WHERE user_id = ?", (add_band, uid))
-                
-            cur_syr = p["pocket_syringes"]
-            need_syr = max(0, 1 - cur_syr)
-            avail_syr = get_storage_item(uid, "syringe", conn=conn)
-            add_syr = min(need_syr, avail_syr)
-            if add_syr > 0:
-                add_storage_item(uid, "syringe", -add_syr, conn=conn)
-                c.execute("UPDATE players SET pocket_syringes = pocket_syringes + ? WHERE user_id = ?", (add_syr, uid))
-                
-            conn.commit()
-            if add_band > 0 or add_syr > 0:
-                bot.answer_callback_query(call.id, f"🩹 Медицина добрана: бинты (+{add_band}), шприцы (+{add_syr})!", show_alert=True)
-            else:
-                bot.answer_callback_query(call.id, "🩹 Карманы уже забиты медициной (макс 2 бинта, 1 шприц)!", show_alert=True)
-        finally:
-            conn.close()
-            
-        show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
-        return
-
-    # Быстрое пополнение всего кармана (патроны + медицина)
-    if call.data == "quick_restock":
-        conn = database.get_connection()
-        try:
-            c = conn.cursor()
-            c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
-            p = c.fetchone()
-            
-            cur_band = p["pocket_bandages"]
-            need_band = max(0, 2 - cur_band)
-            avail_band = get_storage_item(uid, "bandage", conn=conn)
-            add_band = min(need_band, avail_band)
-            if add_band > 0:
-                add_storage_item(uid, "bandage", -add_band, conn=conn)
-                c.execute("UPDATE players SET pocket_bandages = pocket_bandages + ? WHERE user_id = ?", (add_band, uid))
-                
-            cur_syr = p["pocket_syringes"]
-            need_syr = max(0, 1 - cur_syr)
-            avail_syr = get_storage_item(uid, "syringe", conn=conn)
-            add_syr = min(need_syr, avail_syr)
-            if add_syr > 0:
-                add_storage_item(uid, "syringe", -add_syr, conn=conn)
-                c.execute("UPDATE players SET pocket_syringes = pocket_syringes + ? WHERE user_id = ?", (add_syr, uid))
-                
-            ammo_msgs = []
-            cur_arr = p["pocket_arrows"] if "pocket_arrows" in p.keys() else 0
-            need_arr = max(0, 30 - cur_arr)
-            avail_arr = get_storage_item(uid, "ammo_arrows", conn=conn)
-            add_arr = min(need_arr, avail_arr)
-            if add_arr > 0:
-                add_storage_item(uid, "ammo_arrows", -add_arr, conn=conn)
-                c.execute("UPDATE players SET pocket_arrows = pocket_arrows + ? WHERE user_id = ?", (add_arr, uid))
-                ammo_msgs.append(f"стрелы (+{add_arr})")
-
-            cur_p = p["pocket_pistol_ammo"]
-            need_p = max(0, 60 - cur_p)
-            avail_p = get_storage_item(uid, "ammo_pistol", conn=conn)
-            add_p = min(need_p, avail_p)
-            if add_p > 0:
-                add_storage_item(uid, "ammo_pistol", -add_p, conn=conn)
-                c.execute("UPDATE players SET pocket_pistol_ammo = pocket_pistol_ammo + ? WHERE user_id = ?", (add_p, uid))
-                ammo_msgs.append(f"9мм (+{add_p})")
-                
-            cur_r = p["pocket_rifle_ammo"]
-            need_r = max(0, 60 - cur_r)
-            avail_r = get_storage_item(uid, "ammo_556", conn=conn)
-            add_r = min(need_r, avail_r)
-            if add_r > 0:
-                add_storage_item(uid, "ammo_556", -add_r, conn=conn)
-                c.execute("UPDATE players SET pocket_rifle_ammo = pocket_rifle_ammo + ? WHERE user_id = ?", (add_r, uid))
-                ammo_msgs.append(f"5.56 (+{add_r})")
-
-            cur_h = p["pocket_harpoon"] if "pocket_harpoon" in p.keys() else 0
-            need_h = max(0, 30 - cur_h)
-            avail_h = get_storage_item(uid, "ammo_harpoon", conn=conn)
-            add_h = min(need_h, avail_h)
-            if add_h > 0:
-                add_storage_item(uid, "ammo_harpoon", -add_h, conn=conn)
-                c.execute("UPDATE players SET pocket_harpoon = pocket_harpoon + ? WHERE user_id = ?", (add_h, uid))
-                ammo_msgs.append(f"гарпуны (+{add_h})")
-                
-            conn.commit()
-            
-            warn_line = ""
-            w_info = config.WEAPONS.get(p["equipped_weapon"])
-            if w_info:
-                req_t = w_info["ammo_type"]
-                total_r = cur_r + add_r
-                total_p = cur_p + add_p
-                total_arr = cur_arr + add_arr
-                total_h = cur_h + add_h
-                if req_t == "5.56" and total_r == 0:
-                    warn_line = "\n\n⚠️ ВНИМАНИЕ: Для твоего АК-47 нет патронов 5.56 мм! Скрафти их в /craft!"
-                elif req_t == "pistol" and total_p == 0:
-                    warn_line = "\n\n⚠️ ВНИМАНИЕ: Для твоего оружия (ПЭшка/Револьвер/СМГ) нет 9мм патронов! Скрафти их в /craft!"
-                elif req_t == "arrows" and total_arr == 0:
-                    warn_line = "\n\n⚠️ ВНИМАНИЕ: Для твоего лука нет стрел! Скрафти их в /craft!"
-                elif req_t == "harpoon" and total_h == 0:
-                    warn_line = "\n\n⚠️ ВНИМАНИЕ: Для твоего гарпуна нет гарпунных стрел! Скрафти их в /craft!"
-
-            if add_band > 0 or add_syr > 0 or ammo_msgs:
-                ammo_str = f", боеприпасы: {', '.join(ammo_msgs)}" if ammo_msgs else ""
-                bot.answer_callback_query(call.id, f"✅ Снаряжение пополнено: бинты (+{add_band}), шприцы (+{add_syr}){ammo_str}!{warn_line}", show_alert=True)
-            else:
-                bot.answer_callback_query(call.id, f"🎯 Твои карманы уже под завязку полны патронов и медицины!{warn_line}", show_alert=True)
-        finally:
-            conn.close()
-            
-        show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
-        return
-
-    # Использование медицины (бинт / шприц / отдых на базе)
     if call.data == "use_meds":
         conn = database.get_connection()
         try:
             c = conn.cursor()
-            c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
-            p = c.fetchone()
-            if p["hp"] >= 100:
-                bot.answer_callback_query(call.id, "❤️ Твоё здоровье уже 100%!", show_alert=True)
-                show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
+            c.execute("SELECT hp FROM players WHERE user_id = ?", (uid,))
+            p_row = c.fetchone()
+            if not p_row:
                 return
-
-            c.execute("SELECT excursion_type FROM excursions WHERE user_id = ?", (uid,))
+            hp_now = p_row["hp"]
+            if hp_now >= 100:
+                bot.answer_callback_query(call.id, "❤️ Здоровье уже полное!", show_alert=True)
+                return
+            c.execute("SELECT 1 FROM excursions WHERE user_id = ?", (uid,))
             on_ex = c.fetchone()
-
-            # Если игрок находится на базе (не на вылазке) — уют дома и костёр лечат бесплатно до 100 HP
             if not on_ex:
                 c.execute("UPDATE players SET hp = 100 WHERE user_id = ?", (uid,))
                 conn.commit()
-                bot.answer_callback_query(call.id, "❤️ Уют базы и костёр восстановили твоё здоровье до 100 HP!", show_alert=True)
-                show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
-                return
-
-            # Если на вылазке/фарме — тратим шприц или бинт из карманов
-            cur_syr = p["pocket_syringes"]
-            cur_band = p["pocket_bandages"]
-            if cur_syr > 0:
-                new_hp = min(100, p["hp"] + 35)
-                c.execute("UPDATE players SET hp = ?, pocket_syringes = pocket_syringes - 1 WHERE user_id = ?", (new_hp, uid))
-                conn.commit()
-                bot.answer_callback_query(call.id, f"💉 Ты вколол медшприц (+35 HP)! Здоровье: {new_hp}/100 HP", show_alert=True)
-            elif cur_band > 0:
-                new_hp = min(100, p["hp"] + 15)
-                c.execute("UPDATE players SET hp = ?, pocket_bandages = pocket_bandages - 1 WHERE user_id = ?", (new_hp, uid))
-                conn.commit()
-                bot.answer_callback_query(call.id, f"🩹 Ты наложил бинт (+15 HP)! Здоровье: {new_hp}/100 HP", show_alert=True)
+                bot.answer_callback_query(call.id, "❤️ На базе здоровье восстановлено до 100 HP.", show_alert=True)
             else:
-                bot.answer_callback_query(call.id, f"❌ В карманах нет медицины! (HP: {p['hp']}/100). Вернись на базу или скрафти бинты.", show_alert=True)
-                return
+                syr = get_backpack_item(uid, "syringe", conn=conn)
+                band = get_backpack_item(uid, "bandage", conn=conn)
+                if syr > 0:
+                    new_hp = min(100, hp_now + 35)
+                    add_backpack_item(uid, "syringe", -1, conn=conn)
+                    bot.answer_callback_query(call.id, f"💉 Шприц использован (+35 HP). Здоровье: {new_hp}/100.", show_alert=True)
+                elif band > 0:
+                    new_hp = min(100, hp_now + 15)
+                    add_backpack_item(uid, "bandage", -1, conn=conn)
+                    bot.answer_callback_query(call.id, f"🩹 Бинт использован (+15 HP). Здоровье: {new_hp}/100.", show_alert=True)
+                else:
+                    bot.answer_callback_query(call.id, "❌ В рюкзаке нет медицины.", show_alert=True)
+                    return
+                c.execute("UPDATE players SET hp = ? WHERE user_id = ?", (new_hp, uid))
+                conn.commit()
         finally:
             conn.close()
-
         show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
         return
 
-    # Выбор брони
-    if call.data == "equip_armor_menu":
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        for a_key, a_info in config.ARMOR_SETS.items():
-            if a_key == "naked":
-                markup.add(types.InlineKeyboardButton("👕 Голышом (снять броню)", callback_data="set_armor_naked"))
-            else:
-                has_cnt = get_storage_item(uid, a_key)
-                is_equipped = (p["equipped_armor"] == a_key or (p["equipped_armor"] and f"armor_{p['equipped_armor']}" == a_key))
-                if has_cnt > 0 or is_equipped:
-                    active_label = " (Надето)" if is_equipped else f" ({has_cnt} в сундуке)"
-                    markup.add(types.InlineKeyboardButton(f"🛡 {a_info['name']}{active_label}", callback_data=f"set_armor_{a_key}"))
-        markup.add(types.InlineKeyboardButton("🔙 Назад в инвентарь", callback_data="menu_inventory"))
-        safe_edit_message(call, "🛡 <b>Выбери комплект брони для экипировки:</b>", reply_markup=markup, prefer_caption=False)
-        return
-
-    if call.data.startswith("set_armor_"):
-        chosen_armor = call.data.replace("set_armor_", "")
-        conn = database.get_connection()
-        c = conn.cursor()
-        c.execute("SELECT equipped_armor FROM players WHERE user_id = ?", (uid,))
-        p_row = c.fetchone()
-        cur_a = p_row["equipped_armor"] if p_row else "naked"
-
-        if cur_a == chosen_armor:
-            conn.close()
-            bot.answer_callback_query(call.id, "Этот комплект уже надет!")
-            return
-
-        # Если надеваем броню — проверяем наличие на складе и забираем 1 шт
-        if chosen_armor != "naked":
-            c.execute("SELECT count FROM storage WHERE user_id = ? AND item_id = ?", (uid, chosen_armor))
-            st_row = c.fetchone()
-            if not st_row or st_row["count"] <= 0:
-                conn.close()
-                bot.answer_callback_query(call.id, "❌ Этого комплекта больше нет в сундуке базы!", show_alert=True)
-                return
-            add_storage_item(uid, chosen_armor, -1, conn=conn)
-
-        # Если на теле уже была надета броня — возвращаем её в сундук
-        if cur_a and cur_a != "naked":
-            add_storage_item(uid, cur_a, 1, conn=conn)
-
-        c.execute("UPDATE players SET equipped_armor = ? WHERE user_id = ?", (chosen_armor, uid))
-        conn.commit()
-        conn.close()
-        bot.answer_callback_query(call.id, f"✅ Экипирован комплект: {get_armor_info(chosen_armor).get('name', 'Голышом')}!")
+    # Оружие и броня выбираются автоматически из единого рюкзака.
+    if (call.data in ("equip_armor_menu", "equip_weapon_menu", "equip_keycard_menu")
+            or call.data.startswith("set_armor_") or call.data.startswith("set_weapon_")
+            or call.data == "no_card_alert" or call.data.startswith("set_keycard_")):
+        bot.answer_callback_query(call.id, "Экипировка и ключ-карта автоматически выбираются из единого рюкзака.", show_alert=True)
         show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
         return
 
-    # Выбор оружия
-    if call.data == "equip_weapon_menu":
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(types.InlineKeyboardButton("👊 Булыжник и кулаки (убрать оружие)", callback_data="set_weapon_none"))
-        for w_key, w_info in config.WEAPONS.items():
-            has_cnt = get_storage_item(uid, w_key)
-            if has_cnt > 0 or p["equipped_weapon"] == w_key:
-                active_label = " (В руках)" if p["equipped_weapon"] == w_key else f" ({has_cnt} в сундуке)"
-                markup.add(types.InlineKeyboardButton(f"🔫 {w_info['name']}{active_label}", callback_data=f"set_weapon_{w_key}"))
-        markup.add(types.InlineKeyboardButton("🔙 Назад в инвентарь", callback_data="menu_inventory"))
-        safe_edit_message(call, "🔫 <b>Выбери активное оружие:</b>", reply_markup=markup, prefer_caption=False)
-        return
-
-    if call.data.startswith("set_weapon_"):
-        chosen_w = call.data.replace("set_weapon_", "")
-        new_val = None if chosen_w == "none" else chosen_w
-        conn = database.get_connection()
-        c = conn.cursor()
-        c.execute("SELECT equipped_weapon FROM players WHERE user_id = ?", (uid,))
-        p_row = c.fetchone()
-        cur_w = p_row["equipped_weapon"] if p_row else None
-
-        if cur_w == new_val:
-            conn.close()
-            bot.answer_callback_query(call.id, "Это оружие уже в руках!")
-            return
-
-        # Если берём новое оружие в руки — проверяем наличие в сундуке и забираем 1 шт
-        if new_val:
-            c.execute("SELECT count FROM storage WHERE user_id = ? AND item_id = ?", (uid, new_val))
-            st_row = c.fetchone()
-            if not st_row or st_row["count"] <= 0:
-                conn.close()
-                bot.answer_callback_query(call.id, "❌ Этого оружия больше нет в сундуке базы!", show_alert=True)
-                return
-            add_storage_item(uid, new_val, -1, conn=conn)
-
-        # Если в руках уже было оружие — возвращаем его обратно в сундук
-        if cur_w:
-            add_storage_item(uid, cur_w, 1, conn=conn)
-
-        c.execute("UPDATE players SET equipped_weapon = ? WHERE user_id = ?", (new_val, uid))
-        conn.commit()
-        conn.close()
-        w_title = config.WEAPONS.get(new_val, {}).get("name") if new_val else "🪨 Булыжник и кулаки 👊"
-        bot.answer_callback_query(call.id, f"✅ В руки взят: {w_title}!")
+    # Инструменты автоматически выбираются из единого рюкзака.
+    if call.data in ("equip_tools_menu", "equip_pickaxe_menu", "equip_knife_menu") or call.data.startswith(("set_pickaxe_", "set_knife_")):
+        bot.answer_callback_query(call.id, "Инструменты автоматически выбираются из рюкзака.", show_alert=True)
         show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
         return
 
-    # Выбор ключ-карты
-    if call.data == "equip_keycard_menu":
-        p = get_or_create_player(uid, "", "")
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        
-        cards = [
-            ("keycard_green", "🟢 Зелёная карта", "Открывает зелёную комнату РТ (даёт Синюю карту)"),
-            ("keycard_blue", "🔵 Синяя карта", "Открывает синюю комнату РТ (даёт Красную карту и бадики)"),
-            ("keycard_red", "🔴 Красная карта", "Открывает красную комнату РТ (даёт Корпус АК, HQM, C4/ракеты)")
-        ]
-        
-        cur_card = p["pocket_keycard"]
-        
-        for c_key, c_name, c_desc in cards:
-            cnt = get_storage_item(uid, c_key)
-            status = " (В кармане)" if cur_card == c_key else f" ({cnt} шт. в сундуке)"
-            btn_text = f"{c_name}{status}"
-            if cnt > 0 or cur_card == c_key:
-                markup.add(types.InlineKeyboardButton(btn_text, callback_data=f"set_keycard_{c_key}"))
-            else:
-                markup.add(types.InlineKeyboardButton(f"🔒 {c_name} (0 шт в сундуке)", callback_data="no_card_alert"))
-                
-        if cur_card:
-            markup.add(types.InlineKeyboardButton("❌ Выложить карту обратно в сундук", callback_data="set_keycard_none"))
-            
-        markup.add(types.InlineKeyboardButton("🔙 Назад в инвентарь", callback_data="menu_inventory"))
-        
-        cur_title = RES_NAMES.get(cur_card, ('Нет', ''))[0] if cur_card else 'Нет'
-        text = (
-            "💳 <b>ВЫБОР КЛЮЧ-КАРТЫ ДЛЯ РАДТАУНА:</b>\n\n"
-            "В кармане можно носить <b>1 ключ-карту</b>. При походе на РТ в Хазмате карта активирует соответствующую цветную комнату с элитным лутом и расходуется.\n\n"
-            f"Текущая карта в кармане: <b>{cur_title}</b>\n\n"
-            "Выбери карту, чтобы взять её из сундука базы:"
-        )
-        safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
-        return
-
-    if call.data == "no_card_alert":
-        bot.answer_callback_query(call.id, "❌ У тебя нет этой карты в сундуке! Найди её на Дороге или в предыдущей комнате РТ.", show_alert=True)
-        return
-
-    if call.data.startswith("set_keycard_"):
-        target_card = call.data.replace("set_keycard_", "")
-        conn = database.get_connection()
-        try:
-            c = conn.cursor()
-            c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
-            p = c.fetchone()
-            cur_card = p["pocket_keycard"]
-            
-            if target_card == "none":
-                if cur_card:
-                    add_storage_item(uid, cur_card, 1, conn=conn)
-                    c.execute("UPDATE players SET pocket_keycard = NULL WHERE user_id = ?", (uid,))
-                    conn.commit()
-                    bot.answer_callback_query(call.id, "📦 Ключ-карта возвращена в сундук базы!")
-                else:
-                    bot.answer_callback_query(call.id, "В кармане и так нет карты.")
-            else:
-                if cur_card == target_card:
-                    bot.answer_callback_query(call.id, "Эта карта уже лежит у тебя в кармане.")
-                else:
-                    avail = get_storage_item(uid, target_card, conn=conn)
-                    if avail <= 0:
-                        bot.answer_callback_query(call.id, "❌ Этой карты нет на складе!", show_alert=True)
-                        return
-                    if cur_card:
-                        add_storage_item(uid, cur_card, 1, conn=conn)
-                    add_storage_item(uid, target_card, -1, conn=conn)
-                    c.execute("UPDATE players SET pocket_keycard = ? WHERE user_id = ?", (target_card, uid))
-                    conn.commit()
-                    card_title = RES_NAMES.get(target_card, (target_card, ""))[0]
-                    bot.answer_callback_query(call.id, f"✅ В карман положена: {card_title}!", show_alert=True)
-        finally:
-            conn.close()
-            
-        show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
-        return
-
-    # Меню инструментов (Кирка и Нож)
-    if call.data == "equip_tools_menu":
-        p = get_or_create_player(uid, "", "")
-        pick_k = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
-        knife_k = p["equipped_knife"] if "equipped_knife" in p.keys() else None
-        
-        pick_name = config.TOOLS.get(pick_k, {}).get("name", "🪨 Булыжник (базовый)")
-        knife_name = config.TOOLS.get(knife_k, {}).get("name", "👊 Руками / Камнем (базовый)")
-        
-        text = (
-            "🛠 <b>УПРАВЛЕНИЕ ИНСТРУМЕНТАМИ:</b>\n\n"
-            f"⛏ <b>Кирка для фарма:</b> {pick_name}\n"
-            "<i>(Железная кирка удваивает добычу дерева, камня, металла и серы в 2 раза! Внимание: при гибели в поле кирка выпадает охотнику)</i>\n\n"
-            f"🗡 <b>Нож для бочек:</b> {knife_name}\n"
-            "<i>(Нож вскрывает бочки на Дороге с одного удара: +80% скрапа и ТНК, повышенный шанс компонентов и карт)</i>\n\n"
-            "Выбери слот для смены экипировки:"
-        )
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(
-            types.InlineKeyboardButton(f"⛏ Сменить кирку ({pick_name})", callback_data="equip_pickaxe_menu"),
-            types.InlineKeyboardButton(f"🗡 Сменить нож ({knife_name})", callback_data="equip_knife_menu"),
-            types.InlineKeyboardButton("🔙 Назад в инвентарь", callback_data="menu_inventory")
-        )
-        safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
-        return
-
-    # Выбор кирки
-    if call.data == "equip_pickaxe_menu":
-        p = get_or_create_player(uid, "", "")
-        cur_pick = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(types.InlineKeyboardButton("🪨 Булыжник (снять кирку)", callback_data="set_pickaxe_none"))
-        
-        for t_k, t_info in config.TOOLS.items():
-            if t_info["type"] == "pickaxe":
-                has_cnt = get_storage_item(uid, t_k)
-                if has_cnt > 0 or cur_pick == t_k:
-                    active_label = " (В руках)" if cur_pick == t_k else f" ({has_cnt} в сундуке)"
-                    markup.add(types.InlineKeyboardButton(f"{t_info['name']}{active_label}", callback_data=f"set_pickaxe_{t_k}"))
-        markup.add(
-            types.InlineKeyboardButton("🔨 Скрафтить кирку в Верстаке", callback_data="craft_cat_tools"),
-            types.InlineKeyboardButton("🔙 Назад к инструментам", callback_data="equip_tools_menu")
-        )
-        safe_edit_message(call, "⛏ <b>Выбери кирку для похода на фарм:</b>", reply_markup=markup, prefer_caption=False)
-        return
-
-    if call.data.startswith("set_pickaxe_"):
-        chosen_p = call.data.replace("set_pickaxe_", "")
-        new_val = None if chosen_p == "none" else chosen_p
-        conn = database.get_connection()
-        c = conn.cursor()
-        c.execute("SELECT equipped_pickaxe FROM players WHERE user_id = ?", (uid,))
-        p_row = c.fetchone()
-        cur_p = p_row["equipped_pickaxe"] if (p_row and "equipped_pickaxe" in p_row.keys()) else None
-
-        if cur_p == new_val:
-            conn.close()
-            bot.answer_callback_query(call.id, "Эта кирка уже в руках!")
-            return
-
-        # Если берём новую кирку — проверяем наличие на складе и забираем 1 шт
-        if new_val:
-            c.execute("SELECT count FROM storage WHERE user_id = ? AND item_id = ?", (uid, new_val))
-            st_row = c.fetchone()
-            if not st_row or st_row["count"] <= 0:
-                conn.close()
-                bot.answer_callback_query(call.id, "❌ Этой кирки больше нет в сундуке базы!", show_alert=True)
-                return
-            add_storage_item(uid, new_val, -1, conn=conn)
-
-        # Если в руках уже была кирка — возвращаем её в сундук базы
-        if cur_p:
-            add_storage_item(uid, cur_p, 1, conn=conn)
-
-        c.execute("UPDATE players SET equipped_pickaxe = ? WHERE user_id = ?", (new_val, uid))
-        conn.commit()
-        conn.close()
-        p_title = config.TOOLS.get(new_val, {}).get("name") if new_val else "🪨 Булыжник"
-        bot.answer_callback_query(call.id, f"✅ В руки взята: {p_title}!")
-        show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
-        return
-
-    # Выбор ножа
-    if call.data == "equip_knife_menu":
-        p = get_or_create_player(uid, "", "")
-        cur_knife = p["equipped_knife"] if "equipped_knife" in p.keys() else None
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(types.InlineKeyboardButton("👊 Руками / Камнем (снять нож)", callback_data="set_knife_none"))
-        
-        for t_k, t_info in config.TOOLS.items():
-            if t_info["type"] == "knife":
-                has_cnt = get_storage_item(uid, t_k)
-                if has_cnt > 0 or cur_knife == t_k:
-                    active_label = " (В руках)" if cur_knife == t_k else f" ({has_cnt} в сундуке)"
-                    markup.add(types.InlineKeyboardButton(f"{t_info['name']}{active_label}", callback_data=f"set_knife_{t_k}"))
-        markup.add(
-            types.InlineKeyboardButton("🔨 Скрафтить нож в Верстаке", callback_data="craft_cat_tools"),
-            types.InlineKeyboardButton("🔙 Назад к инструментам", callback_data="equip_tools_menu")
-        )
-        safe_edit_message(call, "🗡 <b>Выбери нож для бочек на Дороге:</b>", reply_markup=markup, prefer_caption=False)
-        return
-
-    if call.data.startswith("set_knife_"):
-        chosen_k = call.data.replace("set_knife_", "")
-        new_val = None if chosen_k == "none" else chosen_k
-        conn = database.get_connection()
-        c = conn.cursor()
-        c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-        p_row = c.fetchone()
-        cur_k = p_row["equipped_knife"] if (p_row and "equipped_knife" in p_row.keys()) else None
-
-        if cur_k == new_val:
-            conn.close()
-            bot.answer_callback_query(call.id, "Этот нож уже выбран!")
-            return
-
-        # Если берём новый нож — проверяем наличие на складе и забираем 1 шт
-        if new_val:
-            c.execute("SELECT count FROM storage WHERE user_id = ? AND item_id = ?", (uid, new_val))
-            st_row = c.fetchone()
-            if not st_row or st_row["count"] <= 0:
-                conn.close()
-                bot.answer_callback_query(call.id, "❌ Этого ножа больше нет в сундуке базы!", show_alert=True)
-                return
-            add_storage_item(uid, new_val, -1, conn=conn)
-
-        # Если в руках уже был нож — возвращаем его в сундук базы
-        if cur_k:
-            add_storage_item(uid, cur_k, 1, conn=conn)
-
-        c.execute("UPDATE players SET equipped_knife = ? WHERE user_id = ?", (new_val, uid))
-        conn.commit()
-        conn.close()
-        k_title = config.TOOLS.get(new_val, {}).get("name") if new_val else "👊 Руками"
-        bot.answer_callback_query(call.id, f"✅ Для бочек выбран: {k_title}!")
-        show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
-        return
-    
     # 1. Возврат в главное меню
     if call.data == "menu_main":
         if call.message.chat.type != "private":
@@ -5192,7 +4004,7 @@ def on_callback_query(call):
                 call,
                 f"🔫 <b>{p['first_name']}</b> на связи на сервере Rust!\n\n"
                 "Выбирай вылазку или отправляйся на охоту прямо здесь.\n"
-                "<i>(Управление базой, сундуком и инвентарём — строго в личке с ботом)</i>",
+                "<i>(Управление базой и рюкзаком — строго в личке с ботом)</i>",
                 reply_markup=get_group_menu_markup(),
                 prefer_caption=False
             )
@@ -5358,7 +4170,7 @@ def on_callback_query(call):
             conn.close()
             return
 
-        if p["equipped_weapon"] != "ak47":
+        if get_backpack_item(uid, "ak47", conn=conn) <= 0:
             conn.close()
             bot.answer_callback_query(
                 call.id, 
@@ -5367,12 +4179,12 @@ def on_callback_query(call):
             )
             return
 
-        pocket_rifle = p["pocket_rifle_ammo"]
-        if pocket_rifle <= 0:
+        backpack_rifle = get_backpack_item(uid, "ammo_556", conn=conn)
+        if backpack_rifle <= 0:
             conn.close()
             bot.answer_callback_query(
                 call.id, 
-                "❌ У тебя нет винтовочных патронов 5.56 в инвентаре! Возьми их из сундука базы («Инвентарь» ➔ «Боеприпасы»).", 
+                "❌ У тебя нет винтовочных патронов 5.56 в инвентаре! Найди их в рюкзаке или скрафти в меню крафта.", 
                 show_alert=True
             )
             return
@@ -5588,8 +4400,8 @@ def on_callback_query(call):
             duration = config.EXCURSIONS["farm"]["duration"]
             finish_time = now + duration
             c.execute("""
-            INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack, last_scout_checkpoint)
-            VALUES (?, 'farm', NULL, ?, ?, ?, ?, '{}', 0)
+            INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, last_scout_checkpoint)
+            VALUES (?, 'farm', NULL, ?, ?, ?, ?, 0)
             """, (uid, now, finish_time, call.message.chat.id, call.message.message_id))
             conn.commit()
 
@@ -5647,14 +4459,11 @@ def on_callback_query(call):
             return
         
         p = get_or_create_player(uid, "", "")
-        pick_k = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
+        pick_k = get_backpack_tool(uid, "pickaxe")
         elapsed = int(now - row["start_time"])
         mins = elapsed // 60
         secs = elapsed % 60
         loot = game_logic.calculate_farm_loot(elapsed, pickaxe_key=pick_k) or {}
-        bp = get_excursion_backpack(uid)
-        for k, v in bp.items():
-            loot[k] = loot.get(k, 0) + v
         if not loot:
             loot_str = "<i>Рюкзак пока пуст (фарм только начался, нужно хотя бы 10 сек)...</i>"
         else:
@@ -5673,10 +4482,10 @@ def on_callback_query(call):
             scout_status = "🔭 <i>Онлайн-разведка баз: все 4/4 онлайн-проверки пройдены!</i>"
 
         text = (
-            f"🎒 <b>Твой походный рюкзак (в поле: {mins} мин. {secs} сек.):</b>{pick_note}\n\n"
+            f"⛏ <b>Текущая добыча фарма (в поле: {mins} мин. {secs} сек.):</b>{pick_note}\n\n"
             f"{loot_str}\n\n"
             f"{scout_status}\n\n"
-            "⚠️ <i>Опасность растёт с каждой минутой! На тебя могут устроить засаду (экипированную кирку могут отобрать). Жми кнопку ниже, чтобы зафиксировать лут и сбежать в хату:</i>"
+            "⚠️ <i>Добыча будет добавлена в единый рюкзак при эвакуации. Опасность растёт с каждой минутой: на тебя могут устроить засаду и отобрать кирку.</i>"
         )
         markup = types.InlineKeyboardMarkup(row_width=1)
         markup.add(
@@ -5698,14 +4507,11 @@ def on_callback_query(call):
             return
             
         p = get_or_create_player(uid, "", "")
-        pick_k = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
+        pick_k = get_backpack_tool(uid, "pickaxe")
         elapsed = int(now - row["start_time"])
         mins = elapsed // 60
         secs = elapsed % 60
         loot = game_logic.calculate_farm_loot(elapsed, pickaxe_key=pick_k) or {}
-        bp = get_excursion_backpack(uid)
-        for k, v in bp.items():
-            loot[k] = loot.get(k, 0) + v
         
         # Удаляем активный фарм и восстанавливаем здоровье на базе
         c.execute("DELETE FROM excursions WHERE user_id = ?", (uid,))
@@ -5730,10 +4536,7 @@ def on_callback_query(call):
             
         loot_desc = []
         for item_id, count in loot.items():
-            c.execute("""
-            INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-            ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-            """, (uid, item_id, count, count))
+            add_backpack_item(uid, item_id, count, conn=conn)
             info = RES_NAMES.get(item_id, (item_id, ""))
             loot_desc.append(f"• {info[0]}: <b>+{count}</b> {info[1]}")
             
@@ -5758,15 +4561,15 @@ def on_callback_query(call):
             f"⏱ Время фарма в поле: <b>{mins} мин. {secs} сек.</b>\n"
             f"❤️ Здоровье полностью восстановилось: <b>100 / 100 HP</b> (в тепле у костра)!\n"
             f"{pick_boost_msg}\n"
-            f"<b>Сгружено в сундук базы:</b>\n"
+            f"<b>Добавлено в постоянный рюкзак:</b>\n"
             + "\n".join(loot_desc) + "\n\n"
             f"{scout_report}\n\n"
-            "<i>Ни один охотник не успел выследить тебя! Все ресурсы в безопасности в твоём сундуке.</i>"
+            "<i>Ни один охотник не успел выследить тебя! Вся добыча сохранена в едином рюкзаке.</i>"
         )
         markup = types.InlineKeyboardMarkup(row_width=2)
         markup.add(
             types.InlineKeyboardButton("⛏ Фармить ещё", callback_data="menu_excursions"),
-            types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_chest"),
+            types.InlineKeyboardButton("📦 Открыть рюкзак", callback_data="menu_inventory"),
             types.InlineKeyboardButton("🏰 Моя база", callback_data="menu_base")
         )
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=True)
@@ -5820,7 +4623,7 @@ def on_callback_query(call):
             conn.close()
             return
 
-        if p["equipped_armor"] != "hazmat":
+        if get_backpack_armor(uid, conn=conn, require_hazmat=True) != "hazmat":
             conn.close()
             try:
                 bot.answer_callback_query(call.id)
@@ -5829,22 +4632,20 @@ def on_callback_query(call):
             start_radtown_emergency(uid, call.message.chat.id, call.message.message_id, call=call)
             return
             
-        card_used = p["pocket_keycard"]
+        card_used = get_backpack_keycard(uid, conn=conn)
         if card_used:
-            c.execute("UPDATE players SET pocket_keycard = NULL WHERE user_id = ?", (uid,))
+            add_backpack_item(uid, card_used, -1, conn=conn)
             
-        c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-        pk_row = c.fetchone()
-        equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
+        equipped_k = get_backpack_tool(uid, "knife", conn=conn)
         initial_loot = game_logic.roll_excursion_loot("radtown", card_used, has_knife=equipped_k)
-        bp_json = json.dumps(initial_loot, ensure_ascii=False)
+        add_backpack_items(uid, initial_loot, conn=conn)
 
         duration = config.EXCURSIONS["radtown"]["duration"]
         finish_time = now + duration
         c.execute("""
-        INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id, backpack)
-        VALUES (?, 'radtown', ?, ?, ?, ?, ?, ?)
-        """, (uid, card_used, now, finish_time, call.message.chat.id, call.message.message_id, bp_json))
+        INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
+        VALUES (?, 'radtown', ?, ?, ?, ?, ?)
+        """, (uid, card_used, now, finish_time, call.message.chat.id, call.message.message_id))
         conn.commit()
         conn.close()
         
@@ -5889,7 +4690,7 @@ def on_callback_query(call):
         c.execute("DELETE FROM rad_emergencies WHERE user_id = ?", (uid,))
         c.execute("DELETE FROM excursions WHERE user_id = ?", (uid,))
         if card_lost:
-            c.execute("UPDATE players SET pocket_keycard = NULL WHERE user_id = ?", (uid,))
+            add_backpack_item(uid, card_lost, -1, conn=conn)
         c.execute("UPDATE players SET hp = 100 WHERE user_id = ?", (uid,))
         conn.commit()
         conn.close()
@@ -5899,7 +4700,7 @@ def on_callback_query(call):
         except Exception:
             pass
         
-        card_msg = f"\n\n💳 <b>Потеря:</b> В паническом бегстве ты выронил и потерял <b>{RES_NAMES.get(card_lost, (card_lost, ''))[0]}</b>!" if card_lost else "\n\n<i>К счастью, ценных ключ-карт в кармане не было.</i>"
+        card_msg = f"\n\n💳 <b>Потеря:</b> В паническом бегстве ты выронил и потерял <b>{RES_NAMES.get(card_lost, (card_lost, ''))[0]}</b>!" if card_lost else "\n\n<i>К счастью, ценных ключ-карт в рюкзаке не было.</i>"
         safe_text = (
             f"🏃‍♂️ <b>ТЫ ЕДВА УСПЕЛ СПАСТИСЬ ОТ РАДИАЦИИ!</b>\n\n"
             f"Кашляя кровью и задыхаясь, ты на последних секундах выбежал из ядовитой зоны РТ обратно на базу.{card_msg}\n\n"
@@ -5923,17 +4724,17 @@ def on_callback_query(call):
                     pass
         return
 
-    # 6. Меню склада
+    # 6. Меню рюкзака
     if call.data == "menu_chest":
         conn = database.get_connection()
         c = conn.cursor()
-        c.execute("SELECT item_id, count FROM storage WHERE user_id = ? AND count > 0", (uid,))
+        c.execute("SELECT item_id, count FROM backpack WHERE user_id = ? AND count > 0", (uid,))
         rows = c.fetchall()
         conn.close()
         
-        text = f"📦 <b>Склад (Сундук) базы игрока {p['first_name']}:</b>\n\n"
+        text = f"📦 <b>Единый рюкзак игрока {p['first_name']}:</b>\n\n"
         if not rows:
-            text += "<i>Сундук абсолютно пуст... Пора отправиться на вылазку и нафармить ресурсов!</i>"
+            text += "<i>Все предметы и ресурсы хранятся в едином рюкзаке.</i>"
         else:
             for r in rows:
                 info = RES_NAMES.get(r["item_id"], (r["item_id"], ""))
@@ -5941,9 +4742,9 @@ def on_callback_query(call):
                 
         markup = types.InlineKeyboardMarkup(row_width=2)
         has_turret = p["has_turret"] if "has_turret" in p.keys() else 0
-        st_turrets = get_storage_item(uid, "turret")
-        st_wm = get_storage_item(uid, "windmill")
-        st_bat = get_storage_item(uid, "battery")
+        st_turrets = get_backpack_item(uid, "turret")
+        st_wm = get_backpack_item(uid, "windmill")
+        st_bat = get_backpack_item(uid, "battery")
         if not has_turret and (st_turrets > 0 or st_wm > 0 or st_bat > 0):
             if st_turrets > 0 and st_wm > 0 and st_bat > 0:
                 markup.add(types.InlineKeyboardButton("⚡ Смонтировать авто-турель на базу", callback_data="install_turret"))
@@ -5951,9 +4752,9 @@ def on_callback_query(call):
                 markup.add(types.InlineKeyboardButton("⚡ Монтаж турели (Требуется ветряк + АКБ)", callback_data="install_turret"))
 
         has_lf = p["has_large_furnace"] if "has_large_furnace" in p.keys() else 0
-        st_lf = get_storage_item(uid, "large_furnace")
+        st_lf = get_backpack_item(uid, "large_furnace")
         if has_lf < 2 and st_lf > 0:
-            btn_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в сундуке)"
+            btn_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в рюкзаке)"
             markup.add(types.InlineKeyboardButton(btn_txt, callback_data="install_large_furnace"))
 
         markup.add(
@@ -5976,15 +4777,15 @@ def on_callback_query(call):
         res_name = tier_info["upkeep_res"]
         max_res = tier_info["max_cabinet_res"]
         
-        # Сколько есть на складе
-        available = get_storage_item(uid, res_name)
+        # Сколько есть в рюкзаке
+        available = get_backpack_item(uid, res_name)
         if available <= 0:
-            bot.answer_callback_query(call.id, f"❌ На складе нет ресурса {res_name} для заправки шкафа! Иди на фарм.", show_alert=True)
+            bot.answer_callback_query(call.id, f"❌ В рюкзаке нет ресурса {res_name} для заправки шкафа! Отправляйся за добычей.", show_alert=True)
             return
             
         to_add = min(available, max_res)
-        # Списываем со склада
-        add_storage_item(uid, res_name, -to_add)
+        # Списываем из рюкзака
+        add_backpack_item(uid, res_name, -to_add)
         
         # Начисляем время (макс 24ч для дерева/камня/железа, 48ч для МВК)
         hours_added = to_add / tier_info["upkeep_rate_per_hour"]
@@ -6020,7 +4821,7 @@ def on_callback_query(call):
         has_all = True
         cost_lines = []
         for res_k, res_amt in cost.items():
-            avail = get_storage_item(uid, res_k)
+            avail = get_backpack_item(uid, res_k)
             r_title = RES_NAMES.get(res_k, (res_k, ""))[0]
             status_icon = "✅" if avail >= res_amt else "❌"
             cost_lines.append(f"• {status_icon} {r_title}: <b>{avail} / {res_amt}</b>")
@@ -6029,9 +4830,9 @@ def on_callback_query(call):
                 
         text = (
             f"⬆️ <b>УЛУЧШЕНИЕ БАЗЫ: {config.BASE_TIERS[cur_tier]['name']} ➔ {next_info['name']}</b>\n\n"
-            f"<b>Требуемые ресурсы в сундуке:</b>\n" + "\n".join(cost_lines) + "\n\n"
+            f"<b>Требуемые ресурсы в рюкзаке:</b>\n" + "\n".join(cost_lines) + "\n\n"
             f"<b>Преимущества {next_info['name']}:</b>\n"
-            f"• Вместимость сундука: до <b>{next_info['chest_limits']['res']}</b> ед. ресурсов\n"
+            f"• Ресурсы и предметы хранятся в едином рюкзаке без отдельного лимита\n"
             f"• Вместимость шкафа: <b>{next_info['max_cabinet_hours']} ч.</b> ({next_info['max_cabinet_res']} {next_info['upkeep_res']})\n"
             f"• Стойкость к рейдам: вскрывается только через {next_info['raid_item']} ({next_info['raid_count']} шт.)"
         )
@@ -6051,11 +4852,11 @@ def on_callback_query(call):
             return
         cost = target_info["upgrade_cost"]
         for res_k, res_amt in cost.items():
-            if get_storage_item(uid, res_k) < res_amt:
+            if get_backpack_item(uid, res_k) < res_amt:
                 bot.answer_callback_query(call.id, f"❌ Недостаточно {res_k}!", show_alert=True)
                 return
         for res_k, res_amt in cost.items():
-            add_storage_item(uid, res_k, -res_amt)
+            add_backpack_item(uid, res_k, -res_amt)
             
         conn = database.get_connection()
         c = conn.cursor()
@@ -6083,9 +4884,9 @@ def on_callback_query(call):
                 pass
             return
             
-        st_t = get_storage_item(uid, "turret", conn=conn)
-        st_wm = get_storage_item(uid, "windmill", conn=conn)
-        st_bat = get_storage_item(uid, "battery", conn=conn)
+        st_t = get_backpack_item(uid, "turret", conn=conn)
+        st_wm = get_backpack_item(uid, "windmill", conn=conn)
+        st_bat = get_backpack_item(uid, "battery", conn=conn)
         
         missing = []
         if st_t <= 0:
@@ -6101,16 +4902,16 @@ def on_callback_query(call):
             try:
                 bot.answer_callback_query(
                     call.id,
-                    f"❌ Не хватает компонентов для питания турели!\n\nДля подключения требуются ВСЕ 3 компонента на складе:\n{missing_text}\n\nСкрафти электрику в меню «🔨 Крафт» ➔ «⚡ Электрика»!",
+                    f"❌ Не хватает компонентов для питания турели!\n\nДля подключения требуются ВСЕ 3 компонента в рюкзаке:\n{missing_text}\n\nСкрафти электрику в меню «🔨 Крафт» ➔ «⚡ Электрика»!",
                     show_alert=True
                 )
             except Exception:
                 pass
             return
             
-        add_storage_item(uid, "turret", -1, conn=conn)
-        add_storage_item(uid, "windmill", -1, conn=conn)
-        add_storage_item(uid, "battery", -1, conn=conn)
+        add_backpack_item(uid, "turret", -1, conn=conn)
+        add_backpack_item(uid, "windmill", -1, conn=conn)
+        add_backpack_item(uid, "battery", -1, conn=conn)
         c.execute("UPDATE players SET has_turret = 1, turret_ammo = 0 WHERE user_id = ?", (uid,))
         conn.commit()
         conn.close()
@@ -6151,23 +4952,17 @@ def on_callback_query(call):
                 pass
             return
             
-        avail_556 = get_storage_item(uid, "ammo_556", conn=conn) + get_storage_item(uid, "rifle_ammo", conn=conn)
+        avail_556 = get_backpack_item(uid, "ammo_556", conn=conn)
         if avail_556 <= 0:
             conn.close()
             try:
-                bot.answer_callback_query(call.id, "❌ На складе базы нет патронов 5.56 мм! Скрафти их в /craft.", show_alert=True)
+                bot.answer_callback_query(call.id, "❌ В рюкзаке нет патронов 5.56 мм! Скрафти их в /craft.", show_alert=True)
             except Exception:
                 pass
             return
-            
+
         actual_add = min(need_ammo, avail_556)
-        st_556 = get_storage_item(uid, "ammo_556", conn=conn)
-        from_556 = min(actual_add, st_556)
-        from_legacy = actual_add - from_556
-        if from_556 > 0:
-            add_storage_item(uid, "ammo_556", -from_556, conn=conn)
-        if from_legacy > 0:
-            add_storage_item(uid, "rifle_ammo", -from_legacy, conn=conn)
+        add_backpack_item(uid, "ammo_556", -actual_add, conn=conn)
         c.execute("UPDATE players SET turret_ammo = turret_ammo + ? WHERE user_id = ?", (actual_add, uid))
         conn.commit()
         conn.close()
@@ -6186,9 +4981,9 @@ def on_callback_query(call):
         text = f"🛠 <b>ВЕРСТАКИ И ИССЛЕДОВАНИЯ</b>\n\nТекущий уровень верстака: <b>{wb_lvl}</b>\n\n"
         
         if wb_lvl == 0:
-            c_scrap = get_storage_item(uid, "scrap")
-            c_wood = get_storage_item(uid, "wood")
-            c_metal = get_storage_item(uid, "metal")
+            c_scrap = get_backpack_item(uid, "scrap")
+            c_wood = get_backpack_item(uid, "wood")
+            c_metal = get_backpack_item(uid, "metal")
             has_all = (c_scrap >= 50 and c_wood >= 300 and c_metal >= 100)
             
             text += (
@@ -6204,9 +4999,9 @@ def on_callback_query(call):
             else:
                 markup.add(types.InlineKeyboardButton("⛏ Пойти фармить ресурсы", callback_data="menu_excursions"))
         elif wb_lvl == 1:
-            c_scrap = get_storage_item(uid, "scrap")
-            c_metal = get_storage_item(uid, "metal")
-            c_hqm = get_storage_item(uid, "hqm")
+            c_scrap = get_backpack_item(uid, "scrap")
+            c_metal = get_backpack_item(uid, "metal")
+            c_hqm = get_backpack_item(uid, "hqm")
             has_all = (c_scrap >= 250 and c_metal >= 500 and c_hqm >= 15)
             
             text += (
@@ -6222,9 +5017,9 @@ def on_callback_query(call):
             else:
                 markup.add(types.InlineKeyboardButton("⛏ Пойти фармить ресурсы", callback_data="menu_excursions"))
         elif wb_lvl == 2:
-            c_scrap = get_storage_item(uid, "scrap")
-            c_metal = get_storage_item(uid, "metal")
-            c_hqm = get_storage_item(uid, "hqm")
+            c_scrap = get_backpack_item(uid, "scrap")
+            c_metal = get_backpack_item(uid, "metal")
+            c_hqm = get_backpack_item(uid, "hqm")
             has_all = (c_scrap >= 750 and c_metal >= 1000 and c_hqm >= 50)
             
             text += (
@@ -6257,11 +5052,11 @@ def on_callback_query(call):
         }[target_lvl]
         
         for k, v in reqs.items():
-            if get_storage_item(uid, k) < v:
+            if get_backpack_item(uid, k) < v:
                 bot.answer_callback_query(call.id, f"❌ Не хватает ресурса {k}!", show_alert=True)
                 return
         for k, v in reqs.items():
-            add_storage_item(uid, k, -v)
+            add_backpack_item(uid, k, -v)
             
         conn = database.get_connection()
         c = conn.cursor()
@@ -6289,9 +5084,9 @@ def on_callback_query(call):
         markup = types.InlineKeyboardMarkup(row_width=1)
         
         if not p["has_furnace"]:
-            c_stone = get_storage_item(uid, "stone")
-            c_wood = get_storage_item(uid, "wood")
-            c_fuel = get_storage_item(uid, "fuel")
+            c_stone = get_backpack_item(uid, "stone")
+            c_wood = get_backpack_item(uid, "wood")
+            c_fuel = get_backpack_item(uid, "fuel")
             has_all = (c_stone >= 200 and c_wood >= 100 and c_fuel >= 50)
             
             text = (
@@ -6327,12 +5122,12 @@ def on_callback_query(call):
                     markup.add(types.InlineKeyboardButton("🔄 Обновить статус печи", callback_data="menu_furnace"))
                 else:
                     text += "✅ <b>Плавка завершена!</b> Чистый металл/сера и уголь готовы."
-                    markup.add(types.InlineKeyboardButton("📥 Забрать готовую плавку в сундук", callback_data="collect_furnace"))
+                    markup.add(types.InlineKeyboardButton("📥 Забрать готовую плавку в рюкзак", callback_data="collect_furnace"))
             else:
-                ore_m = get_storage_item(uid, "ore_metal")
-                ore_s = get_storage_item(uid, "ore_sulfur")
-                ore_h = get_storage_item(uid, "ore_hqm")
-                wood_cnt = get_storage_item(uid, "wood")
+                ore_m = get_backpack_item(uid, "ore_metal")
+                ore_s = get_backpack_item(uid, "ore_sulfur")
+                ore_h = get_backpack_item(uid, "ore_hqm")
+                wood_cnt = get_backpack_item(uid, "wood")
 
                 def format_smelt_time(secs):
                     if secs < 60:
@@ -6357,7 +5152,7 @@ def on_callback_query(call):
                 text += (
                     "Вместимость печи увеличена: <b>до 200 единиц</b> за одну загрузку!\n"
                     "⏱ <i>Скорость плавки: 1.2 сек. на 1 руду (1:1 с деревом). Например: 45 руды = 54 сек, 200 руды = 4 мин.</i>\n\n"
-                    f"📦 <b>Твои запасы на складе:</b>\n"
+                    f"📦 <b>Твои запасы в рюкзаке:</b>\n"
                     f"• 🪵 Дерево: <b>{wood_cnt}</b>\n"
                     f"• 🪨 Жел. руда: <b>{ore_m}</b> | Серная руда: <b>{ore_s}</b> | МВК руда: <b>{ore_h}</b>\n\n"
                     "<b>Выбери загрузку печи:</b>"
@@ -6398,10 +5193,10 @@ def on_callback_query(call):
                 markup.add(types.InlineKeyboardButton(btn_txt, callback_data="menu_large_furnace"))
             if has_lf < 2:
                 conn_lf = database.get_connection()
-                st_lf = get_storage_item(uid, "large_furnace", conn=conn_lf)
+                st_lf = get_backpack_item(uid, "large_furnace", conn=conn_lf)
                 conn_lf.close()
                 if st_lf > 0:
-                    inst_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в сундуке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в сундуке)"
+                    inst_txt = f"🏭 Установить 2-ю Большую печь ({st_lf} в рюкзаке)" if has_lf == 1 else f"🏭 Установить Большую печь ({st_lf} в рюкзаке)"
                     markup.add(types.InlineKeyboardButton(inst_txt, callback_data="install_large_furnace"))
 
         markup.add(types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main"))
@@ -6410,15 +5205,15 @@ def on_callback_query(call):
 
     # Постройка печи
     if call.data == "build_furnace":
-        c_stone = get_storage_item(uid, "stone")
-        c_wood = get_storage_item(uid, "wood")
-        c_fuel = get_storage_item(uid, "fuel")
+        c_stone = get_backpack_item(uid, "stone")
+        c_wood = get_backpack_item(uid, "wood")
+        c_fuel = get_backpack_item(uid, "fuel")
         if c_stone < 200 or c_wood < 100 or c_fuel < 50:
             bot.answer_callback_query(call.id, "❌ Не хватает ресурсов на постройку печи!", show_alert=True)
             return
-        add_storage_item(uid, "stone", -200)
-        add_storage_item(uid, "wood", -100)
-        add_storage_item(uid, "fuel", -50)
+        add_backpack_item(uid, "stone", -200)
+        add_backpack_item(uid, "wood", -100)
+        add_backpack_item(uid, "fuel", -50)
         
         conn = database.get_connection()
         c = conn.cursor()
@@ -6434,7 +5229,7 @@ def on_callback_query(call):
 
     # Запуск плавки (до 200 единиц)
     if call.data == "smelt_none":
-        bot.answer_callback_query(call.id, "❌ Недостаточно руды или дерева на складе базы!", show_alert=True)
+        bot.answer_callback_query(call.id, "❌ Недостаточно руды или дерева в рюкзаке базы!", show_alert=True)
         return
 
     if call.data.startswith("smelt_") and not call.data.startswith("smelt_lf"):
@@ -6442,13 +5237,13 @@ def on_callback_query(call):
         mode = parts[1] # metal, sulfur, hqm, coal
         target_amt = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 50
 
-        wood_avail = get_storage_item(uid, "wood")
+        wood_avail = get_backpack_item(uid, "wood")
         if wood_avail <= 0:
-            bot.answer_callback_query(call.id, "❌ На складе базы нет дерева для растопки!", show_alert=True)
+            bot.answer_callback_query(call.id, "❌ В рюкзаке нет дерева для растопки!", show_alert=True)
             return
 
         if mode == "metal":
-            ore_avail = get_storage_item(uid, "ore_metal")
+            ore_avail = get_backpack_item(uid, "ore_metal")
             actual_load = min(200, target_amt, ore_avail, wood_avail)
             if actual_load <= 0:
                 bot.answer_callback_query(call.id, "❌ Недостаточно железной руды или дерева!", show_alert=True)
@@ -6459,7 +5254,7 @@ def on_callback_query(call):
             ore_type_str = "Металл"
             duration = int(round(actual_load * 1.2))
         elif mode == "sulfur":
-            ore_avail = get_storage_item(uid, "ore_sulfur")
+            ore_avail = get_backpack_item(uid, "ore_sulfur")
             actual_load = min(200, target_amt, ore_avail, wood_avail)
             if actual_load <= 0:
                 bot.answer_callback_query(call.id, "❌ Недостаточно серной руды или дерева!", show_alert=True)
@@ -6470,7 +5265,7 @@ def on_callback_query(call):
             ore_type_str = "Сера"
             duration = int(round(actual_load * 1.2))
         elif mode == "hqm":
-            ore_avail = get_storage_item(uid, "ore_hqm")
+            ore_avail = get_backpack_item(uid, "ore_hqm")
             actual_load = min(20, target_amt, ore_avail, wood_avail // 10)
             if actual_load <= 0:
                 bot.answer_callback_query(call.id, "❌ Для плавки 1 МВК нужно 1 руда и 10 дерева!", show_alert=True)
@@ -6493,10 +5288,10 @@ def on_callback_query(call):
         else:
             return
 
-        # Списываем ресурсы со склада
-        add_storage_item(uid, "wood", -wood_needed)
+        # Списываем ресурсы из рюкзака
+        add_backpack_item(uid, "wood", -wood_needed)
         if ore_key:
-            add_storage_item(uid, ore_key, -ore_needed)
+            add_backpack_item(uid, ore_key, -ore_needed)
 
         # Записываем в БД
         conn = database.get_connection()
@@ -6556,34 +5351,34 @@ def on_callback_query(call):
         ore_str = f_row["ore_type"]
 
         charcoal_got = int(round(wood_burned * 0.8))
-        add_storage_item(uid, "charcoal", charcoal_got)
+        add_backpack_item(uid, "charcoal", charcoal_got)
         out_desc = [f"• 🖤 Уголь: <b>+{charcoal_got} ед.</b>"]
         
         if ore_str == "Металл":
-            add_storage_item(uid, "metal", ore_melted)
+            add_backpack_item(uid, "metal", ore_melted)
             out_desc.append(f"• 🔩 Металл: <b>+{ore_melted} ед.</b>")
         elif ore_str == "Сера":
-            add_storage_item(uid, "sulfur", ore_melted)
+            add_backpack_item(uid, "sulfur", ore_melted)
             out_desc.append(f"• 💥 Чистая сера: <b>+{ore_melted} ед.</b>")
         elif ore_str == "МВК":
-            add_storage_item(uid, "hqm", ore_melted)
+            add_backpack_item(uid, "hqm", ore_melted)
             out_desc.append(f"• 🦾 Слитки МВК: <b>+{ore_melted} ед.</b>")
             
         c.execute("UPDATE furnaces SET is_burning = 0, ore_type = NULL, ore_in = 0 WHERE user_id = ?", (uid,))
         conn.commit()
         conn.close()
         
-        bot.answer_callback_query(call.id, "🎉 Плавка выгружена в твой сундук!")
+        bot.answer_callback_query(call.id, "🎉 Плавка выгружена в твой рюкзак!")
         text = (
             "🎉 <b>ПЛАВКА УСПЕШНО ЗАВЕРШЕНА!</b>\n\n"
-            "<b>Все ресурсы перенесены в сундук базы:</b>\n"
+            "<b>Все ресурсы перенесены в единый рюкзак:</b>\n"
             + "\n".join(out_desc) + "\n\n"
             "<i>Теперь можно крафтить патроны, верстаки или улучшать стены!</i>"
         )
         markup = types.InlineKeyboardMarkup(row_width=2)
         markup.add(
             types.InlineKeyboardButton("🔥 Плавить ещё", callback_data="menu_furnace"),
-            types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_chest"),
+            types.InlineKeyboardButton("📦 Открыть рюкзак", callback_data="menu_inventory"),
             types.InlineKeyboardButton("🔨 Меню крафта", callback_data="menu_craft"),
             types.InlineKeyboardButton("🔙 Главное меню", callback_data="menu_main")
         )
@@ -6598,12 +5393,12 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, "❌ На твоей базе уже установлено максимальное количество Больших печей (2 шт.)!", show_alert=True)
             return
 
-        st_lf = get_storage_item(uid, "large_furnace")
+        st_lf = get_backpack_item(uid, "large_furnace")
         if st_lf <= 0:
-            bot.answer_callback_query(call.id, "❌ У тебя в сундуке нет Большой печи! Её можно выбить только в Красной комнате Радтауна.", show_alert=True)
+            bot.answer_callback_query(call.id, "❌ У тебя в рюкзаке нет Большой печи! Её можно выбить только в Красной комнате Радтауна.", show_alert=True)
             return
 
-        add_storage_item(uid, "large_furnace", -1)
+        add_backpack_item(uid, "large_furnace", -1)
         new_cnt = has_lf + 1
         conn = database.get_connection()
         c = conn.cursor()
@@ -6626,7 +5421,7 @@ def on_callback_query(call):
 
     # Запуск плавки в Большой печи
     if call.data == "smelt_lf_none":
-        bot.answer_callback_query(call.id, "❌ Для Большой печи требуется минимум 500 руды и 500 дерева на складе!", show_alert=True)
+        bot.answer_callback_query(call.id, "❌ Для Большой печи требуется минимум 500 руды и 500 дерева в рюкзаке!", show_alert=True)
         return
 
     if call.data.startswith("smelt_lf_"):
@@ -6658,11 +5453,11 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ В Большой печи №{target_slot} уже идёт плавка!", show_alert=True)
             return
 
-        wood_avail = get_storage_item(uid, "wood")
+        wood_avail = get_backpack_item(uid, "wood")
         if mode in ("metal", "sulfur", "coal"):
             wood_needed = amt
             if wood_avail < wood_needed:
-                bot.answer_callback_query(call.id, f"❌ Недостаточно дерева! Нужно {wood_needed} ед. на складе.", show_alert=True)
+                bot.answer_callback_query(call.id, f"❌ Недостаточно дерева! Нужно {wood_needed} ед. в рюкзаке.", show_alert=True)
                 return
             duration = int(round(amt * 1.8))
             if mode == "metal":
@@ -6678,8 +5473,8 @@ def on_callback_query(call):
                 ore_key = None
                 ore_type_str = "Чистый уголь"
 
-            if ore_key and get_storage_item(uid, ore_key) < ore_needed:
-                bot.answer_callback_query(call.id, f"❌ Недостаточно руды! Нужно {ore_needed} ед. на складе.", show_alert=True)
+            if ore_key and get_backpack_item(uid, ore_key) < ore_needed:
+                bot.answer_callback_query(call.id, f"❌ Недостаточно руды! Нужно {ore_needed} ед. в рюкзаке.", show_alert=True)
                 return
         elif mode == "hqm":
             ore_needed = amt
@@ -6687,15 +5482,15 @@ def on_callback_query(call):
             ore_key = "ore_hqm"
             ore_type_str = "МВК"
             duration = int(round(amt * 18))
-            if wood_avail < wood_needed or get_storage_item(uid, ore_key) < ore_needed:
+            if wood_avail < wood_needed or get_backpack_item(uid, ore_key) < ore_needed:
                 bot.answer_callback_query(call.id, f"❌ Для {amt} МВК нужно {ore_needed} руды МВК и {wood_needed} дерева!", show_alert=True)
                 return
         else:
             return
 
-        add_storage_item(uid, "wood", -wood_needed)
+        add_backpack_item(uid, "wood", -wood_needed)
         if ore_key:
-            add_storage_item(uid, ore_key, -ore_needed)
+            add_backpack_item(uid, ore_key, -ore_needed)
 
         conn = database.get_connection()
         c = conn.cursor()
@@ -6768,15 +5563,15 @@ def on_callback_query(call):
         conn.close()
 
         if total_charcoal > 0:
-            add_storage_item(uid, "charcoal", total_charcoal)
+            add_backpack_item(uid, "charcoal", total_charcoal)
         if total_metal > 0:
-            add_storage_item(uid, "metal", total_metal)
+            add_backpack_item(uid, "metal", total_metal)
         if total_sulfur > 0:
-            add_storage_item(uid, "sulfur", total_sulfur)
+            add_backpack_item(uid, "sulfur", total_sulfur)
         if total_hqm > 0:
-            add_storage_item(uid, "hqm", total_hqm)
+            add_backpack_item(uid, "hqm", total_hqm)
 
-        bot.answer_callback_query(call.id, "🎉 Плавка выгружена в твой сундук!")
+        bot.answer_callback_query(call.id, "🎉 Плавка выгружена в твой рюкзак!")
         show_large_furnace_menu(uid, call.message.chat.id, call.message.message_id)
         return
         return
@@ -6836,7 +5631,7 @@ def on_callback_query(call):
             
             for r_k, r_amt in t_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -6858,7 +5653,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {t_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {t_info['name']} (Не хватает ресурсов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {t_info['name']} (Не хватает ресурсов)", callback_data="menu_inventory"))
                 
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
@@ -6881,27 +5676,16 @@ def on_callback_query(call):
             return
             
         for r_k, r_amt in t_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
-                bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов на складе базы!", show_alert=True)
+            if get_backpack_item(uid, r_k) < r_amt:
+                bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов в рюкзаке!", show_alert=True)
                 return
                 
         for r_k, r_amt in t_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, t_key, 1)
+        add_backpack_item(uid, t_key, 1)
         
-        # Автоматическая экипировка, если слот пуст
-        slot_col = "equipped_pickaxe" if t_info["type"] == "pickaxe" else "equipped_knife"
-        if not p[slot_col]:
-            add_storage_item(uid, t_key, -1)
-            conn = database.get_connection()
-            c = conn.cursor()
-            c.execute(f"UPDATE players SET {slot_col} = ? WHERE user_id = ?", (t_key, uid))
-            conn.commit()
-            conn.close()
-            bot.answer_callback_query(call.id, f"🎉 {t_info['name']} скрафчен и сразу экипирован в руки!", show_alert=True)
-        else:
-            bot.answer_callback_query(call.id, f"🎉 {t_info['name']} успешно скрафчен и добавлен в сундук!", show_alert=True)
+        bot.answer_callback_query(call.id, f"🎉 {t_info['name']} скрафчен и добавлен в единый рюкзак!", show_alert=True)
             
         # Обновляем экран категории инструментов
         call.data = "craft_cat_tools"
@@ -6926,7 +5710,7 @@ def on_callback_query(call):
             
             for r_k, r_amt in w_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -6949,7 +5733,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {w_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {w_info['name']} (Не хватает ресурсов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {w_info['name']} (Не хватает ресурсов)", callback_data="menu_inventory"))
                 
         markup.add(types.InlineKeyboardButton("🗡 Ножи для бочек (в категории Инструменты)", callback_data="craft_cat_tools"))
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
@@ -6971,24 +5755,14 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {w_info['tier']} уровня!", show_alert=True)
             return
         for r_k, r_amt in w_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, f"❌ Недостаточно {r_k}!", show_alert=True)
                 return
         for r_k, r_amt in w_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, w_key, 1)
-        p_now = get_or_create_player(uid, "", "")
-        if not p_now["equipped_weapon"]:
-            add_storage_item(uid, w_key, -1)
-            conn = database.get_connection()
-            c = conn.cursor()
-            c.execute("UPDATE players SET equipped_weapon = ? WHERE user_id = ?", (w_key, uid))
-            conn.commit()
-            conn.close()
-            bot.answer_callback_query(call.id, f"🎉 {w_info['name']} скрафчен и сразу экипирован в руки!", show_alert=True)
-        else:
-            bot.answer_callback_query(call.id, f"🎉 {w_info['name']} успешно скрафчен и добавлен в твой сундук!", show_alert=True)
+        add_backpack_item(uid, w_key, 1)
+        bot.answer_callback_query(call.id, f"🎉 {w_info['name']} скрафчен и помещён в единый рюкзак!", show_alert=True)
         call.data = "craft_cat_weapons"
         on_callback_query(call)
         return
@@ -7016,7 +5790,7 @@ def on_callback_query(call):
             
             for r_k, r_amt in a_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -7040,7 +5814,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {a_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {a_info['name']} (Не хватает ресурсов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {a_info['name']} (Не хватает ресурсов)", callback_data="menu_inventory"))
                 
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
@@ -7061,24 +5835,14 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {a_info.get('tier', 0)} уровня!", show_alert=True)
             return
         for r_k, r_amt in a_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, f"❌ Недостаточно {r_k}!", show_alert=True)
                 return
         for r_k, r_amt in a_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, a_key, 1)
-        p_now = get_or_create_player(uid, "", "")
-        if p_now["equipped_armor"] == "naked":
-            add_storage_item(uid, a_key, -1)
-            conn = database.get_connection()
-            c = conn.cursor()
-            c.execute("UPDATE players SET equipped_armor = ? WHERE user_id = ?", (a_key, uid))
-            conn.commit()
-            conn.close()
-            bot.answer_callback_query(call.id, f"🎉 {a_info['name']} скрафчен и сразу надет на тело!", show_alert=True)
-        else:
-            bot.answer_callback_query(call.id, f"🎉 {a_info['name']} скрафчен и лежит в сундуке!", show_alert=True)
+        add_backpack_item(uid, a_key, 1)
+        bot.answer_callback_query(call.id, f"🎉 {a_info['name']} скрафчен и помещён в единый рюкзак!", show_alert=True)
         return
 
     # КАТЕГОРИЯ: ПАТРОНЫ И ПОРОХ
@@ -7106,7 +5870,7 @@ def on_callback_query(call):
 
         batches_list = []
         for r_k, r_amt in am_info["craft_cost"].items():
-            avail = get_storage_item(uid, r_k)
+            avail = get_backpack_item(uid, r_k)
             batches_list.append(avail // r_amt)
 
         max_batches = min(batches_list) if batches_list else 0
@@ -7116,9 +5880,9 @@ def on_callback_query(call):
 
         total_units = max_batches * 10
         for r_k, r_amt in am_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -(r_amt * max_batches))
+            add_backpack_item(uid, r_k, -(r_amt * max_batches))
 
-        add_storage_item(uid, am_key, total_units)
+        add_backpack_item(uid, am_key, total_units)
 
         short_name = {
             "gunpowder": "🧨 Порох",
@@ -7155,13 +5919,13 @@ def on_callback_query(call):
             return
 
         for r_k, r_amt in am_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов!", show_alert=True)
                 return
         for r_k, r_amt in am_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
 
-        add_storage_item(uid, am_key, 10)
+        add_backpack_item(uid, am_key, 10)
 
         short_name = {
             "gunpowder": "🧨 Порох",
@@ -7197,7 +5961,7 @@ def on_callback_query(call):
             can_craft = True
             for r_k, r_amt in m_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -7217,7 +5981,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {m_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {m_info['name']} (Не хватает ресов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {m_info['name']} (Не хватает ресов)", callback_data="menu_inventory"))
                 
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
@@ -7238,13 +6002,13 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {m_info.get('tier', 0)} уровня!", show_alert=True)
             return
         for r_k, r_amt in m_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов!", show_alert=True)
                 return
         for r_k, r_amt in m_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, m_key, 1)
+        add_backpack_item(uid, m_key, 1)
         bot.answer_callback_query(call.id, f"✅ Скрафчен {m_info['name']}!")
         call.data = "craft_cat_meds"
         on_callback_query(call)
@@ -7266,7 +6030,7 @@ def on_callback_query(call):
             can_craft = True
             for r_k, r_amt in ex_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -7284,7 +6048,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {ex_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {ex_info['name']} (Не хватает ресов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {ex_info['name']} (Не хватает ресов)", callback_data="menu_inventory"))
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
         return
@@ -7304,13 +6068,13 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {ex_info['tier']} уровня!", show_alert=True)
             return
         for r_k, r_amt in ex_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов!", show_alert=True)
                 return
         for r_k, r_amt in ex_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, ex_key, 1)
+        add_backpack_item(uid, ex_key, 1)
         bot.answer_callback_query(call.id, f"💣 Скрафчен {ex_info['name']}!")
         call.data = "craft_cat_explosives"
         on_callback_query(call)
@@ -7336,7 +6100,7 @@ def on_callback_query(call):
             can_craft = True
             for r_k, r_amt in el_info["craft_cost"].items():
                 r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-                avail = get_storage_item(uid, r_k)
+                avail = get_backpack_item(uid, r_k)
                 cost_parts.append(f"{r_title}: {avail}/{r_amt}")
                 if avail < r_amt:
                     can_craft = False
@@ -7354,7 +6118,7 @@ def on_callback_query(call):
             elif not wb_ok:
                 markup.add(types.InlineKeyboardButton(f"🔒 {el_info['name']} (Нужен Верстак Т{req_wb})", callback_data="menu_workbench"))
             else:
-                markup.add(types.InlineKeyboardButton(f"❌ {el_info['name']} (Не хватает ресов)", callback_data="menu_chest"))
+                markup.add(types.InlineKeyboardButton(f"❌ {el_info['name']} (Не хватает ресов)", callback_data="menu_inventory"))
         markup.add(types.InlineKeyboardButton("🔙 Назад в меню крафта", callback_data="menu_craft"))
         safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
         return
@@ -7374,14 +6138,14 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ Нужен Верстак {el_info['tier']} уровня!", show_alert=True)
             return
         for r_k, r_amt in el_info["craft_cost"].items():
-            if get_storage_item(uid, r_k) < r_amt:
+            if get_backpack_item(uid, r_k) < r_amt:
                 bot.answer_callback_query(call.id, "❌ Недостаточно ресурсов (требуется 500 МВК и 1000 скрапа)!", show_alert=True)
                 return
         for r_k, r_amt in el_info["craft_cost"].items():
-            add_storage_item(uid, r_k, -r_amt)
+            add_backpack_item(uid, r_k, -r_amt)
             
-        add_storage_item(uid, el_key, 1)
-        bot.answer_callback_query(call.id, f"⚡ Скрафчен {el_info['name']}! Отправлен на склад.", show_alert=True)
+        add_backpack_item(uid, el_key, 1)
+        bot.answer_callback_query(call.id, f"⚡ Скрафчен {el_info['name']}! Добавлен в рюкзак.", show_alert=True)
         call.data = "craft_cat_electric"
         on_callback_query(call)
         return
@@ -7416,12 +6180,12 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"✅ Чертёж «{bp_info['name']}» уже изучен!", show_alert=True)
             return
             
-        c_scrap = get_storage_item(uid, "scrap")
+        c_scrap = get_backpack_item(uid, "scrap")
         if c_scrap < cost:
-            bot.answer_callback_query(call.id, f"❌ Недостаточно скрапа! Нужно {cost} ⚙️, в сундуке {c_scrap} ⚙️.", show_alert=True)
+            bot.answer_callback_query(call.id, f"❌ Недостаточно скрапа! Нужно {cost} ⚙️, в рюкзаке {c_scrap} ⚙️.", show_alert=True)
             return
             
-        add_storage_item(uid, "scrap", -cost)
+        add_backpack_item(uid, "scrap", -cost)
         database.unlock_blueprint(uid, item_id)
         
         bot.answer_callback_query(call.id, f"🎉 Чертёж «{bp_info['name']}» успешно изучен за {cost} ⚙️! Теперь его можно крафтить на базе.", show_alert=True)
@@ -7523,28 +6287,19 @@ def background_ticker():
                 dp_row = c.fetchone()
                 dp_name = dp_row["first_name"] if dp_row else f"Выживший {duid}"
                 
-                # Полная гибель от радиации: сброс экипировки и карманов
+                # Полная гибель от радиации: сброс экипировки и рюкзака
                 c.execute("""
                 UPDATE players SET 
-                    hp = 100,
-                    equipped_weapon = NULL,
-                    equipped_armor = 'naked',
-                    equipped_pickaxe = NULL,
-                    equipped_knife = NULL,
-                    pocket_arrows = 0,
-                    pocket_pistol_ammo = 0,
-                    pocket_rifle_ammo = 0,
-                    pocket_bandages = 0,
-                    pocket_syringes = 0,
-                    pocket_keycard = NULL
+                    hp = 100
                 WHERE user_id = ?
                 """, (duid,))
+                set_backpack_items(duid, {}, conn=conn)
                 conn.commit()
                 
                 death_text = (
                     "☠️ <b>ТЫ ПОГИБ ОТ СМЕРТЕЛЬНОЙ РАДИАЦИИ!</b>\n\n"
                     "Ты зашёл в зону Радтауна без костюма Хазмат и не успел вернуться на базу за 10 секунд!\n"
-                    "Смертельная доза радиации испепелила тебя. Все вещи из карманов и снаряжение уничтожены.\n\n"
+                    "Смертельная доза радиации испепелила тебя. Всё содержимое единого рюкзака уничтожено.\n\n"
                     "<i>Ты очнулся на базе голышом у тёплого костра с булыжником в руках.</i>"
                 )
                 try:
@@ -7574,25 +6329,22 @@ def background_ticker():
                 ex_type = ex["excursion_type"]
                 card_used = ex["card_used"]
                 
-                c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-                p_knife_row = c.fetchone()
-                equipped_k = p_knife_row["equipped_knife"] if (p_knife_row and p_knife_row["equipped_knife"]) else None
-                has_knife = equipped_k if equipped_k else False
+                equipped_k = get_backpack_tool(uid, "knife", conn=conn)
+                has_knife = bool(equipped_k)
 
-                # Достаем накопленный рюкзак вылазки (лут памятников + любые трофеи с убитых врагов)
-                bp = get_excursion_backpack(uid, conn=conn)
+                # Достаем накопленный единый рюкзак (лут памятников + любые добыча с убитых врагов)
+                bp = get_backpack_items(uid, conn=conn)
                 scout_note = ""
                 scout_found = False
                 if ex_type == "farm":
-                    c.execute("SELECT equipped_pickaxe FROM players WHERE user_id = ?", (uid,))
-                    p_pick_row = c.fetchone()
-                    pick_k = p_pick_row["equipped_pickaxe"] if p_pick_row else None
+                    pick_k = get_backpack_tool(uid, "pickaxe", conn=conn)
                     elapsed = int(ex["finish_time"] - ex["start_time"])
                     farm_loot = game_logic.calculate_farm_loot(elapsed, pickaxe_key=pick_k) or {}
                     if not bp:
                         bp = {}
                     for fk, fv in farm_loot.items():
                         bp[fk] = bp.get(fk, 0) + fv
+                        add_backpack_item(uid, fk, fv, conn=conn)
                     
                     # 4-й чекпоинт разведки (60 минут = 50% шанс)
                     f_cp = ex["last_scout_checkpoint"] if ("last_scout_checkpoint" in ex.keys() and ex["last_scout_checkpoint"] is not None) else 0
@@ -7604,16 +6356,13 @@ def background_ticker():
                 else:
                     if not bp:
                         bp = game_logic.roll_excursion_loot(ex_type, card_used, has_knife=has_knife)
+                        add_backpack_items(uid, bp, conn=conn)
                 
-                # Добавляем в сундук базы всё содержимое рюкзака
+                # Все найденные предметы уже находятся в постоянном рюкзаке.
                 loot_desc = []
                 for item_id, count in bp.items():
-                    c.execute("""
-                    INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-                    ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                    """, (uid, item_id, count, count))
                     info = RES_NAMES.get(item_id, (item_id, ""))
-                    loot_desc.append(f"• {info[0]}: <b>+{count}</b> {info[1]}")
+                    loot_desc.append(f"• {info[0]}: <b>{count}</b> {info[1]}")
                     
                 # Устанавливаем кулдаун
                 cd_duration = config.EXCURSIONS[ex_type]["cooldown"]
@@ -7643,17 +6392,17 @@ def background_ticker():
                     f"<i>Вылазка: {ex_name}</i>\n"
                     f"❤️ Здоровье полностью восстановилось: <b>100 / 100 HP</b> (в тепле у костра)!\n"
                     f"{knife_note}"
-                    f"<b>Добыча аккуратно сложена в твой сундук:</b>\n"
+                    f"<b>Добыча находится в постоянном рюкзаке:</b>\n"
                     + "\n".join(loot_desc) + "\n"
                     f"{scout_note}\n"
-                    "<i>Загляни в /chest, чтобы увидеть все запасы, или в /furnace для плавки руды!</i>"
+                    "<i>Открой инвентарь, чтобы увидеть рюкзак, или /chest — просмотр рюкзака, /furnace — плавку руды.</i>"
                 )
                 markup = types.InlineKeyboardMarkup(row_width=2)
                 if scout_found:
                     markup.add(types.InlineKeyboardButton("💣 Штаб рейдов (/raid)", callback_data="menu_raid"))
                 markup.add(
                     types.InlineKeyboardButton("⛏ Фармить ещё", callback_data="menu_excursions"),
-                    types.InlineKeyboardButton("📦 Открыть склад", callback_data="menu_chest"),
+                    types.InlineKeyboardButton("📦 Открыть рюкзак", callback_data="menu_inventory"),
                     types.InlineKeyboardButton("🏰 Моя база", callback_data="menu_base")
                 )
                 try:
@@ -7782,7 +6531,7 @@ def background_ticker():
                             f"Рейдер <b>{att_name}</b> попытался взорвать стены базы <b>{def_name}</b> ({t_name}), пока хозяин спал.\n"
                             f"Но автоматическая турель зафиксировала движение датчиками и срезала рейдера шквальным огнём 5.56 мм!\n\n"
                             f"💀 Рейдер уничтожен на пороге базы, вся взрывчатка сгорела!\n"
-                            f"Сундук и ресурсы базы в полной безопасности.{broken_note}"
+                            f"Рюкзак защитника в безопасности.{broken_note}"
                         )
                         if r["chat_id"] and r["chat_id"] < 0:
                             try:
@@ -7807,15 +6556,15 @@ def background_ticker():
                 c.execute("UPDATE active_raids SET is_resolved = 1, defender_defended = 0 WHERE raid_id = ?", (raid_id,))
                 c.execute("UPDATE players SET raids_won = raids_won + 1 WHERE user_id = ?", (att_id,))
                 
-                loot_str = transfer_half_storage(def_id, att_id, conn)
+                loot_str = transfer_half_backpack(def_id, att_id, conn)
                 c.execute("UPDATE players SET shield_until = ? WHERE user_id = ?", (now + 86400, def_id))
                 conn.commit()
 
                 offline_msg = (
                     f"💥 <b>ОФФЛАЙН-РЕЙД ЗАВЕРШЁН! СТЕНА ВЗОРВАНА!</b>\n\n"
                     f"База игрока <b>{def_name}</b> ({t_name}) пала!\n"
-                    f"Хозяин спал и не вышел на защиту ворот. Рейдер <b>{att_name}</b> подорвал стены и вынес 50% сундука:{turret_bait_note}\n\n"
-                    f"🏆 <b>Вынесенный лут:</b>\n{loot_str}\n\n"
+                    f"Хозяин спал и не вышел на защиту ворот. Рейдер <b>{att_name}</b> подорвал стены и забрал часть содержимого рюкзака:{turret_bait_note}\n\n"
+                    f"🏆 <b>Добыча, помещённая в рюкзак:</b>\n{loot_str}\n\n"
                     f"🛡 <i>База переведена в режим защитного щита на 24 часа (до починки стен).</i>"
                 )
                 if r["chat_id"] and r["chat_id"] < 0:
@@ -7824,8 +6573,8 @@ def background_ticker():
                     except Exception:
                         pass
                 try:
-                    send_game_photo(att_id, "raid_win", f"🏆 <b>ОФФЛАЙН-РЕЙД УСПЕШЕН!</b>\n\nСтена базы {def_name} рухнула! Добыча сгружена в твой сундук:\n{loot_str}")
-                    bot.send_message(def_id, f"☠️ <b>ТВОЮ БАЗУ ЗАРЕЙДИЛИ ОФФЛАЙН!</b>\n\nПока тебя не было в сети, рейдер {att_name} взорвал стены и вынес 50% склада.\nБаза получила щит на 24 часа. Зайди в /base и почини стены!")
+                    send_game_photo(att_id, "raid_win", f"🏆 <b>ОФФЛАЙН-РЕЙД УСПЕШЕН!</b>\n\nСтена базы {def_name} рухнула! Добыча помещена в твой рюкзак:\n{loot_str}")
+                    bot.send_message(def_id, f"☠️ <b>ТВОЮ БАЗУ ЗАРЕЙДИЛИ ОФФЛАЙН!</b>\n\nПока тебя не было в сети, рейдер {att_name} взорвал стены и забрал часть содержимого рюкзака.\nБаза получила щит на 24 часа. Зайди в /base и почини стены!")
                 except Exception:
                     pass
 
@@ -7879,10 +6628,7 @@ def background_ticker():
                     for k, v in loot.items():
                         item_key = v if k in ("weapon", "armor", "explosive") else k
                         cnt_item = 1 if k in ("weapon", "armor", "explosive") else v
-                        c.execute("""
-                        INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)
-                        ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                        """, (winner_uid, item_key, cnt_item, cnt_item))
+                        add_backpack_item(winner_uid, item_key, cnt_item, conn=conn)
 
                 if len(looters) == 1:
                     winner = looters[0]
@@ -7894,7 +6640,7 @@ def background_ticker():
                     win_text = (
                         f"🪂 <b>АИРДРОП УСПЕШНО ЗАХВАЧЕН!</b>\n\n"
                         f"Выживший <b>{w_name}</b> прибежал к контейнеру первым и забрал весь военный груз без единого выстрела!\n\n"
-                        f"📦 <b>Сгружено в сундук базы:</b>\n{loot_str}"
+                        f"🎒 <b>Добыча помещена в единый рюкзак:</b>\n{loot_str}"
                     )
                     try:
                         send_chat_msg(chat_id, win_text)
@@ -7906,8 +6652,8 @@ def background_ticker():
                     current_champ = participants[0]
                     current_champ_uid = current_champ["user_id"]
                     battle_logs = []
-                    all_trophies_items = []
-                    all_trophies_desc = []
+                    extra_tool_items = []
+                    extra_tool_desc = []
 
                     for challenger in participants[1:]:
                         challenger_uid = challenger["user_id"]
@@ -7918,27 +6664,16 @@ def background_ticker():
 
                         p1_combat = {
                             "name": p1_row["first_name"] or p1_row["username"] or "Боец 1",
+                            "backpack": get_backpack_items(current_champ_uid, conn=conn),
                             "hp": p1_row["hp"],
-                            "weapon_key": p1_row["equipped_weapon"],
-                            "armor_key": p1_row["equipped_armor"],
-                            "ammo_arrows": p1_row["pocket_arrows"],
-                            "ammo_pistol": p1_row["pocket_pistol_ammo"],
-                            "ammo_rifle": p1_row["pocket_rifle_ammo"],
-                            "bandages": p1_row["pocket_bandages"],
-                            "syringes": p1_row["pocket_syringes"]
                         }
                         p2_combat = {
                             "name": p2_row["first_name"] or p2_row["username"] or "Боец 2",
+                            "backpack": get_backpack_items(challenger_uid, conn=conn),
                             "hp": p2_row["hp"],
-                            "weapon_key": p2_row["equipped_weapon"],
-                            "armor_key": p2_row["equipped_armor"],
-                            "ammo_arrows": p2_row["pocket_arrows"],
-                            "ammo_pistol": p2_row["pocket_pistol_ammo"],
-                            "ammo_rifle": p2_row["pocket_rifle_ammo"],
-                            "bandages": p2_row["pocket_bandages"],
-                            "syringes": p2_row["pocket_syringes"]
                         }
                         duel_res = game_logic.resolve_combat(p1_combat, p2_combat, is_raid_def=False)
+                        settle_combat_backpacks(duel_res, current_champ_uid, challenger_uid, conn=conn)
                         
                         if duel_res["winner"] == "attacker":
                             winner_row = p1_row
@@ -7959,74 +6694,21 @@ def background_ticker():
 
                         # Победителю дуэли сохраняем остаток HP и патронов на следующий раунд
                         c.execute("""
-                        UPDATE players SET 
-                            hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
-                        WHERE user_id = ?
-                        """, (
-                            max(1, winner_fin["hp"]),
-                            winner_fin.get("ammo_arrows", 0), winner_fin.get("ammo_pistol", 0), winner_fin.get("ammo_rifle", 0),
-                            winner_fin.get("bandages", 0), winner_fin.get("syringes", 0),
-                            winner_row["user_id"]
-                        ))
+                        UPDATE players SET hp = ? WHERE user_id = ?
+                        """, (max(1, winner_fin["hp"]), winner_row["user_id"]))
 
-                        # Проигравший ПОГИБАЕТ: раздеваем до голого и переносим снаряжение
+                        # Проигравший ПОГИБАЕТ: рюкзак уже передан победителю через settle_combat_backpacks.
                         loser_uid = loser_row["user_id"]
-                        l_w = loser_row["equipped_weapon"]
-                        if l_w:
-                            all_trophies_items.append((l_w, 1))
-                            w_title = config.WEAPONS.get(l_w, {}).get("name", "Оружие")
-                            all_trophies_desc.append(f"• 🔫 {w_title} (снято с {loser_row['first_name'] or 'погибшего'})")
-                        l_a = loser_row["equipped_armor"]
-                        if l_a and l_a != "naked":
-                            all_trophies_items.append((l_a, 1))
-                            all_trophies_desc.append(f"• 🛡 {get_armor_info(l_a).get('name', 'Броня')}")
-                        l_pick = loser_row["equipped_pickaxe"] if "equipped_pickaxe" in loser_row.keys() else None
-                        if l_pick:
-                            all_trophies_items.append((l_pick, 1))
-                            all_trophies_desc.append(f"• ⛏ {config.TOOLS.get(l_pick, {}).get('name', 'Кирка')}")
-                        l_knife = loser_row["equipped_knife"] if "equipped_knife" in loser_row.keys() else None
-                        if l_knife:
-                            all_trophies_items.append((l_knife, 1))
-                            all_trophies_desc.append(f"• 🗡 {config.TOOLS.get(l_knife, {}).get('name', 'Нож')}")
-
-                        rem_arr = loser_fin.get("ammo_arrows", 0)
-                        if rem_arr > 0:
-                            all_trophies_items.append(("ammo_arrows", rem_arr))
-                        rem_p = loser_fin.get("ammo_pistol", 0)
-                        if rem_p > 0:
-                            all_trophies_items.append(("ammo_pistol", rem_p))
-                        rem_r = loser_fin.get("ammo_rifle", 0)
-                        if rem_r > 0:
-                            all_trophies_items.append(("ammo_556", rem_r))
-                        rem_band = loser_fin.get("bandages", 0)
-                        if rem_band > 0:
-                            all_trophies_items.append(("bandage", rem_band))
-                        rem_syr = loser_fin.get("syringes", 0)
-                        if rem_syr > 0:
-                            all_trophies_items.append(("syringe", rem_syr))
-
-                        # Раздеваем проигравшего до голого в БД
-                        c.execute("""
-                        UPDATE players SET 
-                            hp = 100,
-                            equipped_weapon = NULL,
-                            equipped_armor = 'naked',
-                            equipped_pickaxe = NULL,
-                            equipped_knife = NULL,
-                            pocket_arrows = 0,
-                            pocket_pistol_ammo = 0,
-                            pocket_rifle_ammo = 0,
-                            pocket_bandages = 0,
-                            pocket_syringes = 0
-                        WHERE user_id = ?
-                        """, (loser_uid,))
+                        for item_id, count in loser_fin.get("backpack", {}).items():
+                            info = RES_NAMES.get(item_id, (item_id, ""))
+                            extra_tool_desc.append(f"• {info[0]} из рюкзака: +{count}")
 
                         # Личное уведомление погибшему в ЛС
                         try:
                             death_alert = (
                                 f"☠️ <b>ТЫ ПОГИБ В БИТВЕ ЗА АИРДРОП!</b>\n\n"
                                 f"Тебя ликвидировал боец <b>{winner_row['first_name'] or 'Враг'}</b> в перестрелке у военного ящика!\n\n"
-                                f"💀 <b>Потери:</b> Всё твоё экипированное оружие, броня и припасы сняты с тела!\n"
+                                f"💀 <b>Потери:</b> Всё содержимое твоего рюкзака перешло победителю.\n"
                                 f"Ты очнулся на базе голым у костра (100 HP)."
                             )
                             send_game_photo(loser_uid, "death", death_alert)
@@ -8037,24 +6719,20 @@ def background_ticker():
                     winner_uid = current_champ_uid
                     award_airdrop(winner_uid)
                     
-                    # Переносим все собранные трофеи со всех погибших на склад победителя
-                    for item_id, count in all_trophies_items:
-                        add_storage_item(winner_uid, item_id, count, conn=conn)
-
                     # Восстанавливаем победителю здоровье до 100 на базе
                     c.execute("UPDATE players SET hp = 100, airdrops_won = airdrops_won + 1 WHERE user_id = ?", (winner_uid,))
                     conn.commit()
 
                     w_name = winner["first_name"] or winner["username"] or f"Игрок {winner['user_id']}"
                     fight_summary = "\n".join(battle_logs)
-                    trophies_str = "\n".join(all_trophies_desc) if all_trophies_desc else "<i>(Противники нападали голыми)</i>"
+                    trophies_str = "\n".join(extra_tool_desc) if extra_tool_desc else "<i>(Противники нападали голыми)</i>"
                     win_text = (
                         f"💥 <b>КРОВАВАЯ БИТВА ЗА АИРДРОП ЗАВЕРШЕНА!</b>\n\n"
                         f"У контейнера снабжения разгорелась яростная перестрелка:\n"
                         f"{fight_summary}\n\n"
                         f"🏆 <b>ПОБЕДИТЕЛЬ:</b> <b>{w_name}</b> перебил всех конкурентов и забрал военный контейнер!\n\n"
-                        f"📦 <b>Сгружено в сундук базы победителя (Военный груз):</b>\n{loot_str}\n\n"
-                        f"💀 <b>ТРОФЕИ С ТРУПОВ ПОВЕРЖЕННЫХ ВРАГОВ:</b>\n{trophies_str}"
+                        f"📦 <b>Военный груз помещён в рюкзак победителя:</b>\n{loot_str}\n\n"
+                        f"💀 <b>ДОБЫЧА С БОЯ С ТРУПОВ ПОВЕРЖЕННЫХ ВРАГОВ:</b>\n{trophies_str}"
                     )
                     try:
                         send_chat_msg(chat_id, win_text)
@@ -8093,11 +6771,11 @@ def background_ticker():
                         steps = int(dt // 3.0)
                         bullets_to_spend = steps * 5
 
-                        c.execute("SELECT first_name, username, pocket_rifle_ammo, equipped_weapon FROM players WHERE user_id = ?", (target_id,))
+                        c.execute("SELECT first_name, username FROM players WHERE user_id = ?", (target_id,))
                         p = c.fetchone()
 
                         # Если стрелок снял АК-47 или патроны кончились
-                        if not p or p["equipped_weapon"] != "ak47" or p["pocket_rifle_ammo"] <= 0:
+                        if not p or get_backpack_item(target_id, "ak47", conn=conn) <= 0 or get_backpack_item(target_id, "ammo_556", conn=conn) <= 0:
                             new_expires = now + 180
                             c.execute("""
                                 UPDATE active_heli 
@@ -8127,12 +6805,13 @@ def background_ticker():
                                     pass
                             continue
 
-                        actual_shots = min(bullets_to_spend, p["pocket_rifle_ammo"], hp)
-                        new_pocket = p["pocket_rifle_ammo"] - actual_shots
+                        current_ammo = get_backpack_item(target_id, "ammo_556", conn=conn)
+                        actual_shots = min(bullets_to_spend, current_ammo, hp)
+                        new_ammo = current_ammo - actual_shots
                         new_hp = hp - actual_shots
                         new_last_shot = last_shot + (steps * 3.0)
 
-                        c.execute("UPDATE players SET pocket_rifle_ammo = ? WHERE user_id = ?", (new_pocket, target_id))
+                        add_backpack_item(target_id, "ammo_556", -actual_shots, conn=conn)
 
                         if new_hp <= 0:
                             # ВЕРТОЛЁТ СБИТ!
@@ -8148,29 +6827,14 @@ def background_ticker():
                             exp_loot = "rocket" if random.random() < 0.5 else "c4"
                             has_turret_drop = random.random() < 0.5
 
-                            c.execute("""
-                                INSERT INTO storage (user_id, item_id, count) VALUES (?, 'scrap', ?)
-                                ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                            """, (target_id, scrap_loot, scrap_loot))
-                            c.execute("""
-                                INSERT INTO storage (user_id, item_id, count) VALUES (?, 'hqm', ?)
-                                ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                            """, (target_id, hqm_loot, hqm_loot))
-                            c.execute("""
-                                INSERT INTO storage (user_id, item_id, count) VALUES (?, 'ammo_556', ?)
-                                ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                            """, (target_id, ammo_loot, ammo_loot))
-                            c.execute("""
-                                INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, 1)
-                                ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + 1
-                            """, (target_id, exp_loot))
+                            add_backpack_item(target_id, "scrap", scrap_loot, conn=conn)
+                            add_backpack_item(target_id, "hqm", hqm_loot, conn=conn)
+                            add_backpack_item(target_id, "ammo_556", ammo_loot, conn=conn)
+                            add_backpack_item(target_id, exp_loot, 1, conn=conn)
 
                             turret_text = ""
                             if has_turret_drop:
-                                c.execute("""
-                                    INSERT INTO storage (user_id, item_id, count) VALUES (?, 'turret', 1)
-                                    ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + 1
-                                """, (target_id,))
+                                add_backpack_item(target_id, "turret", 1, conn=conn)
                                 turret_text = "\n• 🔫 <b>АВТОМАТИЧЕСКАЯ ТУРЕЛЬ (1 шт.)!</b> (Установи на базе для защиты от оффлайн-рейдов!)"
 
                             c.execute("UPDATE players SET pvp_kills = pvp_kills + 1, helis_downed = helis_downed + 1 WHERE user_id = ?", (target_id,))
@@ -8182,7 +6846,7 @@ def background_ticker():
                                 f"💥 <b>ПАТРУЛЬНЫЙ ВЕРТОЛЁТ СБИТ!</b>\n\n"
                                 f"Выживший <b>{w_name}</b> непрерывным метким зажимом из АК-47 срезал винты вертолёта! "
                                 f"Объятая пламенем вертушка рухнула на землю!\n\n"
-                                f"📦 <b>Трофеи с места крушения (сгружены в сундук базы {w_name}):</b>\n"
+                                f"🎒 <b>Добыча с места крушения (в рюкзаке {w_name}):</b>\n"
                                 f"• ⚙️ Скрап: <b>+{scrap_loot}</b>\n"
                                 f"• 🔩 МВК: <b>+{hqm_loot}</b>\n"
                                 f"• 📦 Патроны 5.56: <b>+{ammo_loot} шт.</b>\n"
@@ -8200,7 +6864,7 @@ def background_ticker():
                             continue
 
                         # Если вертолёт не сбит, но кончились патроны
-                        if new_pocket <= 0:
+                        if new_ammo <= 0:
                             new_expires = now + 180
                             c.execute("""
                                 UPDATE active_heli 
@@ -8212,7 +6876,7 @@ def background_ticker():
                             try:
                                 bot.send_message(
                                     target_id,
-                                    f"❌ <b>У тебя закончились патроны 5.56 в кармане!</b>\n"
+                                    f"❌ <b>У тебя закончились патроны 5.56 в рюкзаке!</b>\n"
                                     f"У вертолёта осталось <b>{new_hp}/300 HP</b>. "
                                     f"Таймер ухода вертолёта (3 минуты) включен заново!",
                                     parse_mode="HTML"

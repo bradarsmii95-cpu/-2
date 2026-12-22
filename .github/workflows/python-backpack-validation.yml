@@ -1,0 +1,189 @@
+name: CORRODE Backpack Validation
+
+on:
+  push:
+    branches: [feature/unified-backpack-combat]
+    paths:
+      - "bot.py"
+      - "database.py"
+      - "game_logic.py"
+      - "config.py"
+      - ".github/workflows/python-backpack-validation.yml"
+  pull_request:
+    branches: [push-infrastructure]
+    paths:
+      - "bot.py"
+      - "database.py"
+      - "game_logic.py"
+      - "config.py"
+      - ".github/workflows/python-backpack-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile gameplay modules
+        run: python -m py_compile bot.py database.py game_logic.py config.py run_wipe.py
+      - name: Verify unified combat inventory
+        run: |
+          python - <<'PY'
+          import random
+          import game_logic
+          import config
+          import database
+          import os
+          import tempfile
+          import sqlite3
+
+          assert config.get_item_class("ak47") == "weapon"
+          assert config.get_item_class("armor_metal") == "armor"
+          assert config.get_item_class("ammo_556") == "ammo"
+          assert config.get_item_class("syringe") == "medicine"
+          assert config.get_item_class("keycard_green") == "keycard"
+          assert config.get_item_class("pickaxe") == "tool"
+          assert config.get_item_class("knife_bone") == "tool"
+
+          with tempfile.TemporaryDirectory() as tmp:
+              database.DB_PATH = os.path.join(tmp, "backpack-test.sqlite")
+              legacy = sqlite3.connect(database.DB_PATH)
+              legacy.execute("CREATE TABLE storage (user_id INTEGER, item_id TEXT, count INTEGER, PRIMARY KEY(user_id, item_id))")
+              legacy.executemany("INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, ?)",
+                                 [(123, "ak47", 1), (123, "ammo_556", 90), (123, "scrap", 40)])
+              legacy.execute("""
+                  CREATE TABLE excursions (
+                      user_id INTEGER PRIMARY KEY,
+                      excursion_type TEXT,
+                      card_used TEXT,
+                      start_time REAL,
+                      finish_time REAL,
+                      chat_id INTEGER,
+                      message_id INTEGER DEFAULT 0,
+                      intercepted_by INTEGER DEFAULT NULL,
+                      backpack TEXT DEFAULT NULL,
+                      last_scout_checkpoint INTEGER DEFAULT 0
+                  )
+              """)
+              legacy.commit()
+              legacy.close()
+              database.init_db()
+              conn = database.get_connection()
+              backpack_columns = {row["name"] for row in conn.execute("PRAGMA table_info(backpack)")}
+              excursion_columns = {row["name"] for row in conn.execute("PRAGMA table_info(excursions)")}
+              player_columns = {row["name"] for row in conn.execute("PRAGMA table_info(players)")}
+              storage_columns = {row["name"] for row in conn.execute("PRAGMA table_info(storage)")}
+              assert "item_type" in backpack_columns
+              assert "backpack" not in excursion_columns
+              assert not ({"equipped_weapon", "equipped_armor", "pocket_arrows", "pocket_harpoon",
+                           "pocket_pistol_ammo", "pocket_rifle_ammo", "pocket_bandages",
+                           "pocket_syringes", "pocket_keycard"} & player_columns)
+              assert not storage_columns
+              migrated = {row["item_id"]: (row["item_type"], row["count"])
+                          for row in conn.execute("SELECT item_id, item_type, count FROM backpack WHERE user_id = 123")}
+              assert migrated["ak47"] == ("weapon", 1)
+              assert migrated["ammo_556"] == ("ammo", 90)
+              assert migrated["scrap"] == ("resource", 40)
+              conn.close()
+
+              # Simulate an existing installation with the two legacy equipment columns.
+              legacy = database.get_connection()
+              legacy.execute("ALTER TABLE players ADD COLUMN equipped_pickaxe TEXT DEFAULT NULL")
+              legacy.execute("ALTER TABLE players ADD COLUMN equipped_knife TEXT DEFAULT NULL")
+              legacy.execute("INSERT INTO players (user_id, equipped_pickaxe, equipped_knife) VALUES (456, 'pickaxe', 'knife_bone')")
+              legacy.commit()
+              legacy.close()
+              database.init_db()
+              conn = database.get_connection()
+              player_columns = {row["name"] for row in conn.execute("PRAGMA table_info(players)")}
+              assert "equipped_pickaxe" not in player_columns
+              assert "equipped_knife" not in player_columns
+              migrated_tools = {row["item_id"]: (row["item_type"], row["count"])
+                                for row in conn.execute("SELECT item_id, item_type, count FROM backpack WHERE user_id = 456")}
+              assert migrated_tools["pickaxe"] == ("tool", 1)
+              assert migrated_tools["knife_bone"] == ("tool", 1)
+              conn.close()
+
+          random.seed(17)
+          attacker = {
+              "name": "Attacker",
+              "hp": 100,
+              "backpack": {
+                  "ak47": 1,
+                  "ammo_556": 6,
+                  "armor_metal": 1,
+                  "syringe": 1,
+              },
+          }
+          defender = {
+              "name": "Defender",
+              "hp": 100,
+              "backpack": {
+                  "bow": 1,
+                  "ammo_arrows": 4,
+                  "armor_cloth": 1,
+                  "bandage": 2,
+              },
+          }
+          result = game_logic.resolve_combat(attacker, defender)
+          for key in ("attacker_final", "defender_final"):
+              final = result[key]
+              assert isinstance(final.get("backpack"), dict)
+              assert all(int(value) >= 0 for value in final["backpack"].values())
+          assert result["attacker_final"]["backpack"].get("ammo_556", 0) <= 6
+          assert result["defender_final"]["backpack"].get("ammo_arrows", 0) <= 4
+          assert result["attacker_final"]["armor_key"] == "armor_metal"
+
+          medicine_used = False
+          patient = {
+              "name": "Medic",
+              "hp": 40,
+              "backpack": {"armor_metal": 1, "syringe": 1, "bandage": 1},
+          }
+          puncher = {"name": "Puncher", "hp": 100, "backpack": {}}
+          for seed in range(30):
+              random.seed(seed)
+              medicine_result = game_logic.resolve_combat(patient, puncher)
+              if medicine_result["attacker_final"]["backpack"].get("syringe", 0) == 0:
+                  medicine_used = True
+                  break
+          assert medicine_used
+
+          switcher = {
+              "name": "Switcher",
+              "hp": 100,
+              "backpack": {
+                  "ak47": 1,
+                  "ammo_556": 1,
+                  "smg": 1,
+                  "ammo_pistol": 20,
+                  "armor_metal": 1,
+              },
+          }
+          melee_opponent = {"name": "Opponent", "hp": 100, "backpack": {}}
+          switch_result = game_logic.resolve_combat(switcher, melee_opponent)
+          assert any("переключается" in line for line in switch_result["log"])
+
+          diver = {
+              "name": "Diver",
+              "hp": 100,
+              "backpack": {
+                  "ak47": 1,
+                  "ammo_556": 50,
+                  "harpoon": 1,
+                  "ammo_harpoon": 50,
+                  "armor_metal": 1,
+                  "diving_suit": 1,
+              },
+          }
+          other_diver = {"name": "Other diver", "hp": 100, "backpack": {"diving_suit": 1}}
+          water_result = game_logic.resolve_combat(diver, other_diver, combat_context="water")
+          assert water_result["attacker_final"]["weapon_key"] == "harpoon"
+          assert water_result["attacker_final"]["armor_key"] == "diving_suit"
+          print("Backpack combat validation passed")
+          PY
