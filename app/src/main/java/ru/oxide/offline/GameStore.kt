@@ -77,7 +77,6 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
         if (oldVersion < 5) {
             db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
-            db.execSQL("DELETE FROM inventory")
         }
         if (oldVersion < 6) {
             db.execSQL("ALTER TABLE profile ADD COLUMN farm_search_ready_at INTEGER NOT NULL DEFAULT 0")
