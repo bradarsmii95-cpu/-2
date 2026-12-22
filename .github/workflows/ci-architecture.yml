@@ -100,6 +100,21 @@ jobs:
           api-level: 30
           target: google_apis
           arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          force-avd-creation: true
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: gradle --no-daemon --stacktrace connectedDebugAndroidTest
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            for attempt in $(seq 1 30); do
+              if adb shell service check package 2>&1 | grep -q found &&
+                 adb shell service check activity 2>&1 | grep -q found; then
+                break
+              fi
+              sleep 2
+            done
+            adb shell service check package
+            adb shell service check activity
+            adb shell cmd package list packages >/dev/null
+            gradle --no-daemon --stacktrace connectedDebugAndroidTest
