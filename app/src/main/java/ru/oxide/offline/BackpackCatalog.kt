@@ -16,10 +16,10 @@ internal object BackpackCatalog {
 
     val weapons = mapOf(
         "bow" to Weapon("arrow", 25, .65),
-        "revolver" to Weapon("ammo_pistol", 29, .62, 2),
-        "semi_rifle" to Weapon("ammo_pistol", 42, .72, 2),
-        "smg" to Weapon("ammo_pistol", 31, .70, 4),
-        "ak47" to Weapon("ammo_556", 38, .74, 3),
+        "revolver" to Weapon("ammo_pistol", 28, .70, 2),
+        "semi_rifle" to Weapon("ammo_pistol", 38, .75, 2),
+        "smg" to Weapon("ammo_pistol", 30, .60, 4),
+        "ak47" to Weapon("ammo_556", 50, .70, 3),
         "harpoon" to Weapon("ammo_harpoon", 35, .70)
     )
     val armor = mapOf(
@@ -49,9 +49,9 @@ internal object BackpackCatalog {
         else -> "resource"
     }
 
-    fun bestWeapon(items: Map<String, Int>, waterOnly: Boolean = false): String? =
+    fun bestWeapon(items: Map<String, Int>, waterOnly: Boolean = false, exclude: String? = null): String? =
         weapons.entries.asSequence()
-            .filter { (id, w) -> (items[id] ?: 0) > 0 && (items[w.ammo] ?: 0) > 0 }
+            .filter { (id, w) -> id != exclude && (items[id] ?: 0) > 0 && (items[w.ammo] ?: 0) > 0 }
             .filter { !waterOnly || it.key == "harpoon" }
             .maxWithOrNull(compareBy<Map.Entry<String, Weapon>> { it.value.damage }
                 .thenBy { it.value.accuracy }.thenBy { it.value.shotsPerRound })?.key
