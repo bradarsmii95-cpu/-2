@@ -1356,15 +1356,10 @@ class MainActivity : Activity() {
             )
             showBattleReport("ТЕСТ АНИМАЦИИ БОЯ", demoLog)
         }
-        addAdminAction("БОЙ С БОТОМ — ПОБЕДА") {
-            val result = store.adminBotFight(forceWin = true)
+        addAdminAction("ПРОСТО БОЙ") {
+            val result = store.adminPracticeFight()
             render()
-            showBattleReport("БОЙ С БОТОМ", result.log, result.lootGained, result.lootLost)
-        }
-        addAdminAction("БОЙ С БОТОМ — ПОРАЖЕНИЕ") {
-            val result = store.adminBotFight(forceWin = false)
-            render()
-            showBattleReport("БОЙ С БОТОМ", result.log, result.lootGained, result.lootLost)
+            showBattleReport("ПРОСТО БОЙ", result.log, result.lootGained, result.lootLost)
         }
         addAdminAction("СКОПИРОВАТЬ PUSH-ТОКЕН") {
             val token = getSharedPreferences("corrode_push", MODE_PRIVATE)
