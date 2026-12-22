@@ -2995,7 +2995,7 @@ def cmd_chest(message):
         return
         
     if is_player_on_excursion(message.from_user.id):
-        safe_reply(message, "⛔ Твой рюкзак доступен и в поле; для установки базы вернись домой.")
+        show_inventory(message.from_user.id, message.chat.id)
         return
 
     p = get_or_create_player(message.from_user.id, message.from_user.username, message.from_user.first_name)
@@ -3006,9 +3006,9 @@ def cmd_chest(message):
     rows = c.fetchall()
     conn.close()
     
-    text = f"📦 <b>Единый рюкзак игрока {p['first_name']}:</b>\n\n"
+    text = f"🎒 <b>Единый рюкзак игрока {p['first_name']}:</b>\n\n"
     if not rows:
-        text += "<i>Все предметы и ресурсы хранятся в едином рюкзаке.</i>"
+        text += "<i>Рюкзак пуст. Отправляйся за добычей.</i>"
     else:
         for r in rows:
             info = RES_NAMES.get(r["item_id"], (r["item_id"], ""))
