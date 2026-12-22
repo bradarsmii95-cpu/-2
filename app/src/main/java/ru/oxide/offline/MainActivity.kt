@@ -1,5 +1,8 @@
 package ru.oxide.offline
 
+import ru.oxide.offline.platform.updater.CorrodeUpdater
+import ru.oxide.offline.platform.audio.CorrodeAudioController
+
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent
@@ -43,6 +46,8 @@ import android.widget.TextView
 import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
+    private val databaseExportRequest = 7402
+    private val databaseImportRequest = 7403
     private lateinit var store: GameStore
     private lateinit var content: LinearLayout
     // CORRODE typography: primary UI, readable descriptions, and technical battle logs.
@@ -52,7 +57,7 @@ class MainActivity : Activity() {
     private var page = "island"
     private var cardTone = 0
     private var updateStatus: TextView? = null
-    @Volatile private var updateCheckInProgress = false
+    private val updater by lazy { CorrodeUpdater(this, ::setUpdateStatus) }
     private var screenOverlay: FrameLayout? = null
     private var dropNotice: FrameLayout? = null
     private var dropNoticeTimer: TextView? = null
@@ -61,8 +66,7 @@ class MainActivity : Activity() {
     private var messageNotice: TextView? = null
     private var pushNotificationsCheckbox: android.widget.CheckBox? = null
     private val pushNotificationPermissionRequest = 7401
-    private var backgroundMusic: MediaPlayer? = null
-    private var uiSoundPlayer: MediaPlayer? = null
+    private val audio by lazy { CorrodeAudioController(this) }
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
     private var expandedStorageTransferItem: String? = null
@@ -76,7 +80,6 @@ class MainActivity : Activity() {
     private var radiationDialogOpen = false
     private val timerHandler = Handler(Looper.getMainLooper())
     private val liveTimers = mutableListOf<Pair<TextView, () -> String>>()
-    private var updatePromptVersion: String? = null
     private var timerScheduled = false
     private var lastTimerRefreshKey: String? = null
     private val timerTick = object : Runnable {
@@ -185,6 +188,31 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Deprecated in Android API; retained for compatibility with the current Activity flow")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: run {
+            toast("Файл не выбран")
+            return
+        }
+        when (requestCode) {
+            databaseExportRequest -> {
+                val error = GameDatabaseBackup(this, store).exportTo(uri)
+                toast(error ?: "Резервная копия CORRODE сохранена")
+            }
+            databaseImportRequest -> {
+                val error = GameDatabaseBackup(this, store).restoreFrom(uri)
+                if (error == null) {
+                    render()
+                    toast("Сохранение восстановлено")
+                } else {
+                    toast(error)
+                }
+            }
+        }
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -202,7 +230,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
-        startBackgroundMusic()
+        audio.startBackgroundMusic()
         if (::store.isInitialized) startLiveTimers()
         if (::store.isInitialized && store.radDeadline() > 0L) {
             if (store.radDeadline() <= System.currentTimeMillis() / 1000L) {
@@ -218,70 +246,17 @@ class MainActivity : Activity() {
     override fun onPause() {
         timerHandler.removeCallbacks(timerTick)
         timerScheduled = false
-        backgroundMusic?.pause()
+        audio.pauseBackgroundMusic()
         super.onPause()
     }
 
-    private fun startBackgroundMusic() {
-        if (isFinishing || isDestroyed) return
-        val player = backgroundMusic ?: try {
-            MediaPlayer.create(this, R.raw.music)?.apply {
-                isLooping = true
-                val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
-                    .getInt("background_music_volume", 70).coerceIn(0, 100) / 100f
-                setVolume(volume, volume)
-                setOnErrorListener { mp, _, _ ->
-                    if (backgroundMusic === mp) backgroundMusic = null
-                    mp.release()
-                    true
-                }
-                backgroundMusic = this
-            }
-        } catch (error: Exception) {
-            android.util.Log.e("OxideOffline", "Background music init failed", error)
-            null
-        } ?: return
-        try {
-            if (!player.isPlaying) player.start()
-        } catch (error: Exception) {
-            android.util.Log.e("OxideOffline", "Background music start failed", error)
-        }
-    }
-
     private fun playUiSound(resourceId: Int) {
-        try {
-            uiSoundPlayer?.let { previous ->
-                try { if (previous.isPlaying) previous.stop() } catch (_: Exception) {}
-                previous.release()
-            }
-            uiSoundPlayer = MediaPlayer.create(this, resourceId)?.apply {
-                setOnCompletionListener { player ->
-                    if (uiSoundPlayer === player) uiSoundPlayer = null
-                    player.release()
-                }
-                setOnErrorListener { player, _, _ ->
-                    if (uiSoundPlayer === player) uiSoundPlayer = null
-                    player.release()
-                    true
-                }
-                start()
-            }
-        } catch (error: Exception) {
-            android.util.Log.e("OxideOffline", "UI sound playback failed", error)
-            uiSoundPlayer?.release()
-            uiSoundPlayer = null
-        }
+        audio.playUiSound(resourceId)
     }
 
     private fun playActionClickSound() {
         val inWarehouse = page == "base" && baseSection == "storage" && storageSide == "storage"
-        if (inWarehouse) return
-        val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
-            .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
-        if (volume > 0f) {
-            (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager)
-                .playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
-        }
+        audio.playActionClickSound(inWarehouse)
     }
 
     private fun setCardClickListener(view: View, action: () -> Unit) {
@@ -292,18 +267,11 @@ class MainActivity : Activity() {
     }
 
     private fun updateBackgroundMusicVolume(progress: Int) {
-        val volume = progress.coerceIn(0, 100) / 100f
-        backgroundMusic?.setVolume(volume, volume)
+        audio.updateBackgroundMusicVolume(progress)
     }
 
     override fun onDestroy() {
-        backgroundMusic?.let { player ->
-            try { if (player.isPlaying) player.stop() } catch (_: Exception) {}
-            player.release()
-        }
-        backgroundMusic = null
-        uiSoundPlayer?.release()
-        uiSoundPlayer = null
+        audio.release()
         super.onDestroy()
     }
 
@@ -2003,7 +1971,7 @@ class MainActivity : Activity() {
             card("❤️ Медицина", "Создание и использование лечения") {
                 addGridRow(this,
                     { r -> addActionTile(r, "Бинт", "bandage", "Стоимость: 10 ткани", "🩹 Создать") { if(store.craftItem("bandage",0,mapOf("cloth" to 10))) toast("Бинт создан") else toast("Не хватает ткани на складе базы"); render() } },
-                    { r -> addActionTile(r, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") { if(store.spend(mapOf("bandage" to 1))) { store.heal(15); toast("Здоровье восстановлено") } else toast("Нет бинтов"); render() } }
+                    { r -> addActionTile(r, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") { if(store.healWithBandage()) toast("Здоровье восстановлено") else toast("Нет бинтов"); render() } }
                 )
             }
             return
@@ -2193,10 +2161,10 @@ class MainActivity : Activity() {
             maxLines = 2
         })
         when(store.baseLevel()) {
-            "twig" -> addActionTile(content,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() }
-            "wood" -> addActionTile(content,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов"); render() }
-            "stone" -> addActionTile(content,"Металлическое убежище","metal_fragments","2500 металла · 500 камня","⚙️ Улучшить",fullWidth=true) { if(store.spend(mapOf("metal" to 2500,"stone" to 500))) store.upgradeBase("metal") else toast("Не хватает материалов"); render() }
-            "metal" -> addActionTile(content,"МВК-убежище","hq_metal_ore","1000 МВК · 500 металла","🛡️ Улучшить",fullWidth=true) { if(store.spend(mapOf("hqm" to 1000,"metal" to 500))) store.upgradeBase("hqm") else toast("Не хватает материалов"); render() }
+            "twig" -> addActionTile(content,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(!store.upgradeBase("wood", mapOf("wood" to 1000))) toast("Нужно 1000 дерева"); render() }
+            "wood" -> addActionTile(content,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(!store.upgradeBase("stone", mapOf("stone" to 2500,"wood" to 500))) toast("Не хватает материалов"); render() }
+            "stone" -> addActionTile(content,"Металлическое убежище","metal_fragments","2500 металла · 500 камня","⚙️ Улучшить",fullWidth=true) { if(!store.upgradeBase("metal", mapOf("metal" to 2500,"stone" to 500))) toast("Не хватает материалов"); render() }
+            "metal" -> addActionTile(content,"МВК-убежище","hq_metal_ore","1000 МВК · 500 металла","🛡️ Улучшить",fullWidth=true) { if(!store.upgradeBase("hqm", mapOf("hqm" to 1000,"metal" to 500))) toast("Не хватает материалов"); render() }
             "hqm" -> content.addView(label("Максимальный уровень постройки уже достигнут.", 12f, false, 0xFFB8C6CB.toInt()))
         }
         val selected=baseSection
@@ -2693,16 +2661,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun compareVersions(first: String, second: String): Int {
-        val a = first.split(".").map { it.toIntOrNull() ?: 0 }
-        val b = second.split(".").map { it.toIntOrNull() ?: 0 }
-        for (i in 0 until maxOf(a.size, b.size)) {
-            val difference = (a.getOrElse(i) { 0 }).compareTo(b.getOrElse(i) { 0 })
-            if (difference != 0) return difference
-        }
-        return 0
-    }
-
     private fun setUpdateStatus(message: String) {
         runOnUiThread {
             updateStatus?.text = message
@@ -2711,167 +2669,8 @@ class MainActivity : Activity() {
     }
 
     private fun checkForUpdates(silent: Boolean = false) {
-        if (updateCheckInProgress) return
-        updateCheckInProgress = true
-        if (!silent) setUpdateStatus("Проверяю наличие обновлений…")
-        Thread {
-            var connection: HttpURLConnection? = null
-            try {
-                // A unique query string prevents stale update.json responses from CDN/device caches.
-                val manifestUrl = "https://raw.githubusercontent.com/bradarsmii95-cpu/-2/android-offline-mvp/update.json?check=${System.currentTimeMillis()}"
-                connection = (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 15000
-                    readTimeout = 15000
-                    useCaches = false
-                    setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
-                    setRequestProperty("Pragma", "no-cache")
-                    setRequestProperty("User-Agent", "CORRODE-Android-Updater")
-                }
-                if (connection.responseCode !in 200..299) {
-                    if (!silent) setUpdateStatus("Не удалось проверить обновления (HTTP ${connection.responseCode}).")
-                    return@Thread
-                }
-                val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                val latest = release.optString("version").trim()
-                val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "0.0.0"
-                if (latest.isBlank()) {
-                    if (!silent) setUpdateStatus("Сервер обновлений вернул пустой номер версии.")
-                    return@Thread
-                }
-                if (compareVersions(latest, current) <= 0) {
-                    if (!silent) setUpdateStatus("Последняя версия: $current (сервер: $latest)")
-                    return@Thread
-                }
-                val apkUrl = release.optString("apk_url").trim()
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    updatePromptVersion = latest
-                    setUpdateStatus("Доступно обновление $latest")
-                    val builder = android.app.AlertDialog.Builder(this)
-                        .setTitle("Доступна новая версия")
-                        .setMessage("Установлена версия $current. Доступна версия $latest.")
-                        .setNegativeButton("Позже", null)
-                    if (apkUrl.startsWith("https://")) {
-                        builder.setPositiveButton("Обновить") { _, _ -> downloadUpdate(apkUrl, latest) }
-                    } else {
-                        builder.setPositiveButton("Понятно", null)
-                            .setMessage("Версия $latest найдена, но APK пока не прикреплён к релизу.")
-                    }
-                    builder.show()
-                }
-            } catch (error: Exception) {
-                if (!silent) setUpdateStatus("Ошибка проверки: ${error.javaClass.simpleName}: ${error.message ?: "нет подробностей"}")
-            } finally {
-                connection?.disconnect()
-                updateCheckInProgress = false
-            }
-        }.start()
+        updater.checkForUpdates(silent)
     }
-
-    private fun downloadUpdate(apkUrl: String, latest: String) {
-        if (updateCheckInProgress) return
-        updateCheckInProgress = true
-        setUpdateStatus("Загружаю обновление $latest…")
-        Thread {
-            var apkConnection: HttpURLConnection? = null
-            try {
-                apkConnection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15000
-                    readTimeout = 30000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "Mini-RUST-Android")
-                }
-                val apkFile = java.io.File(cacheDir, "oxide-update.apk")
-                apkConnection.inputStream.use { input ->
-                    apkFile.outputStream().use { output -> input.copyTo(output) }
-                }
-                if (apkFile.length() < 100_000L) {
-                    apkFile.delete()
-                    setUpdateStatus("Файл обновления повреждён или слишком мал.")
-                    return@Thread
-                }
-                @Suppress("DEPRECATION")
-                val archiveFlags = if (Build.VERSION.SDK_INT >= 28)
-                    android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-                else android.content.pm.PackageManager.GET_SIGNATURES
-                val archiveInfo = packageManager.getPackageArchiveInfo(apkFile.absolutePath, archiveFlags)
-                if (archiveInfo == null || archiveInfo.packageName != packageName) {
-                    apkFile.delete()
-                    setUpdateStatus("APK не распознан или предназначен для другого приложения.")
-                    return@Thread
-                }
-                @Suppress("DEPRECATION")
-                val installedInfo = packageManager.getPackageInfo(packageName, archiveFlags)
-                @Suppress("DEPRECATION")
-                val archiveVersion = if (Build.VERSION.SDK_INT >= 28) archiveInfo.longVersionCode else archiveInfo.versionCode.toLong()
-                @Suppress("DEPRECATION")
-                val installedVersion = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else installedInfo.versionCode.toLong()
-                if (archiveVersion <= installedVersion) {
-                    apkFile.delete()
-                    setUpdateStatus("Скачанный APK не новее установленного.")
-                    return@Thread
-                }
-                val signaturesMatch = if (Build.VERSION.SDK_INT >= 28) {
-                    val installedSigners = installedInfo.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
-                    val archiveSigners = archiveInfo.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
-                    installedSigners != null && installedSigners == archiveSigners
-                } else {
-                    @Suppress("DEPRECATION")
-                    installedInfo.signatures?.map { it.toCharsString() }?.toSet() ==
-                        archiveInfo.signatures?.map { it.toCharsString() }?.toSet()
-                }
-                if (!signaturesMatch) {
-                    apkFile.delete()
-                    setUpdateStatus("Подпись APK отличается. Поверх установленной версии обновить нельзя.")
-                    return@Thread
-                }
-                runOnUiThread { installDownloadedUpdate(apkFile) }
-            } catch (_: Exception) {
-                setUpdateStatus("Ошибка загрузки обновления. Проверь интернет и попробуй ещё раз.")
-            } finally {
-                apkConnection?.disconnect()
-                updateCheckInProgress = false
-            }
-        }.start()
-    }
-
-    private fun installDownloadedUpdate(apkFile: java.io.File) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-            setUpdateStatus("Разреши установку приложений для этого приложения, затем нажми обновление ещё раз.")
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            return
-        }
-        try {
-            val installer = packageManager.packageInstaller
-            val params = android.content.pm.PackageInstaller.SessionParams(
-                android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL
-            ).apply {
-                setAppPackageName(packageName)
-                setSize(apkFile.length())
-            }
-            val sessionId = installer.createSession(params)
-            installer.openSession(sessionId).use { session ->
-                apkFile.inputStream().use { input ->
-                    session.openWrite("oxide-update.apk", 0, apkFile.length()).use { output ->
-                        input.copyTo(output)
-                        session.fsync(output)
-                    }
-                }
-                val callback = Intent(this, UpdateInstallReceiver::class.java)
-                val pending = PendingIntent.getBroadcast(
-                    this, sessionId, callback,
-                    PendingIntent.FLAG_UPDATE_CURRENT or
-                        (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-                )
-                session.commit(pending.intentSender)
-            }
-            setUpdateStatus("APK загружен. Откроется системное подтверждение установки.")
-        } catch (e: Exception) {
-            setUpdateStatus("Ошибка запуска установки: ${e.javaClass.simpleName}: ${e.message ?: "нет подробностей"}")
-        }
-    }
-
 
     private fun itemIconDrawable(id: String): Int {
         val candidates = listOfNotNull(itemIcons[id], id).distinct()
@@ -3451,11 +3250,52 @@ class MainActivity : Activity() {
             })
         }
 
+        layout.addView(
+            label("Резервная копия сохраняет локальный прогресс в отдельный файл. Храни файл вне телефона.", 13f, false, 0xFFB8C2C8.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        )
+        val exportButton = Button(this).apply {
+            text = "Экспортировать сохранение"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    putExtra(Intent.EXTRA_TITLE, "CORRODE-save-${System.currentTimeMillis()}.db")
+                }
+                startActivityForResult(intent, databaseExportRequest)
+            }
+        }
+        layout.addView(exportButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(6)
+        })
+
+        val importButton = Button(this).apply {
+            text = "Восстановить сохранение"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Восстановление сохранения")
+                    .setMessage("Текущий прогресс будет заменён выбранным файлом. Перед продолжением рекомендуется экспортировать текущую копию.")
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton("Выбрать файл") { _, _ ->
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/x-sqlite3", "application/vnd.sqlite3"))
+                        }
+                        startActivityForResult(intent, databaseImportRequest)
+                    }
+                    .show()
+            }
+        }
+        layout.addView(importButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            bottomMargin = dp(14)
+        })
+
         addVolumeControl("Фоновая музыка", "background_music_volume", musicValue)
         addVolumeControl("Звуки действий", "action_sounds_volume", effectsValue)
         AlertDialog.Builder(this)
             .setTitle("Настройки")
-            .setView(layout)
+            .setView(ScrollView(this).apply { addView(layout) })
             .setPositiveButton("Готово", null)
             .show()
     }

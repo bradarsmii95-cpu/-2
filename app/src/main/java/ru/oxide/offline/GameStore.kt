@@ -20,6 +20,7 @@ data class FurnaceSnapshot(
 }
 
 class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db", null, 16) {
+    private val inventoryStorage = InventoryStorageRepository()
     companion object {
         // Base wall HP and the minimum dedicated explosive raid requirement.
         // Twig is exactly half the wooden base and costs two Molotovs.
@@ -77,7 +78,6 @@ class GameStore(context: Context) : SQLiteOpenHelper(context, "oxide_offline.db"
         }
         if (oldVersion < 5) {
             db.execSQL("CREATE TABLE base_storage (item TEXT PRIMARY KEY, amount INTEGER NOT NULL)")
-            db.execSQL("DELETE FROM inventory")
         }
         if (oldVersion < 6) {
             db.execSQL("ALTER TABLE profile ADD COLUMN farm_search_ready_at INTEGER NOT NULL DEFAULT 0")
@@ -284,122 +284,41 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
         }
     }
 
-    private fun setAmount(db: SQLiteDatabase, item: String, amount: Int) {
-        db.insertWithOnConflict("inventory", null, ContentValues().apply {
-            put("item", item); put("amount", amount.coerceAtLeast(0))
-        }, SQLiteDatabase.CONFLICT_REPLACE)
-    }
+    fun inventory(): Map<String, Int> = inventoryStorage.inventory(readableDatabase)
 
-    fun inventory(): Map<String, Int> {
-        val result = linkedMapOf<String, Int>()
-        readableDatabase.rawQuery("SELECT item, amount FROM inventory ORDER BY item", null).use { c ->
-            while (c.moveToNext()) result[c.getString(0)] = c.getInt(1)
-        }
-        return result
-    }
+    fun amount(item: String): Int = inventoryStorage.amount(readableDatabase, item)
 
-    fun amount(item: String): Int = inventory()[item] ?: 0
+    fun storageInventory(): Map<String, Int> = inventoryStorage.storageInventory(readableDatabase)
 
-    fun storageInventory(): Map<String, Int> {
-        val result = linkedMapOf<String, Int>()
-        readableDatabase.rawQuery("SELECT item, amount FROM base_storage ORDER BY item", null).use { c ->
-            while (c.moveToNext()) result[c.getString(0)] = c.getInt(1)
-        }
-        return result
-    }
-    fun storageAmount(item: String): Int = storageInventory()[item] ?: 0
+    fun storageAmount(item: String): Int = inventoryStorage.storageAmount(readableDatabase, item)
 
-    fun isOnOuting(): Boolean {
-        readableDatabase.rawQuery(
-            "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at FROM profile WHERE id=1", null
-        ).use { c ->
-            return c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L || c.getLong(4) > 0L)
-        }
-    }
+    fun isOnOuting(): Boolean = inventoryStorage.isOnOuting(readableDatabase)
 
     fun moveItem(item: String, amount: Int, toStorage: Boolean): Boolean {
         if (amount <= 0) return false
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            // Во время любой активной вылазки склад недоступен в обе стороны.
-            val outing = db.rawQuery(
-                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at FROM profile WHERE id=1", null
-            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L || c.getLong(4) > 0L) }
-            if (outing) return false
-            val source = if (toStorage) "inventory" else "base_storage"
-            val destination = if (toStorage) "base_storage" else "inventory"
-            val available = readAmountFrom(db, source, item)
-            if (available < amount) return false
-            setAmountIn(db, source, item, available - amount)
-            setAmountIn(db, destination, item, readAmountFrom(db, destination, item) + amount)
-            db.setTransactionSuccessful()
-            return true
-        } finally { db.endTransaction() }
+        return inventoryStorage.moveItem(writableDatabase, item, amount, toStorage)
     }
 
-    fun depositAll(): Int {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            // Нельзя выгружать рюкзак на склад, пока персонаж находится в вылазке.
-            val outing = db.rawQuery(
-                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at FROM profile WHERE id=1", null
-            ).use { c -> c.moveToFirst() && (c.getLong(0) > 0L || c.getLong(1) > 0L || c.getLong(2) > 0L || c.getLong(3) > 0L || c.getLong(4) > 0L) }
-            if (outing) return 0
-            val items = mutableListOf<Pair<String, Int>>()
-            db.rawQuery("SELECT item, amount FROM inventory WHERE amount > 0", null).use { c ->
-                while (c.moveToNext()) items.add(c.getString(0) to c.getInt(1))
-            }
-            items.forEach { (item, count) ->
-                setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) + count)
-            }
-            db.execSQL("DELETE FROM inventory")
-            db.setTransactionSuccessful()
-            return items.size
-        } finally { db.endTransaction() }
-    }
+    fun depositAll(): Int = inventoryStorage.depositAll(writableDatabase)
 
-    private fun readAmountFrom(db: SQLiteDatabase, table: String, item: String): Int {
-        require(table == "inventory" || table == "base_storage")
-        db.rawQuery("SELECT amount FROM $table WHERE item=?", arrayOf(item)).use { c ->
-            return if (c.moveToFirst()) c.getInt(0) else 0
-        }
-    }
-    private fun setAmountIn(db: SQLiteDatabase, table: String, item: String, amount: Int) {
-        require(table == "inventory" || table == "base_storage")
-        db.insertWithOnConflict(table, null, ContentValues().apply {
-            put("item", item); put("amount", amount.coerceAtLeast(0))
-        }, SQLiteDatabase.CONFLICT_REPLACE)
-    }
+    private fun readAmountFrom(db: SQLiteDatabase, table: String, item: String): Int =
+        inventoryStorage.readAmountFrom(db, table, item)
+
+    private fun setAmountIn(db: SQLiteDatabase, table: String, item: String, amount: Int) =
+        inventoryStorage.setAmountIn(db, table, item, amount)
 
     fun add(item: String, amount: Int) {
         if (amount <= 0) return
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            setAmount(db, item, readAmount(db, item) + amount)
-            db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
+        inventoryStorage.add(writableDatabase, item, amount)
     }
 
-    fun spend(cost: Map<String, Int>): Boolean {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            if (cost.any { (item, count) -> readAmount(db, item) < count }) return false
-            cost.forEach { (item, count) -> setAmount(db, item, readAmount(db, item) - count) }
-            db.setTransactionSuccessful()
-            return true
-        } finally { db.endTransaction() }
-    }
+    fun spend(cost: Map<String, Int>): Boolean = inventoryStorage.spend(writableDatabase, cost)
 
-    private fun readAmount(db: SQLiteDatabase, item: String): Int {
-        db.rawQuery("SELECT amount FROM inventory WHERE item=?", arrayOf(item)).use { c ->
-            return if (c.moveToFirst()) c.getInt(0) else 0
-        }
-    }
+    private fun readAmount(db: SQLiteDatabase, item: String): Int =
+        inventoryStorage.readInventoryAmount(db, item)
 
+    private fun setAmount(db: SQLiteDatabase, item: String, amount: Int) =
+        inventoryStorage.setInventoryAmount(db, item, amount)
 
     fun furnaceSnapshot(large: Boolean = false): FurnaceSnapshot {
         val db = readableDatabase
@@ -528,14 +447,54 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
         writableDatabase.execSQL("UPDATE profile SET hp=MIN(100,hp+?) WHERE id=1", arrayOf(amount))
     }
 
+    fun healWithBandage(): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val bandages = readAmount(db, "bandage")
+            if (bandages < 1) return false
+            setAmount(db, "bandage", bandages - 1)
+            db.execSQL("UPDATE profile SET hp=MIN(100,hp+15) WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun baseLevel(): String {
         readableDatabase.rawQuery("SELECT base_level FROM profile WHERE id=1", null).use { c ->
             return if (c.moveToFirst()) c.getString(0) else "wood"
         }
     }
 
-    fun upgradeBase(next: String) {
-        writableDatabase.execSQL("UPDATE profile SET base_level=? WHERE id=1", arrayOf(next))
+    fun upgradeBase(next: String, cost: Map<String, Int>): Boolean {
+        val nextLevel = mapOf(
+            "twig" to "wood",
+            "wood" to "stone",
+            "stone" to "metal",
+            "metal" to "hqm"
+        )
+        if (cost.isEmpty() || cost.any { (item, count) -> item.isBlank() || count <= 0 }) return false
+
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val current = db.rawQuery("SELECT base_level FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getString(0) else return false
+            }
+            if (nextLevel[current] != next) return false
+            if (cost.any { (item, count) -> readAmount(db, item) < count }) return false
+
+            cost.forEach { (item, count) ->
+                setAmount(db, item, readAmount(db, item) - count)
+            }
+            db.execSQL("UPDATE profile SET base_level=? WHERE id=1", arrayOf(next))
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun farmStartedAt(): Long {
@@ -786,9 +745,16 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun equipBow(): Boolean {
-        if (amount("bow") <= 0) return false
-        writableDatabase.execSQL("UPDATE profile SET equipped_weapon='bow' WHERE id=1")
-        return true
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, "bow") <= 0) return false
+            db.execSQL("UPDATE profile SET equipped_weapon='bow' WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun equippedWeapon(): String? {
@@ -938,12 +904,31 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     fun underwaterReadyAt(): Long = readableDatabase.rawQuery("SELECT underwater_ready_at FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
 
     fun startUnderwater(): String {
-        val now = System.currentTimeMillis() / 1000L
-        if (amount("diving_tank") <= 0) return "no_tank"
-        if (farmStartedAt() > 0L || roadStartedAt() > 0L || radtownStartedAt() > 0L || radDeadline() > now || underwaterStartedAt() > 0L) return "busy"
-        if (underwaterReadyAt() > now) return "cooldown"
-        writableDatabase.execSQL("UPDATE profile SET underwater_started_at=? WHERE id=1", arrayOf(now))
-        return "started"
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, "diving_tank") <= 0) return "no_tank"
+            val state = db.rawQuery(
+                "SELECT farm_started_at, road_started_at, radtown_started_at, rad_deadline, underwater_started_at, underwater_ready_at FROM profile WHERE id=1",
+                null
+            ).use { c ->
+                if (c.moveToFirst()) LongArray(6) { c.getLong(it) } else return "busy"
+            }
+            val now = System.currentTimeMillis() / 1000L
+            if (state[0] > 0L || state[1] > 0L || state[2] > 0L ||
+                state[3] > now || state[4] > 0L
+            ) return "busy"
+            if (state[5] > now) return "cooldown"
+
+            db.execSQL(
+                "UPDATE profile SET underwater_started_at=? WHERE id=1",
+                arrayOf(now)
+            )
+            db.setTransactionSuccessful()
+            return "started"
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun claimUnderwater(): Triple<Map<String, Int>, Boolean, Boolean>? {
@@ -1108,8 +1093,17 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun setEquippedWeapon(item: String): Boolean {
-        if (item !in listOf("bow", "revolver", "semi_rifle", "smg", "ak47") || amount(item) <= 0) return false
-        writableDatabase.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(item)); return true
+        if (item !in listOf("bow", "revolver", "semi_rifle", "smg", "ak47")) return false
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, item) <= 0) return false
+            db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(item))
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun startHeliAttack(): String {
@@ -1140,24 +1134,31 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun upgradeWorkbench(): Boolean {
-        val level = workbenchLevel()
-        if (level >= 3) return false
-        val cost = when (level) {
-            0 -> mapOf("scrap" to 50, "wood" to 300, "metal" to 100)
-            1 -> mapOf("scrap" to 250, "metal" to 500, "hqm" to 15)
-            else -> mapOf("scrap" to 750, "metal" to 1000, "hqm" to 50)
-        }
         val db = writableDatabase
         db.beginTransaction()
         try {
+            val level = db.rawQuery(
+                "SELECT workbench_level FROM profile WHERE id=1",
+                null
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else return false }
+            if (level >= 3) return false
+
+            val cost = when (level) {
+                0 -> mapOf("scrap" to 50, "wood" to 300, "metal" to 100)
+                1 -> mapOf("scrap" to 250, "metal" to 500, "hqm" to 15)
+                else -> mapOf("scrap" to 750, "metal" to 1000, "hqm" to 50)
+            }
             if (cost.any { (item, count) -> readAmountFrom(db, "base_storage", item) < count }) return false
+
             cost.forEach { (item, count) ->
                 setAmountIn(db, "base_storage", item, readAmountFrom(db, "base_storage", item) - count)
             }
             db.execSQL("UPDATE profile SET workbench_level=? WHERE id=1", arrayOf(level + 1))
             db.setTransactionSuccessful()
             return true
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun spendStorage(cost: Map<String, Int>): Boolean {
@@ -1201,11 +1202,22 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun craftItem(item: String, tier: Int, cost: Map<String, Int>, count: Int = 1): Boolean {
-        if (count <= 0 || workbenchLevel() < tier) return false
-        if (tier > 0 && !isBlueprintUnlocked(item)) return false
+        if (count <= 0) return false
         val db = writableDatabase
         db.beginTransaction()
         try {
+            val currentTier = db.rawQuery(
+                "SELECT workbench_level FROM profile WHERE id=1",
+                null
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+            if (currentTier < tier) return false
+            if (tier > 0) {
+                val unlocked = db.rawQuery(
+                    "SELECT 1 FROM blueprints WHERE item=?",
+                    arrayOf(item)
+                ).use { c -> c.moveToFirst() }
+                if (!unlocked) return false
+            }
             if (cost.any { (resource, amount) -> readAmountFrom(db, "base_storage", resource) < amount }) return false
             cost.forEach { (resource, amount) ->
                 setAmountIn(db, "base_storage", resource,
@@ -1214,7 +1226,9 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
             setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
             db.setTransactionSuccessful()
             return true
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun craftHazmat(): Boolean {
@@ -1229,24 +1243,42 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
 
     fun startRadtown(card: String, ignoreCooldown: Boolean = false): String {
         if (card !in listOf("keycard_green", "keycard_blue", "keycard_red")) return "bad_card"
-        if (amount(card) <= 0) return "no_card"
-        val now = System.currentTimeMillis() / 1000L
-        if (radtownStartedAt() > 0L || radDeadline() > now || farmStartedAt() > 0L || roadStartedAt() > 0L || underwaterStartedAt() > 0L || underwaterReadyAt() > now) return "busy"
-        if (!ignoreCooldown && radtownReadyAt() > now) return "cooldown"
-        if (amount("hazmat") <= 0) {
-            writableDatabase.execSQL("UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1", arrayOf<Any?>(now + 10L, card))
-            return "danger"
-        }
+
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val available = readAmountFrom(db, "inventory", card)
-            if (available <= 0) return "no_card"
-            setAmountIn(db, "inventory", card, available - 1)
-            db.execSQL("UPDATE profile SET radtown_started_at=?, radtown_card=? WHERE id=1", arrayOf<Any?>(now, card))
+            if (readAmount(db, card) <= 0) return "no_card"
+            val state = db.rawQuery(
+                "SELECT radtown_started_at, rad_deadline, farm_started_at, road_started_at, underwater_started_at, underwater_ready_at, radtown_ready_at FROM profile WHERE id=1",
+                null
+            ).use { c ->
+                if (c.moveToFirst()) LongArray(7) { c.getLong(it) } else return "busy"
+            }
+            val now = System.currentTimeMillis() / 1000L
+            if (state[0] > 0L || state[1] > now || state[2] > 0L ||
+                state[3] > 0L || state[4] > 0L || state[5] > now
+            ) return "busy"
+            if (!ignoreCooldown && state[6] > now) return "cooldown"
+
+            if (readAmount(db, "hazmat") <= 0) {
+                db.execSQL(
+                    "UPDATE profile SET rad_deadline=?, rad_card=? WHERE id=1",
+                    arrayOf<Any?>(now + 10L, card)
+                )
+                db.setTransactionSuccessful()
+                return "danger"
+            }
+
+            setAmount(db, card, readAmount(db, card) - 1)
+            db.execSQL(
+                "UPDATE profile SET radtown_started_at=?, radtown_card=? WHERE id=1",
+                arrayOf<Any?>(now, card)
+            )
             db.setTransactionSuccessful()
             return "started"
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun escapeRadiation(): Boolean {
@@ -1366,14 +1398,28 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun equipStonePickaxe(): Boolean {
-        if (amount("pickaxe_stone") <= 0) return false
-        writableDatabase.execSQL("UPDATE profile SET pickaxe_key='pickaxe_stone' WHERE id=1")
-        return true
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, "pickaxe_stone") <= 0) return false
+            db.execSQL("UPDATE profile SET pickaxe_key='pickaxe_stone' WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun equipIronPickaxe(): Boolean {
-        if (amount("pickaxe") <= 0) return false
-        writableDatabase.execSQL("UPDATE profile SET pickaxe_key='pickaxe' WHERE id=1")
-        return true
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, "pickaxe") <= 0) return false
+            db.execSQL("UPDATE profile SET pickaxe_key='pickaxe' WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 }

@@ -15,7 +15,7 @@
         android:usesCleartextTraffic="false">
 
         <receiver
-            android:name=".UpdateInstallReceiver"
+            android:name="ru.oxide.offline.platform.updater.UpdateInstallReceiver"
             android:exported="false" />
 
         <service

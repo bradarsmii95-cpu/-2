@@ -1,0 +1,60 @@
+name: CORRODE Basic Build Checks
+
+on:
+  push:
+    branches: [refactor/safety-foundation]
+    paths:
+      - "app/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/ci-architecture.yml"
+  pull_request:
+    branches: [push-infrastructure]
+    paths:
+      - "app/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/ci-architecture.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corrode-safety-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Restore build-time artwork and video resources
+        run: |
+          git fetch --no-tags origin "refs/heads/загруженные-файлы:refs/remotes/origin/загруженные-файлы"
+          git fetch --no-tags origin main
+          mkdir -p app/src/main/res/drawable-nodpi app/src/main/res/raw
+          git show "refs/remotes/origin/загруженные-файлы:фарм.jpg" > app/src/main/res/drawable-nodpi/corrode_farm_tile.jpg
+          git show "refs/remotes/origin/загруженные-файлы:дорога.jpg" > app/src/main/res/drawable-nodpi/corrode_road_tile.jpg
+          git show "refs/remotes/origin/загруженные-файлы:рт.jpeg" > app/src/main/res/drawable-nodpi/corrode_radtown_tile.jpeg
+          git show "refs/remotes/origin/загруженные-файлы:водный_мир.webp" > app/src/main/res/drawable-nodpi/corrode_underwater_tile.webp
+          git show "refs/remotes/origin/загруженные-файлы:oxidised-iron-2k-orange.jpg" > app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k_orange.jpg
+          git show "refs/remotes/origin/main:20261221_012043.mp4" > app/src/main/res/raw/battle_video.mp4
+          test -s app/src/main/res/drawable-nodpi/corrode_farm_tile.jpg
+          test -s app/src/main/res/drawable-nodpi/corrode_road_tile.jpg
+          test -s app/src/main/res/drawable-nodpi/corrode_radtown_tile.jpeg
+          test -s app/src/main/res/drawable-nodpi/corrode_underwater_tile.webp
+          test -s app/src/main/res/drawable-nodpi/corrode_oxidised_iron_2k_orange.jpg
+          test -s app/src/main/res/raw/battle_video.mp4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compile app and run local unit tests
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest
