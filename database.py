@@ -63,6 +63,17 @@ def init_db():
     )
     """)
     
+    # 3. Единый постоянный рюкзак игрока: все переносимые предметы и ресурсы.
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS backpack (
+        user_id INTEGER NOT NULL,
+        item_id TEXT NOT NULL,
+        count INTEGER NOT NULL DEFAULT 0 CHECK(count >= 0),
+        PRIMARY KEY (user_id, item_id)
+    )
+    """)
+    c.execute("CREATE INDEX IF NOT EXISTS idx_backpack_user ON backpack(user_id)")
+
     # 3. Изученные чертежи
     c.execute("""
     CREATE TABLE IF NOT EXISTS blueprints (
