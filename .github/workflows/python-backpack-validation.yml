@@ -1,0 +1,69 @@
+name: CORRODE Backpack Validation
+
+on:
+  push:
+    branches: [feature/unified-backpack-combat]
+    paths:
+      - "bot.py"
+      - "database.py"
+      - "game_logic.py"
+      - "config.py"
+      - ".github/workflows/python-backpack-validation.yml"
+  pull_request:
+    branches: [push-infrastructure]
+    paths:
+      - "bot.py"
+      - "database.py"
+      - "game_logic.py"
+      - "config.py"
+      - ".github/workflows/python-backpack-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile gameplay modules
+        run: python -m py_compile bot.py database.py game_logic.py config.py
+      - name: Verify unified combat inventory
+        run: |
+          python - <<'PY'
+          import random
+          import game_logic
+
+          random.seed(17)
+          attacker = {
+              "name": "Attacker",
+              "hp": 100,
+              "backpack": {
+                  "ak47": 1,
+                  "ammo_556": 6,
+                  "armor_metal": 1,
+                  "syringe": 1,
+              },
+          }
+          defender = {
+              "name": "Defender",
+              "hp": 100,
+              "backpack": {
+                  "bow": 1,
+                  "ammo_arrows": 4,
+                  "armor_cloth": 1,
+                  "bandage": 2,
+              },
+          }
+          result = game_logic.resolve_combat(attacker, defender)
+          for key in ("attacker_final", "defender_final"):
+              final = result[key]
+              assert isinstance(final.get("backpack"), dict)
+              assert all(int(value) >= 0 for value in final["backpack"].values())
+          assert result["attacker_final"]["backpack"]["ammo_556"] <= 6
+          assert result["defender_final"]["backpack"]["ammo_arrows"] <= 4
+          print("Backpack combat validation passed")
+          PY
