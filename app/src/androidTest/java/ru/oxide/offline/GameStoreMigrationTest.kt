@@ -165,9 +165,9 @@ class GameStoreMigrationTest {
 
             store.add("pickaxe_stone", 1)
             assertTrue(store.equipStonePickaxe())
-            assertEquals("pickaxe_stone", store.equippedPickaxe())
+            assertEquals("pickaxe_stone", db.rawQuery("SELECT pickaxe_key FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null })
             assertTrue(!store.equipIronPickaxe())
-            assertEquals("pickaxe_stone", store.equippedPickaxe())
+            assertEquals("pickaxe_stone", db.rawQuery("SELECT pickaxe_key FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null })
         } finally {
             store.close()
         }
