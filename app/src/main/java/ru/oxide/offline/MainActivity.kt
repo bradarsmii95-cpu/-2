@@ -2030,7 +2030,7 @@ class MainActivity : Activity() {
             card("❤️ Медицина", "Создание и использование лечения") {
                 addGridRow(this,
                     { r -> addActionTile(r, "Бинт", "bandage", "Стоимость: 10 ткани", "🩹 Создать") { if(store.craftItem("bandage",0,mapOf("cloth" to 10))) toast("Бинт создан") else toast("Не хватает ткани на складе базы"); render() } },
-                    { r -> addActionTile(r, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") { if(store.spend(mapOf("bandage" to 1))) { store.heal(15); toast("Здоровье восстановлено") } else toast("Нет бинтов"); render() } }
+                    { r -> addActionTile(r, "Лечение", "bandage", "+15 здоровья", "❤️ Использовать") { if(store.healWithBandage()) toast("Здоровье восстановлено") else toast("Нет бинтов"); render() } }
                 )
             }
             return
@@ -2220,10 +2220,10 @@ class MainActivity : Activity() {
             maxLines = 2
         })
         when(store.baseLevel()) {
-            "twig" -> addActionTile(content,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(store.spend(mapOf("wood" to 1000))) store.upgradeBase("wood") else toast("Нужно 1000 дерева"); render() }
-            "wood" -> addActionTile(content,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(store.spend(mapOf("stone" to 2500,"wood" to 500))) store.upgradeBase("stone") else toast("Не хватает материалов"); render() }
-            "stone" -> addActionTile(content,"Металлическое убежище","metal_fragments","2500 металла · 500 камня","⚙️ Улучшить",fullWidth=true) { if(store.spend(mapOf("metal" to 2500,"stone" to 500))) store.upgradeBase("metal") else toast("Не хватает материалов"); render() }
-            "metal" -> addActionTile(content,"МВК-убежище","hq_metal_ore","1000 МВК · 500 металла","🛡️ Улучшить",fullWidth=true) { if(store.spend(mapOf("hqm" to 1000,"metal" to 500))) store.upgradeBase("hqm") else toast("Не хватает материалов"); render() }
+            "twig" -> addActionTile(content,"Деревянное убежище","wood","Стоимость: 1000 дерева","🪵 Улучшить",fullWidth=true) { if(!store.upgradeBase("wood", mapOf("wood" to 1000))) toast("Нужно 1000 дерева"); render() }
+            "wood" -> addActionTile(content,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(!store.upgradeBase("stone", mapOf("stone" to 2500,"wood" to 500))) toast("Не хватает материалов"); render() }
+            "stone" -> addActionTile(content,"Металлическое убежище","metal_fragments","2500 металла · 500 камня","⚙️ Улучшить",fullWidth=true) { if(!store.upgradeBase("metal", mapOf("metal" to 2500,"stone" to 500))) toast("Не хватает материалов"); render() }
+            "metal" -> addActionTile(content,"МВК-убежище","hq_metal_ore","1000 МВК · 500 металла","🛡️ Улучшить",fullWidth=true) { if(!store.upgradeBase("hqm", mapOf("hqm" to 1000,"metal" to 500))) toast("Не хватает материалов"); render() }
             "hqm" -> content.addView(label("Максимальный уровень постройки уже достигнут.", 12f, false, 0xFFB8C6CB.toInt()))
         }
         val selected=baseSection
