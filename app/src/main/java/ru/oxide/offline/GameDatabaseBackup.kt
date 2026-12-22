@@ -21,7 +21,12 @@ internal class GameDatabaseBackup(
         return try {
             val database = store.writableDatabase
             database.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { cursor ->
-                while (cursor.moveToNext()) Unit
+                check(cursor.moveToFirst()) {
+                    "SQLite не вернула результат контрольной точки WAL"
+                }
+                check(cursor.getInt(0) == 0) {
+                    "SQLite не смогла завершить контрольную точку WAL: база занята"
+                }
             }
             store.close()
 
