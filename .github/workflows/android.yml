@@ -20,13 +20,12 @@ on:
         required: false
         type: string
   push:
-    branches: [ android-offline-mvp, push-infrastructure ]
+    branches: [ push-infrastructure ]
     paths:
       - "app/**"
       - "*.gradle.kts"
       - "gradle.properties"
       - "*.zip"
-      - ".github/workflows/android.yml"
 
 concurrency:
   group: android-offline-${{ github.ref }}
@@ -37,6 +36,7 @@ permissions:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/push-infrastructure'
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
