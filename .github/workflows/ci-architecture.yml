@@ -20,11 +20,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: corrode-safety-${{ github.ref }}
+  group: corrode-safety-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compile app and run local unit tests
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+
   instrumentation:
+    needs: compile
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -42,7 +61,7 @@ jobs:
       - name: Run Android migration and storage tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 30
           target: google_apis
           arch: x86_64
           disable-animations: true
