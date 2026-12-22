@@ -232,7 +232,6 @@ MEDICINE = {
     "bandage": {
         "name": "Бинт",
         "heal": 15,
-        "pocket_limit": 2,
         "tier": 0,
         "research_cost": 0,
         "craft_time": 10,
@@ -241,7 +240,6 @@ MEDICINE = {
     "syringe": {
         "name": "Медшприц",
         "heal": 35,
-        "pocket_limit": 1,
         "tier": 2,
         "research_cost": 125,
         "craft_time": 20,
