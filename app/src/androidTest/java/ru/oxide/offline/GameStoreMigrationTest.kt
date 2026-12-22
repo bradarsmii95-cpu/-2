@@ -44,6 +44,50 @@ class GameStoreMigrationTest {
         }
     }
 
+    @Test
+    fun baseUpgradeSpendsResourcesAndChangesLevelInOneOperation() {
+        createSchema13Database()
+        val store = GameStore(context)
+        try {
+            assertTrue(store.upgradeBase("metal", mapOf("stone" to 100)))
+            assertEquals("metal", store.baseLevel())
+            assertEquals(25, store.amount("stone"))
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun rejectedBaseUpgradeDoesNotSpendResources() {
+        createSchema13Database()
+        val store = GameStore(context)
+        try {
+            assertTrue(!store.upgradeBase("metal", mapOf("stone" to 126)))
+            assertEquals("stone", store.baseLevel())
+            assertEquals(125, store.amount("stone"))
+            assertTrue(!store.upgradeBase("hqm", mapOf("stone" to 1)))
+            assertEquals(125, store.amount("stone"))
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun bandageHealingConsumesOneBandageAndRestoresFifteenHealth() {
+        createSchema13Database()
+        val store = GameStore(context)
+        try {
+            store.add("bandage", 1)
+            assertTrue(store.healWithBandage())
+            assertEquals(88, store.hp())
+            assertEquals(0, store.amount("bandage"))
+            assertTrue(!store.healWithBandage())
+            assertEquals(88, store.hp())
+        } finally {
+            store.close()
+        }
+    }
+
     private fun createSchema4Database() {
         val file = context.getDatabasePath(DATABASE_NAME)
         file.parentFile?.mkdirs()
