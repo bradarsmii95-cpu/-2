@@ -604,23 +604,18 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val profile = db.rawQuery(
-                "SELECT farm_started_at, pickaxe_key FROM profile WHERE id=1", null
-            ).use { c ->
-                if (c.moveToFirst()) c.getLong(0) to c.getString(1) else 0L to null
-            }
-            val started = profile.first
+            val started = db.rawQuery(
+                "SELECT farm_started_at FROM profile WHERE id=1", null
+            ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+            val farmItems = inventoryStorage.inventory(db)
             if (started <= 0L) return emptyMap()
 
             val now = System.currentTimeMillis() / 1000L
             val seconds = (now - started).coerceIn(0L, 3600L).toInt()
             if (seconds < 10) return emptyMap()
 
-            val mult = when (profile.second) {
-                "pickaxe" -> 2.0
-                "pickaxe_stone" -> 1.5
-                else -> 1.0
-            }
+            val selectedPickaxe = BackpackCatalog.bestTool(farmItems, "pickaxe")
+            val mult = BackpackCatalog.tools[selectedPickaxe]?.multiplier ?: 1.0
             val minutes = seconds / 60.0
             val loot = linkedMapOf(
                 "wood" to (minutes * Random.nextInt(110, 141) * mult).roundToInt(),
@@ -682,43 +677,32 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             db.rawQuery("SELECT item, amount FROM inventory WHERE amount>0", null).use { c ->
                 while (c.moveToNext()) carried[c.getString(0)] = c.getInt(1)
             }
-            val profile = db.rawQuery("SELECT equipped_weapon, armor_key, hp FROM profile WHERE id=1", null).use { c ->
-                if (c.moveToFirst()) Triple(c.getString(0), c.getString(1) ?: "naked", c.getInt(2)) else Triple(null, "naked", 100)
+            val profileHp = db.rawQuery("SELECT hp FROM profile WHERE id=1", null).use { c ->
+                if (c.moveToFirst()) c.getInt(0) else 100
             }
-            val selectedWeapon = CombatEngine.selectBestWeapon(carried)
-            val weaponAmmoKey = when (selectedWeapon) {
-                "bow" -> "arrow"
-                "revolver" -> "ammo_pistol"
-                "semi_rifle", "smg", "ak47" -> "ammo_556"
-                else -> null
-            }
-            val selectedAmmo = weaponAmmoKey?.let { carried[it] ?: 0 } ?: 0
-            db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(selectedWeapon))
-            val player = Combatant(
-                "Ты", profile.third, selectedWeapon,
-                if (selectedWeapon == "bow") selectedAmmo else 0,
-                carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile.second,
-                if (selectedWeapon != null && selectedWeapon != "bow") selectedAmmo else 0
-            )
+            val player = Combatant("Ты", profileHp, carried.toMutableMap())
             val npcBow = Random.nextBoolean()
+            val npcItems = mutableMapOf<String, Int>()
+            if (npcBow) {
+                npcItems["bow"] = 1
+                npcItems["arrow"] = Random.nextInt(2, 7)
+            }
+            val npcBandages = Random.nextInt(0, 2)
+            if (npcBandages > 0) npcItems["bandage"] = npcBandages
             val npc = Combatant(if (npcBow) "Фармила с луком" else "Фармила без оружия",
-                Random.nextInt(75, 101), if (npcBow) "bow" else null,
-                if (npcBow) Random.nextInt(2, 7) else 0, Random.nextInt(0, 2), 0, "naked")
+                Random.nextInt(75, 101), npcItems)
             val fight = CombatEngine.resolve(player, npc, "Поиск фармилы")
             val won = fight.winner == "player"
             val loot = linkedMapOf<String, Int>()
             if (won) {
-                if (selectedWeapon == "bow") setAmountIn(db, "inventory", "arrow", fight.playerFinal.arrows)
-                else if (weaponAmmoKey != null) setAmountIn(db, "inventory", weaponAmmoKey, fight.playerFinal.firearmAmmo)
-                setAmountIn(db, "inventory", "bandage", fight.playerFinal.bandages)
-                setAmountIn(db, "inventory", "syringe", fight.playerFinal.syringes)
+                replaceInventory(db, fight.playerFinal.backpack)
                 val npcLoot = linkedMapOf("wood" to Random.nextInt(20, 101), "stone" to Random.nextInt(10, 81), "cloth" to Random.nextInt(1, 16))
                 if (Random.nextDouble() < 0.35) npcLoot["scrap"] = Random.nextInt(5, 21)
                 if (npcBow) {
                     npcLoot["bow"] = 1
-                    if (fight.opponentFinal.arrows > 0) npcLoot["arrow"] = fight.opponentFinal.arrows
+                    if ((fight.opponentFinal.backpack["arrow"] ?: 0) > 0) npcLoot["arrow"] = fight.opponentFinal.backpack.getValue("arrow")
                 }
-                if (fight.opponentFinal.bandages > 0) npcLoot["bandage"] = fight.opponentFinal.bandages
+                if ((fight.opponentFinal.backpack["bandage"] ?: 0) > 0) npcLoot["bandage"] = fight.opponentFinal.backpack.getValue("bandage")
                 npcLoot.forEach { (k, v) -> loot[k] = (loot[k] ?: 0) + v }
                 loot.forEach { (k, v) -> setAmountIn(db, "inventory", k, readAmountFrom(db, "inventory", k) + v) }
             } else {
@@ -748,27 +732,10 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             db.rawQuery("SELECT item, amount FROM inventory WHERE amount>0", null).use { c ->
                 while (c.moveToNext()) carried[c.getString(0)] = c.getInt(1)
             }
-            val profile = db.rawQuery("SELECT armor_key FROM profile WHERE id=1", null).use { c ->
-                if (c.moveToFirst()) (c.getString(0) ?: "naked") else "naked"
-            }
-            val selectedWeapon = CombatEngine.selectBestWeapon(carried)
-            val weaponAmmoKey = when (selectedWeapon) {
-                "bow" -> "arrow"
-                "revolver" -> "ammo_pistol"
-                "semi_rifle", "smg", "ak47" -> "ammo_556"
-                else -> null
-            }
-            val selectedAmmo = weaponAmmoKey?.let { carried[it] ?: 0 } ?: 0
-            db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(selectedWeapon))
-            val player = Combatant(
-                "Ты", 100, selectedWeapon,
-                if (selectedWeapon == "bow") selectedAmmo else 0,
-                carried["bandage"] ?: 0, carried["syringe"] ?: 0, profile,
-                if (selectedWeapon != null && selectedWeapon != "bow") selectedAmmo else 0
-            )
-            val bot = Combatant(
-                "Бот", 100, "bow", 8, 1, 0, "armor_wood"
-            )
+            val player = Combatant("Ты", 100, carried.toMutableMap())
+            val bot = Combatant("Бот", 100, mutableMapOf(
+                "bow" to 1, "arrow" to 8, "bandage" to 1, "armor_wood" to 1
+            ))
             val simulated = CombatEngine.resolve(player, bot, "Бой с ботом")
             val won = forceWin
             val forcedPlayer = simulated.playerFinal.copy(
@@ -787,10 +754,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             )
             val loot = linkedMapOf<String, Int>()
             if (won) {
-                if (selectedWeapon == "bow") setAmountIn(db, "inventory", "arrow", forcedPlayer.arrows)
-                else if (weaponAmmoKey != null) setAmountIn(db, "inventory", weaponAmmoKey, forcedPlayer.firearmAmmo)
-                setAmountIn(db, "inventory", "bandage", forcedPlayer.bandages)
-                setAmountIn(db, "inventory", "syringe", forcedPlayer.syringes)
+                replaceInventory(db, forcedPlayer.backpack)
                 loot["scrap"] = Random.nextInt(15, 41)
                 loot["wood"] = Random.nextInt(30, 81)
                 loot["stone"] = Random.nextInt(20, 61)
@@ -822,7 +786,6 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
         db.beginTransaction()
         try {
             if (readAmount(db, "bow") <= 0) return false
-            db.execSQL("UPDATE profile SET equipped_weapon='bow' WHERE id=1")
             db.setTransactionSuccessful()
             return true
         } finally {
@@ -830,11 +793,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
         }
     }
 
-    fun equippedWeapon(): String? {
-        readableDatabase.rawQuery("SELECT equipped_weapon FROM profile WHERE id=1", null).use { c ->
-            return if (c.moveToFirst()) c.getString(0) else null
-        }
-    }
+    fun equippedWeapon(): String? = BackpackCatalog.bestWeapon(inventory())
 
     fun roadStartedAt(): Long {
         readableDatabase.rawQuery("SELECT road_started_at FROM profile WHERE id=1", null).use { c ->
