@@ -284,12 +284,6 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
         }
     }
 
-    private fun setAmount(db: SQLiteDatabase, item: String, amount: Int) {
-        db.insertWithOnConflict("inventory", null, ContentValues().apply {
-            put("item", item); put("amount", amount.coerceAtLeast(0))
-        }, SQLiteDatabase.CONFLICT_REPLACE)
-    }
-
     fun inventory(): Map<String, Int> = inventoryStorage.inventory(readableDatabase)
 
     fun amount(item: String): Int = inventoryStorage.amount(readableDatabase, item)
