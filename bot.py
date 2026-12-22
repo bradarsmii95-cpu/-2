@@ -5285,15 +5285,15 @@ def on_callback_query(call):
         res_name = tier_info["upkeep_res"]
         max_res = tier_info["max_cabinet_res"]
         
-        # Сколько есть на складе
-        available = get_storage_item(uid, res_name)
+        # Сколько есть в рюкзаке
+        available = get_backpack_item(uid, res_name)
         if available <= 0:
             bot.answer_callback_query(call.id, f"❌ На складе нет ресурса {res_name} для заправки шкафа! Иди на фарм.", show_alert=True)
             return
             
         to_add = min(available, max_res)
         # Списываем со склада
-        add_storage_item(uid, res_name, -to_add)
+        add_backpack_item(uid, res_name, -to_add)
         
         # Начисляем время (макс 24ч для дерева/камня/железа, 48ч для МВК)
         hours_added = to_add / tier_info["upkeep_rate_per_hour"]
@@ -5329,7 +5329,7 @@ def on_callback_query(call):
         has_all = True
         cost_lines = []
         for res_k, res_amt in cost.items():
-            avail = get_storage_item(uid, res_k)
+            avail = get_backpack_item(uid, res_k)
             r_title = RES_NAMES.get(res_k, (res_k, ""))[0]
             status_icon = "✅" if avail >= res_amt else "❌"
             cost_lines.append(f"• {status_icon} {r_title}: <b>{avail} / {res_amt}</b>")
@@ -5338,7 +5338,7 @@ def on_callback_query(call):
                 
         text = (
             f"⬆️ <b>УЛУЧШЕНИЕ БАЗЫ: {config.BASE_TIERS[cur_tier]['name']} ➔ {next_info['name']}</b>\n\n"
-            f"<b>Требуемые ресурсы в сундуке:</b>\n" + "\n".join(cost_lines) + "\n\n"
+            f"<b>Требуемые ресурсы в рюкзаке:</b>\n" + "\n".join(cost_lines) + "\n\n"
             f"<b>Преимущества {next_info['name']}:</b>\n"
             f"• Вместимость сундука: до <b>{next_info['chest_limits']['res']}</b> ед. ресурсов\n"
             f"• Вместимость шкафа: <b>{next_info['max_cabinet_hours']} ч.</b> ({next_info['max_cabinet_res']} {next_info['upkeep_res']})\n"
@@ -5360,11 +5360,11 @@ def on_callback_query(call):
             return
         cost = target_info["upgrade_cost"]
         for res_k, res_amt in cost.items():
-            if get_storage_item(uid, res_k) < res_amt:
+            if get_backpack_item(uid, res_k) < res_amt:
                 bot.answer_callback_query(call.id, f"❌ Недостаточно {res_k}!", show_alert=True)
                 return
         for res_k, res_amt in cost.items():
-            add_storage_item(uid, res_k, -res_amt)
+            add_backpack_item(uid, res_k, -res_amt)
             
         conn = database.get_connection()
         c = conn.cursor()
@@ -5489,9 +5489,9 @@ def on_callback_query(call):
         text = f"🛠 <b>ВЕРСТАКИ И ИССЛЕДОВАНИЯ</b>\n\nТекущий уровень верстака: <b>{wb_lvl}</b>\n\n"
         
         if wb_lvl == 0:
-            c_scrap = get_storage_item(uid, "scrap")
-            c_wood = get_storage_item(uid, "wood")
-            c_metal = get_storage_item(uid, "metal")
+            c_scrap = get_backpack_item(uid, "scrap")
+            c_wood = get_backpack_item(uid, "wood")
+            c_metal = get_backpack_item(uid, "metal")
             has_all = (c_scrap >= 50 and c_wood >= 300 and c_metal >= 100)
             
             text += (
@@ -5507,9 +5507,9 @@ def on_callback_query(call):
             else:
                 markup.add(types.InlineKeyboardButton("⛏ Пойти фармить ресурсы", callback_data="menu_excursions"))
         elif wb_lvl == 1:
-            c_scrap = get_storage_item(uid, "scrap")
-            c_metal = get_storage_item(uid, "metal")
-            c_hqm = get_storage_item(uid, "hqm")
+            c_scrap = get_backpack_item(uid, "scrap")
+            c_metal = get_backpack_item(uid, "metal")
+            c_hqm = get_backpack_item(uid, "hqm")
             has_all = (c_scrap >= 250 and c_metal >= 500 and c_hqm >= 15)
             
             text += (
@@ -5525,9 +5525,9 @@ def on_callback_query(call):
             else:
                 markup.add(types.InlineKeyboardButton("⛏ Пойти фармить ресурсы", callback_data="menu_excursions"))
         elif wb_lvl == 2:
-            c_scrap = get_storage_item(uid, "scrap")
-            c_metal = get_storage_item(uid, "metal")
-            c_hqm = get_storage_item(uid, "hqm")
+            c_scrap = get_backpack_item(uid, "scrap")
+            c_metal = get_backpack_item(uid, "metal")
+            c_hqm = get_backpack_item(uid, "hqm")
             has_all = (c_scrap >= 750 and c_metal >= 1000 and c_hqm >= 50)
             
             text += (
@@ -5560,11 +5560,11 @@ def on_callback_query(call):
         }[target_lvl]
         
         for k, v in reqs.items():
-            if get_storage_item(uid, k) < v:
+            if get_backpack_item(uid, k) < v:
                 bot.answer_callback_query(call.id, f"❌ Не хватает ресурса {k}!", show_alert=True)
                 return
         for k, v in reqs.items():
-            add_storage_item(uid, k, -v)
+            add_backpack_item(uid, k, -v)
             
         conn = database.get_connection()
         c = conn.cursor()
@@ -5592,9 +5592,9 @@ def on_callback_query(call):
         markup = types.InlineKeyboardMarkup(row_width=1)
         
         if not p["has_furnace"]:
-            c_stone = get_storage_item(uid, "stone")
-            c_wood = get_storage_item(uid, "wood")
-            c_fuel = get_storage_item(uid, "fuel")
+            c_stone = get_backpack_item(uid, "stone")
+            c_wood = get_backpack_item(uid, "wood")
+            c_fuel = get_backpack_item(uid, "fuel")
             has_all = (c_stone >= 200 and c_wood >= 100 and c_fuel >= 50)
             
             text = (
@@ -5632,10 +5632,10 @@ def on_callback_query(call):
                     text += "✅ <b>Плавка завершена!</b> Чистый металл/сера и уголь готовы."
                     markup.add(types.InlineKeyboardButton("📥 Забрать готовую плавку в сундук", callback_data="collect_furnace"))
             else:
-                ore_m = get_storage_item(uid, "ore_metal")
-                ore_s = get_storage_item(uid, "ore_sulfur")
-                ore_h = get_storage_item(uid, "ore_hqm")
-                wood_cnt = get_storage_item(uid, "wood")
+                ore_m = get_backpack_item(uid, "ore_metal")
+                ore_s = get_backpack_item(uid, "ore_sulfur")
+                ore_h = get_backpack_item(uid, "ore_hqm")
+                wood_cnt = get_backpack_item(uid, "wood")
 
                 def format_smelt_time(secs):
                     if secs < 60:
@@ -5660,7 +5660,7 @@ def on_callback_query(call):
                 text += (
                     "Вместимость печи увеличена: <b>до 200 единиц</b> за одну загрузку!\n"
                     "⏱ <i>Скорость плавки: 1.2 сек. на 1 руду (1:1 с деревом). Например: 45 руды = 54 сек, 200 руды = 4 мин.</i>\n\n"
-                    f"📦 <b>Твои запасы на складе:</b>\n"
+                    f"📦 <b>Твои запасы в рюкзаке:</b>\n"
                     f"• 🪵 Дерево: <b>{wood_cnt}</b>\n"
                     f"• 🪨 Жел. руда: <b>{ore_m}</b> | Серная руда: <b>{ore_s}</b> | МВК руда: <b>{ore_h}</b>\n\n"
                     "<b>Выбери загрузку печи:</b>"
@@ -5713,15 +5713,15 @@ def on_callback_query(call):
 
     # Постройка печи
     if call.data == "build_furnace":
-        c_stone = get_storage_item(uid, "stone")
-        c_wood = get_storage_item(uid, "wood")
-        c_fuel = get_storage_item(uid, "fuel")
+        c_stone = get_backpack_item(uid, "stone")
+        c_wood = get_backpack_item(uid, "wood")
+        c_fuel = get_backpack_item(uid, "fuel")
         if c_stone < 200 or c_wood < 100 or c_fuel < 50:
             bot.answer_callback_query(call.id, "❌ Не хватает ресурсов на постройку печи!", show_alert=True)
             return
-        add_storage_item(uid, "stone", -200)
-        add_storage_item(uid, "wood", -100)
-        add_storage_item(uid, "fuel", -50)
+        add_backpack_item(uid, "stone", -200)
+        add_backpack_item(uid, "wood", -100)
+        add_backpack_item(uid, "fuel", -50)
         
         conn = database.get_connection()
         c = conn.cursor()
@@ -5737,7 +5737,7 @@ def on_callback_query(call):
 
     # Запуск плавки (до 200 единиц)
     if call.data == "smelt_none":
-        bot.answer_callback_query(call.id, "❌ Недостаточно руды или дерева на складе базы!", show_alert=True)
+        bot.answer_callback_query(call.id, "❌ Недостаточно руды или дерева в рюкзаке базы!", show_alert=True)
         return
 
     if call.data.startswith("smelt_") and not call.data.startswith("smelt_lf"):
@@ -5745,13 +5745,13 @@ def on_callback_query(call):
         mode = parts[1] # metal, sulfur, hqm, coal
         target_amt = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 50
 
-        wood_avail = get_storage_item(uid, "wood")
+        wood_avail = get_backpack_item(uid, "wood")
         if wood_avail <= 0:
             bot.answer_callback_query(call.id, "❌ На складе базы нет дерева для растопки!", show_alert=True)
             return
 
         if mode == "metal":
-            ore_avail = get_storage_item(uid, "ore_metal")
+            ore_avail = get_backpack_item(uid, "ore_metal")
             actual_load = min(200, target_amt, ore_avail, wood_avail)
             if actual_load <= 0:
                 bot.answer_callback_query(call.id, "❌ Недостаточно железной руды или дерева!", show_alert=True)
@@ -5762,7 +5762,7 @@ def on_callback_query(call):
             ore_type_str = "Металл"
             duration = int(round(actual_load * 1.2))
         elif mode == "sulfur":
-            ore_avail = get_storage_item(uid, "ore_sulfur")
+            ore_avail = get_backpack_item(uid, "ore_sulfur")
             actual_load = min(200, target_amt, ore_avail, wood_avail)
             if actual_load <= 0:
                 bot.answer_callback_query(call.id, "❌ Недостаточно серной руды или дерева!", show_alert=True)
@@ -5773,7 +5773,7 @@ def on_callback_query(call):
             ore_type_str = "Сера"
             duration = int(round(actual_load * 1.2))
         elif mode == "hqm":
-            ore_avail = get_storage_item(uid, "ore_hqm")
+            ore_avail = get_backpack_item(uid, "ore_hqm")
             actual_load = min(20, target_amt, ore_avail, wood_avail // 10)
             if actual_load <= 0:
                 bot.answer_callback_query(call.id, "❌ Для плавки 1 МВК нужно 1 руда и 10 дерева!", show_alert=True)
@@ -5797,9 +5797,9 @@ def on_callback_query(call):
             return
 
         # Списываем ресурсы со склада
-        add_storage_item(uid, "wood", -wood_needed)
+        add_backpack_item(uid, "wood", -wood_needed)
         if ore_key:
-            add_storage_item(uid, ore_key, -ore_needed)
+            add_backpack_item(uid, ore_key, -ore_needed)
 
         # Записываем в БД
         conn = database.get_connection()
@@ -5859,24 +5859,24 @@ def on_callback_query(call):
         ore_str = f_row["ore_type"]
 
         charcoal_got = int(round(wood_burned * 0.8))
-        add_storage_item(uid, "charcoal", charcoal_got)
+        add_backpack_item(uid, "charcoal", charcoal_got)
         out_desc = [f"• 🖤 Уголь: <b>+{charcoal_got} ед.</b>"]
         
         if ore_str == "Металл":
-            add_storage_item(uid, "metal", ore_melted)
+            add_backpack_item(uid, "metal", ore_melted)
             out_desc.append(f"• 🔩 Металл: <b>+{ore_melted} ед.</b>")
         elif ore_str == "Сера":
-            add_storage_item(uid, "sulfur", ore_melted)
+            add_backpack_item(uid, "sulfur", ore_melted)
             out_desc.append(f"• 💥 Чистая сера: <b>+{ore_melted} ед.</b>")
         elif ore_str == "МВК":
-            add_storage_item(uid, "hqm", ore_melted)
+            add_backpack_item(uid, "hqm", ore_melted)
             out_desc.append(f"• 🦾 Слитки МВК: <b>+{ore_melted} ед.</b>")
             
         c.execute("UPDATE furnaces SET is_burning = 0, ore_type = NULL, ore_in = 0 WHERE user_id = ?", (uid,))
         conn.commit()
         conn.close()
         
-        bot.answer_callback_query(call.id, "🎉 Плавка выгружена в твой сундук!")
+        bot.answer_callback_query(call.id, "🎉 Плавка выгружена в твой рюкзак!")
         text = (
             "🎉 <b>ПЛАВКА УСПЕШНО ЗАВЕРШЕНА!</b>\n\n"
             "<b>Все ресурсы перенесены в сундук базы:</b>\n"
@@ -5929,7 +5929,7 @@ def on_callback_query(call):
 
     # Запуск плавки в Большой печи
     if call.data == "smelt_lf_none":
-        bot.answer_callback_query(call.id, "❌ Для Большой печи требуется минимум 500 руды и 500 дерева на складе!", show_alert=True)
+        bot.answer_callback_query(call.id, "❌ Для Большой печи требуется минимум 500 руды и 500 дерева в рюкзаке!", show_alert=True)
         return
 
     if call.data.startswith("smelt_lf_"):
@@ -5961,11 +5961,11 @@ def on_callback_query(call):
             bot.answer_callback_query(call.id, f"❌ В Большой печи №{target_slot} уже идёт плавка!", show_alert=True)
             return
 
-        wood_avail = get_storage_item(uid, "wood")
+        wood_avail = get_backpack_item(uid, "wood")
         if mode in ("metal", "sulfur", "coal"):
             wood_needed = amt
             if wood_avail < wood_needed:
-                bot.answer_callback_query(call.id, f"❌ Недостаточно дерева! Нужно {wood_needed} ед. на складе.", show_alert=True)
+                bot.answer_callback_query(call.id, f"❌ Недостаточно дерева! Нужно {wood_needed} ед. в рюкзаке.", show_alert=True)
                 return
             duration = int(round(amt * 1.8))
             if mode == "metal":
@@ -5981,8 +5981,8 @@ def on_callback_query(call):
                 ore_key = None
                 ore_type_str = "Чистый уголь"
 
-            if ore_key and get_storage_item(uid, ore_key) < ore_needed:
-                bot.answer_callback_query(call.id, f"❌ Недостаточно руды! Нужно {ore_needed} ед. на складе.", show_alert=True)
+            if ore_key and get_backpack_item(uid, ore_key) < ore_needed:
+                bot.answer_callback_query(call.id, f"❌ Недостаточно руды! Нужно {ore_needed} ед. в рюкзаке.", show_alert=True)
                 return
         elif mode == "hqm":
             ore_needed = amt
@@ -5990,15 +5990,15 @@ def on_callback_query(call):
             ore_key = "ore_hqm"
             ore_type_str = "МВК"
             duration = int(round(amt * 18))
-            if wood_avail < wood_needed or get_storage_item(uid, ore_key) < ore_needed:
+            if wood_avail < wood_needed or get_backpack_item(uid, ore_key) < ore_needed:
                 bot.answer_callback_query(call.id, f"❌ Для {amt} МВК нужно {ore_needed} руды МВК и {wood_needed} дерева!", show_alert=True)
                 return
         else:
             return
 
-        add_storage_item(uid, "wood", -wood_needed)
+        add_backpack_item(uid, "wood", -wood_needed)
         if ore_key:
-            add_storage_item(uid, ore_key, -ore_needed)
+            add_backpack_item(uid, ore_key, -ore_needed)
 
         conn = database.get_connection()
         c = conn.cursor()
@@ -6071,15 +6071,15 @@ def on_callback_query(call):
         conn.close()
 
         if total_charcoal > 0:
-            add_storage_item(uid, "charcoal", total_charcoal)
+            add_backpack_item(uid, "charcoal", total_charcoal)
         if total_metal > 0:
-            add_storage_item(uid, "metal", total_metal)
+            add_backpack_item(uid, "metal", total_metal)
         if total_sulfur > 0:
-            add_storage_item(uid, "sulfur", total_sulfur)
+            add_backpack_item(uid, "sulfur", total_sulfur)
         if total_hqm > 0:
-            add_storage_item(uid, "hqm", total_hqm)
+            add_backpack_item(uid, "hqm", total_hqm)
 
-        bot.answer_callback_query(call.id, "🎉 Плавка выгружена в твой сундук!")
+        bot.answer_callback_query(call.id, "🎉 Плавка выгружена в твой рюкзак!")
         show_large_furnace_menu(uid, call.message.chat.id, call.message.message_id)
         return
         return
