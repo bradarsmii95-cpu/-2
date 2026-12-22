@@ -36,6 +36,26 @@ jobs:
           python - <<'PY'
           import random
           import game_logic
+          import config
+          import database
+          import os
+          import tempfile
+
+          assert config.get_item_class("ak47") == "weapon"
+          assert config.get_item_class("armor_metal") == "armor"
+          assert config.get_item_class("ammo_556") == "ammo"
+          assert config.get_item_class("syringe") == "medicine"
+          assert config.get_item_class("keycard_green") == "keycard"
+
+          with tempfile.TemporaryDirectory() as tmp:
+              database.DB_PATH = os.path.join(tmp, "backpack-test.sqlite")
+              database.init_db()
+              conn = database.get_connection()
+              backpack_columns = {row["name"] for row in conn.execute("PRAGMA table_info(backpack)")}
+              excursion_columns = {row["name"] for row in conn.execute("PRAGMA table_info(excursions)")}
+              assert "item_type" in backpack_columns
+              assert "backpack" not in excursion_columns
+              conn.close()
 
           random.seed(17)
           attacker = {
