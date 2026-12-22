@@ -57,4 +57,4 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Compile app and run local unit tests
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleDebugAndroidTest
