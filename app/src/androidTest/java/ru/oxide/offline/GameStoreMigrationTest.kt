@@ -27,13 +27,13 @@ class GameStoreMigrationTest {
     }
 
     @Test
-    fun migratesSchema4To16WithoutDeletingInventory() {
+    fun migratesSchema4To17WithoutDeletingInventory() {
         createSchema4Database()
 
         val store = GameStore(context)
         try {
             val db = store.writableDatabase
-            assertEquals(16, db.version)
+            assertEquals(17, db.version)
             assertEquals(125, scalarInt(db, "SELECT amount FROM inventory WHERE item='stone'"))
             assertEquals(2, scalarInt(db, "SELECT amount FROM inventory WHERE item='diving_tank'"))
             assertEquals(0, scalarInt(db, "SELECT COUNT(*) FROM inventory WHERE item='diving_suit'"))
@@ -149,26 +149,59 @@ class GameStoreMigrationTest {
     }
 
     @Test
-    fun equipmentRequiresOwnedItemAndUpdatesSelectionAtomically() {
+    fun equipmentIsDerivedAutomaticallyFromBackpackContents() {
         createSchema13Database()
         val store = GameStore(context)
         try {
-            val db = store.writableDatabase
             assertTrue(!store.setEquippedWeapon("ak47"))
             assertTrue(store.equippedWeapon() == null)
 
             store.add("revolver", 1)
+            store.add("ammo_pistol", 10)
             assertTrue(store.setEquippedWeapon("revolver"))
             assertEquals("revolver", store.equippedWeapon())
 
-            assertTrue(!store.equipBow())
-            assertEquals("revolver", store.equippedWeapon())
+            store.add("ak47", 1)
+            store.add("ammo_556", 10)
+            assertTrue(store.setEquippedWeapon("ak47"))
+            assertEquals("ak47", store.equippedWeapon())
 
+            assertTrue(!store.equipBow())
             store.add("pickaxe_stone", 1)
             assertTrue(store.equipStonePickaxe())
-            assertEquals("pickaxe_stone", db.rawQuery("SELECT pickaxe_key FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null })
             assertTrue(!store.equipIronPickaxe())
-            assertEquals("pickaxe_stone", db.rawQuery("SELECT pickaxe_key FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getString(0) else null })
+            store.add("pickaxe", 1)
+            assertTrue(store.equipIronPickaxe())
+            assertEquals("pickaxe", BackpackCatalog.bestTool(store.inventory(), "pickaxe"))
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun migratesLegacyWeaponArmorAndToolSlotsIntoBackpack() {
+        createSchema13Database()
+        val legacy = SQLiteDatabase.openDatabase(
+            context.getDatabasePath(DATABASE_NAME).absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE
+        )
+        legacy.execSQL("INSERT INTO inventory (item, amount) VALUES ('revolver', 1)")
+        legacy.execSQL("INSERT INTO inventory (item, amount) VALUES ('ammo_pistol', 10)")
+        legacy.execSQL("INSERT INTO inventory (item, amount) VALUES ('armor_wood', 1)")
+        legacy.execSQL("INSERT INTO inventory (item, amount) VALUES ('pickaxe_stone', 1)")
+        legacy.execSQL("UPDATE profile SET equipped_weapon='revolver', armor_key='armor_wood', pickaxe_key='pickaxe_stone' WHERE id=1")
+        legacy.version = 16
+        legacy.close()
+
+        val store = GameStore(context)
+        try {
+            store.writableDatabase
+            assertEquals(1, store.amount("revolver"))
+            assertEquals(1, store.amount("armor_wood"))
+            assertEquals(1, store.amount("pickaxe_stone"))
+            assertEquals("revolver", store.equippedWeapon())
+            assertEquals("armor_wood", BackpackCatalog.bestArmor(store.inventory()))
         } finally {
             store.close()
         }
@@ -209,13 +242,13 @@ class GameStoreMigrationTest {
     }
 
     @Test
-    fun migratesSchema13To16WithoutLosingPlayerData() {
+    fun migratesSchema13To17WithoutLosingPlayerData() {
         createSchema13Database()
 
         val store = GameStore(context)
         try {
             val db = store.writableDatabase
-            assertEquals(16, db.version)
+            assertEquals(17, db.version)
             assertEquals(125, scalarInt(db, "SELECT amount FROM inventory WHERE item='stone'"))
             assertEquals(640, scalarInt(db, "SELECT amount FROM base_storage WHERE item='metal'"))
             assertEquals(73, scalarInt(db, "SELECT hp FROM profile WHERE id=1"))
@@ -228,7 +261,7 @@ class GameStoreMigrationTest {
     }
 
     @Test
-    fun migratesSchema15To16AndPreservesScoutingProgress() {
+    fun migratesSchema15To17AndPreservesScoutingProgress() {
         createSchema13Database()
         val legacy = SQLiteDatabase.openDatabase(
             context.getDatabasePath(DATABASE_NAME).absolutePath,
@@ -251,7 +284,7 @@ class GameStoreMigrationTest {
         val store = GameStore(context)
         try {
             val db = store.writableDatabase
-            assertEquals(16, db.version)
+            assertEquals(17, db.version)
             assertEquals(17, scalarInt(db, "SELECT amount FROM pending_event_loot WHERE event='airdrop' AND item='scrap'"))
             assertEquals(2, scalarInt(db, "SELECT last_checkpoint FROM farm_scout_state WHERE id=1"))
             assertTrue(hasColumn(db, "farm_scout_state", "current_target_npc_id"))
