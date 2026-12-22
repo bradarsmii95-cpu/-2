@@ -4105,7 +4105,7 @@ def render_research_menu(uid, selected_tier=None):
     """Отображение стола исследований чертежей (Т1, Т2, Т3)"""
     p = get_or_create_player(uid, "", "")
     wb_lvl = p["workbench_level"]
-    c_scrap = get_storage_item(uid, "scrap")
+    c_scrap = get_backpack_item(uid, "scrap")
     user_bps = database.get_user_blueprints(uid)
     markup = types.InlineKeyboardMarkup(row_width=1)
 
@@ -4121,7 +4121,7 @@ def render_research_menu(uid, selected_tier=None):
         text = (
             f"🔬 <b>СТОЛ ИССЛЕДОВАНИЙ ЧЕРТЕЖЕЙ</b>\n\n"
             f"🛠 Твой верстак: <b>{'Без верстака' if wb_lvl == 0 else f'Уровень {wb_lvl}'}</b>\n"
-            f"⚙️ Скрапа в сундуке базы: <b>{c_scrap} шт.</b>\n\n"
+            f"⚙️ Скрапа в рюкзаке: <b>{c_scrap} шт.</b>\n\n"
             f"<i>Чертежи изучаются за скрап навсегда (до глобального вайпа острова). "
             f"Изучив чертёж, ты сможешь крафтить предмет в любом количестве!</i>\n\n"
             f"<b>Уровни исследований:</b>\n"
@@ -4151,7 +4151,7 @@ def render_research_menu(uid, selected_tier=None):
     text = (
         f"🔬 <b>ИЗУЧЕНИЕ ЧЕРТЕЖЕЙ (ВЕРСТАК Т{selected_tier})</b>\n\n"
         f"🛠 Твой верстак: <b>{'Без верстака' if wb_lvl == 0 else f'Уровень {wb_lvl}'}</b>\n"
-        f"⚙️ Скрапа в сундуке базы: <b>{c_scrap} шт.</b>\n"
+        f"⚙️ Скрапа в рюкзаке: <b>{c_scrap} шт.</b>\n"
         f"Прогресс ветки: <b>{tier_unlocked} / {len(tier_items)}</b>\n\n"
     )
 
@@ -4198,7 +4198,7 @@ def render_craft_ammo_menu(uid):
         batches_list = []
         for r_k, r_amt in am_info["craft_cost"].items():
             r_title = RES_NAMES.get(r_k, (r_k, ""))[0]
-            avail = get_storage_item(uid, r_k)
+            avail = get_backpack_item(uid, r_k)
             cost_parts.append(f"{r_title}: <b>{avail}/{r_amt}</b>")
             batches_list.append(avail // r_amt)
 
@@ -5516,7 +5516,7 @@ def on_callback_query(call):
             else:
                 markup.add(types.InlineKeyboardButton("⛏ Пойти фармить ресурсы", callback_data="menu_excursions"))
         elif wb_lvl == 1:
-            c_scrap = get_storage_item(uid, "scrap")
+            c_scrap = get_backpack_item(uid, "scrap")
             c_metal = get_storage_item(uid, "metal")
             c_hqm = get_storage_item(uid, "hqm")
             has_all = (c_scrap >= 250 and c_metal >= 500 and c_hqm >= 15)
@@ -6710,10 +6710,10 @@ def on_callback_query(call):
             
         c_scrap = get_storage_item(uid, "scrap")
         if c_scrap < cost:
-            bot.answer_callback_query(call.id, f"❌ Недостаточно скрапа! Нужно {cost} ⚙️, в сундуке {c_scrap} ⚙️.", show_alert=True)
+            bot.answer_callback_query(call.id, f"❌ Недостаточно скрапа! Нужно {cost} ⚙️, в рюкзаке {c_scrap} ⚙️.", show_alert=True)
             return
             
-        add_storage_item(uid, "scrap", -cost)
+        add_backpack_item(uid, "scrap", -cost)
         database.unlock_blueprint(uid, item_id)
         
         bot.answer_callback_query(call.id, f"🎉 Чертёж «{bp_info['name']}» успешно изучен за {cost} ⚙️! Теперь его можно крафтить на базе.", show_alert=True)
