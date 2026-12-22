@@ -1264,7 +1264,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
     
     c.execute("""
     UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
     WHERE user_id = ?
     """, (
         max(0, att_fin["hp"]) if winner == "attacker" else 100,
@@ -1274,7 +1274,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
     
     c.execute("""
     UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
     WHERE user_id = ?
     """, (
         max(0, def_fin["hp"]) if winner == "defender" else 100,
@@ -1334,15 +1334,8 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         c.execute("""
         UPDATE players SET 
             hp = 100,
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
             equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
+            equipped_knife = NULL
         WHERE user_id = ?
         """, (target_uid,))
             
@@ -1439,15 +1432,8 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
         c.execute("""
         UPDATE players SET 
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
             equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
+            equipped_knife = NULL
         WHERE user_id = ?
         """, (uid,))
 
@@ -1502,22 +1488,22 @@ def start_radtown_emergency(uid, chat_id, message_id=None, call=None, thread_id=
     c = conn.cursor()
     c.execute("SELECT * FROM players WHERE user_id = ?", (uid,))
     p = c.fetchone()
-    card_in_pocket = get_backpack_keycard(uid)
+    card_in_backpack = get_backpack_keycard(uid)
     deadline = now + 10.0
     
     c.execute("""
     INSERT OR REPLACE INTO rad_emergencies (user_id, deadline, chat_id, message_id, card_lost)
     VALUES (?, ?, ?, ?, ?)
-    """, (uid, deadline, chat_id, message_id or 0, card_in_pocket))
+    """, (uid, deadline, chat_id, message_id or 0, card_in_backpack))
     
     c.execute("""
     INSERT OR REPLACE INTO excursions (user_id, excursion_type, card_used, start_time, finish_time, chat_id, message_id)
     VALUES (?, 'radtown_danger', ?, ?, ?, ?, ?)
-    """, (uid, card_in_pocket, now, deadline, chat_id, message_id or 0))
+    """, (uid, card_in_backpack, now, deadline, chat_id, message_id or 0))
     conn.commit()
     conn.close()
     
-    card_note = f"\n\n⚠️ <i>Внимание: в кармане лежит <b>{RES_NAMES.get(card_in_pocket, (card_in_pocket, ''))[0]}</b>. При экстренном бегстве ты в панике её потеряешь!</i>" if card_in_pocket else ""
+    card_note = f"\n\n⚠️ <i>Внимание: в кармане лежит <b>{RES_NAMES.get(card_in_backpack, (card_in_backpack, ''))[0]}</b>. При экстренном бегстве ты в панике её потеряешь!</i>" if card_in_backpack else ""
     alert_text = (
         f"☢️ <b>ВНИМАНИЕ! СМЕРТЕЛЬНАЯ ДОЗА РАДИАЦИИ!</b>\n\n"
         f"Ты ворвался на территорию Радтауна <b>БЕЗ костюма Хазмат</b>!\n"
@@ -1690,7 +1676,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     c.execute("""
     UPDATE players SET 
         pvp_kills = pvp_kills + 1,
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
     WHERE user_id = ?
     """, (
         max(1, winner_fin["hp"]),
@@ -1702,10 +1688,8 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     # Проигравший погибает, спавнится голым на базе
     c.execute("""
     UPDATE players SET 
-        hp = 100, equipped_weapon = NULL, equipped_armor = 'naked',
-        equipped_pickaxe = NULL, equipped_knife = NULL,
-        pocket_arrows = 0, pocket_pistol_ammo = 0, pocket_rifle_ammo = 0,
-        pocket_bandages = 0, pocket_syringes = 0
+        hp = 100,
+        equipped_pickaxe = NULL, equipped_knife = NULL
     WHERE user_id = ?
     """, (loser_uid,))
 
@@ -1936,10 +1920,8 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         # Проигравший погибает, спавнится голым на базе
         c.execute("""
         UPDATE players SET 
-            hp = 100, equipped_weapon = NULL, equipped_armor = 'naked',
-            equipped_pickaxe = NULL, equipped_knife = NULL,
-            pocket_harpoon = 0, pocket_arrows = 0, pocket_pistol_ammo = 0, pocket_rifle_ammo = 0,
-            pocket_bandages = 0, pocket_syringes = 0
+            hp = 100,
+            equipped_pickaxe = NULL, equipped_knife = NULL
         WHERE user_id = ?
         """, (loser_uid,))
 
@@ -2036,10 +2018,8 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         # АКУЛА АТАКУЕТ! Игрок погибает, снаряжение теряется, спавн голым на базе
         c.execute("""
         UPDATE players SET 
-            hp = 100, equipped_weapon = NULL, equipped_armor = 'naked',
-            equipped_pickaxe = NULL, equipped_knife = NULL,
-            pocket_harpoon = 0, pocket_arrows = 0, pocket_pistol_ammo = 0, pocket_rifle_ammo = 0,
-            pocket_bandages = 0, pocket_syringes = 0
+            hp = 100,
+            equipped_pickaxe = NULL, equipped_knife = NULL
         WHERE user_id = ?
         """, (uid,))
         set_user_cooldown(uid, "water", 300, conn=conn)
@@ -2198,7 +2178,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     # Обновляем HP и патроны
     c.execute("""
     UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
     WHERE user_id = ?
     """, (
         max(0, att_fin["hp"]) if winner == "attacker" else 100,
@@ -2208,7 +2188,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
 
     c.execute("""
     UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
     WHERE user_id = ?
     """, (
         max(0, def_fin["hp"]) if winner == "defender" else 100,
@@ -2262,15 +2242,8 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         c.execute("""
         UPDATE players SET 
             hp = 100,
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
             equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
+            equipped_knife = NULL
         WHERE user_id = ?
         """, (target_uid,))
 
@@ -2335,15 +2308,8 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
         c.execute("""
         UPDATE players SET 
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
             equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
+            equipped_knife = NULL
         WHERE user_id = ?
         """, (attacker_uid,))
 
@@ -3043,7 +3009,7 @@ def handle_raid_defense(uid, raid_id, call):
 
     c.execute("""
     UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
     WHERE user_id = ?
     """, (
         max(0, att_fin["hp"]) if winner == "attacker" else 100,
@@ -3053,7 +3019,7 @@ def handle_raid_defense(uid, raid_id, call):
 
     c.execute("""
     UPDATE players SET 
-        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+        hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
     WHERE user_id = ?
     """, (
         max(0, def_fin["hp"]) if winner == "defender" else 100,
@@ -3067,15 +3033,8 @@ def handle_raid_defense(uid, raid_id, call):
         c.execute("""
         UPDATE players SET 
             hp = 100,
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
             equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
+            equipped_knife = NULL
         WHERE user_id = ?
         """, (attacker_id,))
 
@@ -3138,15 +3097,8 @@ def handle_raid_defense(uid, raid_id, call):
         c.execute("""
         UPDATE players SET 
             hp = 100,
-            equipped_weapon = NULL,
-            equipped_armor = 'naked',
             equipped_pickaxe = NULL,
-            equipped_knife = NULL,
-            pocket_arrows = 0,
-            pocket_pistol_ammo = 0,
-            pocket_rifle_ammo = 0,
-            pocket_bandages = 0,
-            pocket_syringes = 0
+            equipped_knife = NULL
         WHERE user_id = ?
         """, (defender_id,))
 
@@ -4756,8 +4708,8 @@ def on_callback_query(call):
             )
             return
 
-        pocket_rifle = get_backpack_item(uid, "ammo_556", conn=conn)
-        if pocket_rifle <= 0:
+        backpack_rifle = get_backpack_item(uid, "ammo_556", conn=conn)
+        if backpack_rifle <= 0:
             conn.close()
             bot.answer_callback_query(
                 call.id, 
@@ -6893,16 +6845,8 @@ def background_ticker():
                 c.execute("""
                 UPDATE players SET 
                     hp = 100,
-                    equipped_weapon = NULL,
-                    equipped_armor = 'naked',
                     equipped_pickaxe = NULL,
-                    equipped_knife = NULL,
-                    pocket_arrows = 0,
-                    pocket_pistol_ammo = 0,
-                    pocket_rifle_ammo = 0,
-                    pocket_bandages = 0,
-                    pocket_syringes = 0,
-                    pocket_keycard = NULL
+                    equipped_knife = NULL
                 WHERE user_id = ?
                 """, (duid,))
                 conn.commit()
@@ -7312,7 +7256,7 @@ def background_ticker():
                         # Победителю дуэли сохраняем остаток HP и патронов на следующий раунд
                         c.execute("""
                         UPDATE players SET 
-                            hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, pocket_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
+                            hp = ?, pocket_arrows = ?, pocket_pistol_ammo = ?, backpack_rifle_ammo = ?, pocket_bandages = ?, pocket_syringes = ?
                         WHERE user_id = ?
                         """, (
                             max(1, winner_fin["hp"]),
@@ -7352,15 +7296,8 @@ def background_ticker():
                         c.execute("""
                         UPDATE players SET 
                             hp = 100,
-                            equipped_weapon = NULL,
-                            equipped_armor = 'naked',
                             equipped_pickaxe = NULL,
-                            equipped_knife = NULL,
-                            pocket_arrows = 0,
-                            pocket_pistol_ammo = 0,
-                            pocket_rifle_ammo = 0,
-                            pocket_bandages = 0,
-                            pocket_syringes = 0
+                            equipped_knife = NULL
                         WHERE user_id = ?
                         """, (loser_uid,))
 
