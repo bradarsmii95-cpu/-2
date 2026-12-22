@@ -497,6 +497,17 @@ def get_backpack_items(user_id, conn=None):
     return items
 
 
+def get_backpack_tool(user_id, tool_type, conn=None):
+    """Автоматически выбрать лучший инструмент нужного типа из единого рюкзака."""
+    items = get_backpack_items(user_id, conn=conn)
+    candidates = []
+    for item_id, count in items.items():
+        info = config.TOOLS.get(item_id, {})
+        if count > 0 and info.get("type") == tool_type:
+            candidates.append((float(info.get("bonus_multiplier", 1.0)), int(info.get("tier", 0)), item_id))
+    return max(candidates)[2] if candidates else None
+
+
 def get_backpack_item(user_id, item_id, conn=None):
     close_it = False
     if conn is None:
@@ -757,8 +768,8 @@ def show_inventory(user_id, chat_id, message_id=None, is_edit=False, thread_id=N
     card_key = get_backpack_keycard(user_id)
     card_name = RES_NAMES.get(card_key, ("Нет", ""))[0] if card_key else "Нет"
 
-    pickaxe_key = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
-    knife_key = p["equipped_knife"] if "equipped_knife" in p.keys() else None
+    pickaxe_key = get_backpack_tool(user_id, "pickaxe")
+    knife_key = get_backpack_tool(user_id, "knife")
     
     pick_info = config.TOOLS.get(pickaxe_key)
     knife_info = config.TOOLS.get(knife_key)
@@ -870,9 +881,7 @@ def start_player_excursion(uid, chat_id, ex_type, username="", first_name="Вы�
         if card_used:
             add_backpack_item(uid, card_used, -1, conn=conn)
         
-    c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-    pk_row = c.fetchone()
-    equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
+    equipped_k = get_backpack_tool(uid, "knife", conn=conn)
     initial_loot = game_logic.roll_excursion_loot(ex_type, card_used, has_knife=equipped_k)
     add_backpack_items(uid, initial_loot, conn=conn)
 
@@ -1238,7 +1247,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         conn.close()
         return
 
-    target_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
+    target_pick = get_backpack_tool(target_uid, "pickaxe", conn=conn)
     loot_drop = game_logic.calculate_farm_loot(target_elapsed, pickaxe_key=target_pick) or {}
     # Весь рюкзак проигравшего передаётся победителю через боевую обработку.
     
@@ -1287,13 +1296,13 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
 
         # Охотник также отбирает экипированную кирку фармилы!
         if target_pick:
-            c.execute("UPDATE players SET equipped_pickaxe = NULL WHERE user_id = ?", (target_uid,))
+            
             add_backpack_item(uid, target_pick, 1, conn=conn)
             pick_title = config.TOOLS.get(target_pick, {}).get("name", "Кирка")
             loot_report.append(f"⛏ <b>ДОБЫЧА С БОЯ: Отобрана {pick_title}!</b>")
 
         # Переносим всё оружие, броню и припасы с погибшего фармилы охотнику
-        target_knife = defender_row["equipped_knife"] if "equipped_knife" in defender_row.keys() else None
+        target_knife = get_backpack_tool(target_uid, "knife", conn=conn)
         if target_knife:
             add_backpack_item(uid, target_knife, 1, conn=conn)
             loot_report.append(f"🗡 <b>ДОБЫЧА С БОЯ: Отобран {config.TOOLS.get(target_knife, {}).get('name', 'Нож')}!</b>")
@@ -1326,11 +1335,11 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         for item_id, count in att_fin.get("backpack", {}).items():
             info = RES_NAMES.get(item_id, (item_id, ""))
             trophies.append(f"{info[0]}: +{count}")
-        att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
+        att_pick = get_backpack_tool(attacker_uid, "pickaxe", conn=conn)
         if att_pick:
             trophies_dict[att_pick] = trophies_dict.get(att_pick, 0) + 1
             trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
-        att_knife = attacker_row["equipped_knife"] if "equipped_knife" in attacker_row.keys() else None
+        att_knife = get_backpack_tool(attacker_uid, "knife", conn=conn)
         if att_knife:
             trophies_dict[att_knife] = trophies_dict.get(att_knife, 0) + 1
             trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
@@ -1483,9 +1492,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     if not encounter:
         # ДОРОГА СВОБОДНА (или игроки разминулись на длинной трассе): спокойный лутинг
         finish_time = now + duration
-        c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-        pk_row = c.fetchone()
-        equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
+        equipped_k = get_backpack_tool(uid, "knife", conn=conn)
         initial_loot = game_logic.roll_excursion_loot("road", None, has_knife=equipped_k)
         add_backpack_items(uid, initial_loot, conn=conn)
         c.execute("""
@@ -1557,7 +1564,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     c.execute("""
     UPDATE players SET 
         hp = 100,
-        equipped_pickaxe = NULL, equipped_knife = NULL
+        
     WHERE user_id = ?
     """, (loser_uid,))
 
@@ -1723,7 +1730,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         c.execute("""
         UPDATE players SET 
             hp = 100,
-            equipped_pickaxe = NULL, equipped_knife = NULL
+            
         WHERE user_id = ?
         """, (loser_uid,))
 
@@ -1805,7 +1812,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         c.execute("""
         UPDATE players SET 
             hp = 100,
-            equipped_pickaxe = NULL, equipped_knife = NULL
+            
         WHERE user_id = ?
         """, (uid,))
         set_backpack_items(uid, {}, conn=conn)
@@ -1834,9 +1841,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
 
     # 7. СПОКОЙНОЕ ПОГРУЖЕНИЕ (80% шанс, акула не напала, противников нет)
     finish_time = now + duration
-    c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-    pk_row = c.fetchone()
-    equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
+    equipped_k = get_backpack_tool(uid, "knife", conn=conn)
     initial_loot = game_logic.roll_excursion_loot("water", None, has_knife=equipped_k)
     add_backpack_items(uid, initial_loot, conn=conn)
     c.execute("""
@@ -1939,7 +1944,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
 
     # 5. Бой!
     card_used = ex_row["card_used"] if ex_type == "radtown" else None
-    target_knife = defender_row["equipped_knife"] if "equipped_knife" in defender_row.keys() else None
+    target_knife = get_backpack_tool(target_uid, "knife", conn=conn)
     stolen_loot = game_logic.roll_excursion_loot(ex_type, card_used, has_knife=target_knife)
 
     attacker_combat = {
@@ -1985,7 +1990,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             loot_report.append(f"• {info[0]} из рюкзака: <b>+{count}</b>")
 
         # Инструменты погибшего лутера охотнику
-        target_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
+        target_pick = get_backpack_tool(target_uid, "pickaxe", conn=conn)
         if target_pick:
             add_backpack_item(attacker_uid, target_pick, 1, conn=conn)
             loot_report.append(f"⛏ <b>ДОБЫЧА С БОЯ: Отобрана {config.TOOLS.get(target_pick, {}).get('name', 'Кирка')}!</b>")
@@ -1999,8 +2004,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         c.execute("""
         UPDATE players SET 
             hp = 100,
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL
+            
         WHERE user_id = ?
         """, (target_uid,))
 
@@ -2027,11 +2031,11 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         # Лутер отбился от засады и уничтожил нападавшего!
         trophies = []
         trophies_dict = {}
-        att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
+        att_pick = get_backpack_tool(attacker_uid, "pickaxe", conn=conn)
         if att_pick:
             trophies_dict[att_pick] = trophies_dict.get(att_pick, 0) + 1
             trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
-        att_knife = attacker_row["equipped_knife"] if "equipped_knife" in attacker_row.keys() else None
+        att_knife = get_backpack_tool(attacker_uid, "knife", conn=conn)
         if att_knife:
             trophies_dict[att_knife] = trophies_dict.get(att_knife, 0) + 1
             trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
@@ -2041,8 +2045,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (target_uid,))
         c.execute("""
         UPDATE players SET 
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL
+            
         WHERE user_id = ?
         """, (attacker_uid,))
 
@@ -2748,17 +2751,16 @@ def handle_raid_defense(uid, raid_id, call):
         c.execute("""
         UPDATE players SET 
             hp = 100,
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL
+            
         WHERE user_id = ?
         """, (attacker_id,))
 
         trophies = []
-        att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
+        att_pick = get_backpack_tool(attacker_uid, "pickaxe", conn=conn)
         if att_pick:
             add_backpack_item(defender_id, att_pick, 1, conn=conn)
             trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
-        att_knife = attacker_row["equipped_knife"] if "equipped_knife" in attacker_row.keys() else None
+        att_knife = get_backpack_tool(attacker_uid, "knife", conn=conn)
         if att_knife:
             add_backpack_item(defender_id, att_knife, 1, conn=conn)
             trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
@@ -2797,17 +2799,16 @@ def handle_raid_defense(uid, raid_id, call):
         c.execute("""
         UPDATE players SET 
             hp = 100,
-            equipped_pickaxe = NULL,
-            equipped_knife = NULL
+            
         WHERE user_id = ?
         """, (defender_id,))
 
         trophies = []
-        def_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
+        def_pick = get_backpack_tool(target_uid, "pickaxe", conn=conn)
         if def_pick:
             add_backpack_item(attacker_id, def_pick, 1, conn=conn)
             trophies.append(f"⛏ {config.TOOLS.get(def_pick, {}).get('name', 'Кирка')}")
-        def_knife = defender_row["equipped_knife"] if "equipped_knife" in defender_row.keys() else None
+        def_knife = get_backpack_tool(target_uid, "knife", conn=conn)
         if def_knife:
             add_backpack_item(attacker_id, def_knife, 1, conn=conn)
             trophies.append(f"🗡 {config.TOOLS.get(def_knife, {}).get('name', 'Нож')}")
@@ -4067,144 +4068,12 @@ def on_callback_query(call):
         show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
         return
 
-    # Меню инструментов (Кирка и Нож)
-    if call.data == "equip_tools_menu":
-        p = get_or_create_player(uid, "", "")
-        pick_k = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
-        knife_k = p["equipped_knife"] if "equipped_knife" in p.keys() else None
-        
-        pick_name = config.TOOLS.get(pick_k, {}).get("name", "🪨 Булыжник (базовый)")
-        knife_name = config.TOOLS.get(knife_k, {}).get("name", "👊 Руками / Камнем (базовый)")
-        
-        text = (
-            "🛠 <b>УПРАВЛЕНИЕ ИНСТРУМЕНТАМИ:</b>\n\n"
-            f"⛏ <b>Кирка для фарма:</b> {pick_name}\n"
-            "<i>(Железная кирка удваивает добычу дерева, камня, металла и серы в 2 раза! Внимание: при гибели в поле кирка выпадает охотнику)</i>\n\n"
-            f"🗡 <b>Нож для бочек:</b> {knife_name}\n"
-            "<i>(Нож вскрывает бочки на Дороге с одного удара: +80% скрапа и ТНК, повышенный шанс компонентов и карт)</i>\n\n"
-            "Выбери слот для смены экипировки:"
-        )
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(
-            types.InlineKeyboardButton(f"⛏ Сменить кирку ({pick_name})", callback_data="equip_pickaxe_menu"),
-            types.InlineKeyboardButton(f"🗡 Сменить нож ({knife_name})", callback_data="equip_knife_menu"),
-            types.InlineKeyboardButton("🔙 Назад в инвентарь", callback_data="menu_inventory")
-        )
-        safe_edit_message(call, text, reply_markup=markup, prefer_caption=False)
-        return
-
-    # Выбор кирки
-    if call.data == "equip_pickaxe_menu":
-        p = get_or_create_player(uid, "", "")
-        cur_pick = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(types.InlineKeyboardButton("🪨 Булыжник (снять кирку)", callback_data="set_pickaxe_none"))
-        
-        for t_k, t_info in config.TOOLS.items():
-            if t_info["type"] == "pickaxe":
-                has_cnt = get_backpack_item(uid, t_k)
-                if has_cnt > 0 or cur_pick == t_k:
-                    active_label = " (В руках)" if cur_pick == t_k else f" ({has_cnt} в рюкзаке)"
-                    markup.add(types.InlineKeyboardButton(f"{t_info['name']}{active_label}", callback_data=f"set_pickaxe_{t_k}"))
-        markup.add(
-            types.InlineKeyboardButton("🔨 Скрафтить кирку в Верстаке", callback_data="craft_cat_tools"),
-            types.InlineKeyboardButton("🔙 Назад к инструментам", callback_data="equip_tools_menu")
-        )
-        safe_edit_message(call, "⛏ <b>Выбери кирку для похода на фарм:</b>", reply_markup=markup, prefer_caption=False)
-        return
-
-    if call.data.startswith("set_pickaxe_"):
-        chosen_p = call.data.replace("set_pickaxe_", "")
-        new_val = None if chosen_p == "none" else chosen_p
-        conn = database.get_connection()
-        c = conn.cursor()
-        c.execute("SELECT equipped_pickaxe FROM players WHERE user_id = ?", (uid,))
-        p_row = c.fetchone()
-        cur_p = p_row["equipped_pickaxe"] if (p_row and "equipped_pickaxe" in p_row.keys()) else None
-
-        if cur_p == new_val:
-            conn.close()
-            bot.answer_callback_query(call.id, "Эта кирка уже в руках!")
-            return
-
-        # Если берём новую кирку — проверяем наличие в рюкзаке и забираем 1 шт
-        if new_val:
-            c.execute("SELECT count FROM backpack WHERE user_id = ? AND item_id = ?", (uid, new_val))
-            st_row = c.fetchone()
-            if not st_row or st_row["count"] <= 0:
-                conn.close()
-                bot.answer_callback_query(call.id, "❌ Этой кирки больше нет в рюкзаке базы!", show_alert=True)
-                return
-            add_backpack_item(uid, new_val, -1, conn=conn)
-
-        # Если в руках уже была кирка — возвращаем её в рюкзак
-        if cur_p:
-            add_backpack_item(uid, cur_p, 1, conn=conn)
-
-        c.execute("UPDATE players SET equipped_pickaxe = ? WHERE user_id = ?", (new_val, uid))
-        conn.commit()
-        conn.close()
-        p_title = config.TOOLS.get(new_val, {}).get("name") if new_val else "🪨 Булыжник"
-        bot.answer_callback_query(call.id, f"✅ В руки взята: {p_title}!")
+    # Инструменты автоматически выбираются из единого рюкзака.
+    if call.data in ("equip_tools_menu", "equip_pickaxe_menu", "equip_knife_menu") or call.data.startswith(("set_pickaxe_", "set_knife_")):
+        bot.answer_callback_query(call.id, "Инструменты автоматически выбираются из рюкзака.", show_alert=True)
         show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
         return
 
-    # Выбор ножа
-    if call.data == "equip_knife_menu":
-        p = get_or_create_player(uid, "", "")
-        cur_knife = p["equipped_knife"] if "equipped_knife" in p.keys() else None
-        markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(types.InlineKeyboardButton("👊 Руками / Камнем (снять нож)", callback_data="set_knife_none"))
-        
-        for t_k, t_info in config.TOOLS.items():
-            if t_info["type"] == "knife":
-                has_cnt = get_backpack_item(uid, t_k)
-                if has_cnt > 0 or cur_knife == t_k:
-                    active_label = " (В руках)" if cur_knife == t_k else f" ({has_cnt} в рюкзаке)"
-                    markup.add(types.InlineKeyboardButton(f"{t_info['name']}{active_label}", callback_data=f"set_knife_{t_k}"))
-        markup.add(
-            types.InlineKeyboardButton("🔨 Скрафтить нож в Верстаке", callback_data="craft_cat_tools"),
-            types.InlineKeyboardButton("🔙 Назад к инструментам", callback_data="equip_tools_menu")
-        )
-        safe_edit_message(call, "🗡 <b>Выбери нож для бочек на Дороге:</b>", reply_markup=markup, prefer_caption=False)
-        return
-
-    if call.data.startswith("set_knife_"):
-        chosen_k = call.data.replace("set_knife_", "")
-        new_val = None if chosen_k == "none" else chosen_k
-        conn = database.get_connection()
-        c = conn.cursor()
-        c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-        p_row = c.fetchone()
-        cur_k = p_row["equipped_knife"] if (p_row and "equipped_knife" in p_row.keys()) else None
-
-        if cur_k == new_val:
-            conn.close()
-            bot.answer_callback_query(call.id, "Этот нож уже выбран!")
-            return
-
-        # Если берём новый нож — проверяем наличие в рюкзаке и забираем 1 шт
-        if new_val:
-            c.execute("SELECT count FROM backpack WHERE user_id = ? AND item_id = ?", (uid, new_val))
-            st_row = c.fetchone()
-            if not st_row or st_row["count"] <= 0:
-                conn.close()
-                bot.answer_callback_query(call.id, "❌ Этого ножа больше нет в рюкзаке базы!", show_alert=True)
-                return
-            add_backpack_item(uid, new_val, -1, conn=conn)
-
-        # Если в руках уже был нож — возвращаем его в рюкзак
-        if cur_k:
-            add_backpack_item(uid, cur_k, 1, conn=conn)
-
-        c.execute("UPDATE players SET equipped_knife = ? WHERE user_id = ?", (new_val, uid))
-        conn.commit()
-        conn.close()
-        k_title = config.TOOLS.get(new_val, {}).get("name") if new_val else "👊 Руками"
-        bot.answer_callback_query(call.id, f"✅ Для бочек выбран: {k_title}!")
-        show_inventory(uid, call.message.chat.id, call.message.message_id, is_edit=True)
-        return
-    
     # 1. Возврат в главное меню
     if call.data == "menu_main":
         if call.message.chat.type != "private":
@@ -4667,7 +4536,7 @@ def on_callback_query(call):
             return
         
         p = get_or_create_player(uid, "", "")
-        pick_k = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
+        pick_k = get_backpack_tool(uid, "pickaxe")
         elapsed = int(now - row["start_time"])
         mins = elapsed // 60
         secs = elapsed % 60
@@ -4715,7 +4584,7 @@ def on_callback_query(call):
             return
             
         p = get_or_create_player(uid, "", "")
-        pick_k = p["equipped_pickaxe"] if "equipped_pickaxe" in p.keys() else None
+        pick_k = get_backpack_tool(uid, "pickaxe")
         elapsed = int(now - row["start_time"])
         mins = elapsed // 60
         secs = elapsed % 60
@@ -4844,9 +4713,7 @@ def on_callback_query(call):
         if card_used:
             add_backpack_item(uid, card_used, -1, conn=conn)
             
-        c.execute("SELECT equipped_knife FROM players WHERE user_id = ?", (uid,))
-        pk_row = c.fetchone()
-        equipped_k = pk_row["equipped_knife"] if (pk_row and pk_row["equipped_knife"]) else None
+        equipped_k = get_backpack_tool(uid, "knife", conn=conn)
         initial_loot = game_logic.roll_excursion_loot("radtown", card_used, has_knife=equipped_k)
         add_backpack_items(uid, initial_loot, conn=conn)
 
@@ -5895,18 +5762,7 @@ def on_callback_query(call):
             
         add_backpack_item(uid, t_key, 1)
         
-        # Автоматическая экипировка, если слот пуст
-        slot_col = "equipped_pickaxe" if t_info["type"] == "pickaxe" else "equipped_knife"
-        if not p[slot_col]:
-            add_backpack_item(uid, t_key, -1)
-            conn = database.get_connection()
-            c = conn.cursor()
-            c.execute(f"UPDATE players SET {slot_col} = ? WHERE user_id = ?", (t_key, uid))
-            conn.commit()
-            conn.close()
-            bot.answer_callback_query(call.id, f"🎉 {t_info['name']} скрафчен и сразу экипирован в руки!", show_alert=True)
-        else:
-            bot.answer_callback_query(call.id, f"🎉 {t_info['name']} успешно скрафчен и добавлен в рюкзак!", show_alert=True)
+        bot.answer_callback_query(call.id, f"🎉 {t_info['name']} скрафчен и добавлен в единый рюкзак!", show_alert=True)
             
         # Обновляем экран категории инструментов
         call.data = "craft_cat_tools"
@@ -6512,8 +6368,7 @@ def background_ticker():
                 c.execute("""
                 UPDATE players SET 
                     hp = 100,
-                    equipped_pickaxe = NULL,
-                    equipped_knife = NULL
+                    
                 WHERE user_id = ?
                 """, (duid,))
                 set_backpack_items(duid, {}, conn=conn)
@@ -6562,9 +6417,7 @@ def background_ticker():
                 scout_note = ""
                 scout_found = False
                 if ex_type == "farm":
-                    c.execute("SELECT equipped_pickaxe FROM players WHERE user_id = ?", (uid,))
-                    p_pick_row = c.fetchone()
-                    pick_k = p_pick_row["equipped_pickaxe"] if p_pick_row else None
+                    pick_k = get_backpack_tool(uid, "pickaxe", conn=conn)
                     elapsed = int(ex["finish_time"] - ex["start_time"])
                     farm_loot = game_logic.calculate_farm_loot(elapsed, pickaxe_key=pick_k) or {}
                     if not bp:
