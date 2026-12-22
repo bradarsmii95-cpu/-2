@@ -1224,6 +1224,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         
     attacker_combat = {
         "name": attacker_row["first_name"] or "Охотник",
+        "backpack": get_backpack_items(uid, conn=conn),
         "hp": attacker_row["hp"],
         "weapon_key": attacker_row["equipped_weapon"],
         "armor_key": attacker_row["equipped_armor"],
@@ -1235,6 +1236,7 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Фармила",
+        "backpack": get_backpack_items(target_uid, conn=conn),
         "hp": defender_row["hp"],
         "weapon_key": defender_row["equipped_weapon"],
         "armor_key": defender_row["equipped_armor"],
@@ -1666,6 +1668,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
 
     p1_combat = {
         "name": p1_row["first_name"] or "Выживший",
+        "backpack": get_backpack_items(uid, conn=conn),
         "hp": p1_row["hp"],
         "weapon_key": p1_row["equipped_weapon"],
         "armor_key": p1_row["equipped_armor"],
@@ -1677,6 +1680,7 @@ def handle_road_excursion(uid, chat_id, username="", first_name="", message_id=N
     }
     p2_combat = {
         "name": p2_row["first_name"] or "Выживший",
+        "backpack": get_backpack_items(other_uid, conn=conn),
         "hp": p2_row["hp"],
         "weapon_key": p2_row["equipped_weapon"],
         "armor_key": p2_row["equipped_armor"],
@@ -1921,6 +1925,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
 
         p1_combat = {
             "name": p1_row["first_name"] or "Водолаз",
+            "backpack": get_backpack_items(uid, conn=conn),
             "hp": p1_row["hp"],
             "weapon_key": p1_w,
             "armor_key": p1_row["equipped_armor"],
@@ -1933,6 +1938,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         }
         p2_combat = {
             "name": p2_row["first_name"] or "Водолаз",
+            "backpack": get_backpack_items(other_uid, conn=conn),
             "hp": p2_row["hp"],
             "weapon_key": p2_w,
             "armor_key": p2_row["equipped_armor"],
@@ -2225,6 +2231,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
 
     attacker_combat = {
         "name": attacker_row["first_name"] or "Охотник",
+        "backpack": get_backpack_items(attacker_uid, conn=conn),
         "hp": attacker_row["hp"],
         "weapon_key": attacker_row["equipped_weapon"],
         "armor_key": attacker_row["equipped_armor"],
@@ -2236,6 +2243,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Лутер",
+        "backpack": get_backpack_items(target_uid, conn=conn),
         "hp": defender_row["hp"],
         "weapon_key": defender_row["equipped_weapon"],
         "armor_key": defender_row["equipped_armor"],
@@ -3104,6 +3112,7 @@ def handle_raid_defense(uid, raid_id, call):
 
     attacker_combat = {
         "name": attacker_row["first_name"] or "Рейдер",
+        "backpack": get_backpack_items(attacker_id, conn=conn),
         "hp": attacker_row["hp"],
         "weapon_key": attacker_row["equipped_weapon"],
         "armor_key": attacker_row["equipped_armor"],
@@ -3115,6 +3124,7 @@ def handle_raid_defense(uid, raid_id, call):
     }
     defender_combat = {
         "name": defender_row["first_name"] or "Хозяин базы",
+        "backpack": get_backpack_items(defender_id, conn=conn),
         "hp": defender_row["hp"],
         "weapon_key": defender_row["equipped_weapon"],
         "armor_key": defender_row["equipped_armor"],
@@ -7927,6 +7937,7 @@ def background_ticker():
 
                         p1_combat = {
                             "name": p1_row["first_name"] or p1_row["username"] or "Боец 1",
+                            "backpack": get_backpack_items(current_champ_uid, conn=conn),
                             "hp": p1_row["hp"],
                             "weapon_key": p1_row["equipped_weapon"],
                             "armor_key": p1_row["equipped_armor"],
@@ -7938,6 +7949,7 @@ def background_ticker():
                         }
                         p2_combat = {
                             "name": p2_row["first_name"] or p2_row["username"] or "Боец 2",
+                            "backpack": get_backpack_items(challenger_uid, conn=conn),
                             "hp": p2_row["hp"],
                             "weapon_key": p2_row["equipped_weapon"],
                             "armor_key": p2_row["equipped_armor"],
