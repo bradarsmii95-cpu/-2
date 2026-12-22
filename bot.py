@@ -2700,10 +2700,10 @@ def show_raid_target_card(uid, target_uid, chat_id, message_id=None, is_edit=Fal
     wall_hp = tier_info.get("hp", 2000)
     is_wood = (t_tier == "wood")
 
-    have_c4 = get_storage_item(uid, "c4")
-    have_rockets = get_storage_item(uid, "rocket")
-    have_satchels = get_storage_item(uid, "satchel")
-    have_molotovs = get_storage_item(uid, "molotov") if is_wood else 0
+    have_c4 = get_backpack_item(uid, "c4")
+    have_rockets = get_backpack_item(uid, "rocket")
+    have_satchels = get_backpack_item(uid, "satchel")
+    have_molotovs = get_backpack_item(uid, "molotov") if is_wood else 0
 
     optimal_mix, total_dmg = calculate_optimal_raid_mix(have_c4, have_rockets, have_satchels, have_molotovs, wall_hp, is_wood=is_wood)
     shield_left = max(0, int(target["shield_until"] - now))
@@ -2847,10 +2847,10 @@ def start_raid(uid, target_uid, chat_id, message_id=None, thread_id=None, raid_m
     wall_hp = tier_info.get("hp", 2000)
     is_wood = (t_tier == "wood")
 
-    have_c4 = get_storage_item(uid, "c4", conn=conn)
-    have_rockets = get_storage_item(uid, "rocket", conn=conn)
-    have_satchels = get_storage_item(uid, "satchel", conn=conn)
-    have_molotovs = get_storage_item(uid, "molotov", conn=conn) if is_wood else 0
+    have_c4 = get_backpack_item(uid, "c4", conn=conn)
+    have_rockets = get_backpack_item(uid, "rocket", conn=conn)
+    have_satchels = get_backpack_item(uid, "satchel", conn=conn)
+    have_molotovs = get_backpack_item(uid, "molotov", conn=conn) if is_wood else 0
 
     if raid_mode == "c4":
         need = math.ceil(wall_hp / 250)
@@ -2874,16 +2874,16 @@ def start_raid(uid, target_uid, chat_id, message_id=None, thread_id=None, raid_m
 
     # Проверяем фактическое наличие каждого предмета
     for exp_k, exp_c in mix.items():
-        cur_c = get_storage_item(uid, exp_k, conn=conn)
+        cur_c = get_backpack_item(uid, exp_k, conn=conn)
         if cur_c < exp_c:
             conn.close()
             item_name = config.EXPLOSIVES.get(exp_k, {}).get("name", exp_k)
             send_chat_msg(chat_id, f"❌ Недостаточно {item_name}! Требуется {exp_c} шт., а у тебя {cur_c} шт.", thread_id=thread_id)
             return
 
-    # Списываем взрывчатку со склада
+    # Списываем взрывчатку из единого рюкзака.
     for exp_k, exp_c in mix.items():
-        c.execute("UPDATE storage SET count = count - ? WHERE user_id = ? AND item_id = ?", (exp_c, uid, exp_k))
+        add_backpack_item(uid, exp_k, -exp_c, conn=conn)
     
     exp_desc = ", ".join([f"{exp_c}x {config.EXPLOSIVES.get(exp_k, {}).get('name', exp_k)}" for exp_k, exp_c in mix.items()])
     total_exp_count = sum(mix.values())
