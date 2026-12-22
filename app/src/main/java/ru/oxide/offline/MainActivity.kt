@@ -1814,15 +1814,7 @@ class MainActivity : Activity() {
                 })
             }
         }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            addView(body)
-        }
-        android.app.AlertDialog.Builder(this)
-            .setTitle("RAID · РАЗВЕДАННЫЕ БАЗЫ")
-            .setView(scroll)
-            .setPositiveButton("Закрыть", null)
-            .show()
+        farmActionDialog = showFarmPopup("RAID · РАЗВЕДАННЫЕ БАЗЫ", body)
     }
 
     private fun enterRadtown(card: String) {
