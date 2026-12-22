@@ -4960,10 +4960,10 @@ def on_callback_query(call):
             scout_status = "🔭 <i>Онлайн-разведка баз: все 4/4 онлайн-проверки пройдены!</i>"
 
         text = (
-            f"🎒 <b>Твой единый рюкзак (в поле: {mins} мин. {secs} сек.):</b>{pick_note}\n\n"
+            f"⛏ <b>Текущая добыча фарма (в поле: {mins} мин. {secs} сек.):</b>{pick_note}\n\n"
             f"{loot_str}\n\n"
             f"{scout_status}\n\n"
-            "⚠️ <i>Опасность растёт с каждой минутой! На тебя могут устроить засаду (экипированную кирку могут отобрать). Жми кнопку ниже, чтобы зафиксировать лут и сбежать в хату:</i>"
+            "⚠️ <i>Добыча будет добавлена в единый рюкзак при эвакуации. Опасность растёт с каждой минутой: на тебя могут устроить засаду и отобрать кирку.</i>"
         )
         markup = types.InlineKeyboardMarkup(row_width=1)
         markup.add(
@@ -5042,7 +5042,7 @@ def on_callback_query(call):
             f"<b>Добавлено в постоянный рюкзак:</b>\n"
             + "\n".join(loot_desc) + "\n\n"
             f"{scout_report}\n\n"
-            "<i>Ни один охотник не успел выследить тебя! Все ресурсы в безопасности в твоём сундуке.</i>"
+            "<i>Ни один охотник не успел выследить тебя! Вся добыча сохранена в едином рюкзаке.</i>"
         )
         markup = types.InlineKeyboardMarkup(row_width=2)
         markup.add(
@@ -6865,6 +6865,7 @@ def background_ticker():
                 else:
                     if not bp:
                         bp = game_logic.roll_excursion_loot(ex_type, card_used, has_knife=has_knife)
+                        add_backpack_items(uid, bp, conn=conn)
                 
                 # Все найденные предметы уже находятся в постоянном рюкзаке.
                 loot_desc = []
@@ -6903,7 +6904,7 @@ def background_ticker():
                     f"<b>Добыча находится в постоянном рюкзаке:</b>\n"
                     + "\n".join(loot_desc) + "\n"
                     f"{scout_note}\n"
-                    "<i>Загляни в /chest, чтобы увидеть все запасы, или в /furnace для плавки руды!</i>"
+                    "<i>Открой инвентарь, чтобы увидеть рюкзак, или /chest — склад базы, /furnace — плавку руды.</i>"
                 )
                 markup = types.InlineKeyboardMarkup(row_width=2)
                 if scout_found:
