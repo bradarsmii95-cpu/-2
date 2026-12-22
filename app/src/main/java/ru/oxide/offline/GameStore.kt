@@ -825,9 +825,16 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun equipBow(): Boolean {
-        if (amount("bow") <= 0) return false
-        writableDatabase.execSQL("UPDATE profile SET equipped_weapon='bow' WHERE id=1")
-        return true
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, "bow") <= 0) return false
+            db.execSQL("UPDATE profile SET equipped_weapon='bow' WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun equippedWeapon(): String? {
@@ -1166,8 +1173,17 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun setEquippedWeapon(item: String): Boolean {
-        if (item !in listOf("bow", "revolver", "semi_rifle", "smg", "ak47") || amount(item) <= 0) return false
-        writableDatabase.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(item)); return true
+        if (item !in listOf("bow", "revolver", "semi_rifle", "smg", "ak47")) return false
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, item) <= 0) return false
+            db.execSQL("UPDATE profile SET equipped_weapon=? WHERE id=1", arrayOf(item))
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun startHeliAttack(): String {
@@ -1266,11 +1282,22 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun craftItem(item: String, tier: Int, cost: Map<String, Int>, count: Int = 1): Boolean {
-        if (count <= 0 || workbenchLevel() < tier) return false
-        if (tier > 0 && !isBlueprintUnlocked(item)) return false
+        if (count <= 0) return false
         val db = writableDatabase
         db.beginTransaction()
         try {
+            val currentTier = db.rawQuery(
+                "SELECT workbench_level FROM profile WHERE id=1",
+                null
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+            if (currentTier < tier) return false
+            if (tier > 0) {
+                val unlocked = db.rawQuery(
+                    "SELECT 1 FROM blueprints WHERE item=?",
+                    arrayOf(item)
+                ).use { c -> c.moveToFirst() }
+                if (!unlocked) return false
+            }
             if (cost.any { (resource, amount) -> readAmountFrom(db, "base_storage", resource) < amount }) return false
             cost.forEach { (resource, amount) ->
                 setAmountIn(db, "base_storage", resource,
@@ -1279,7 +1306,9 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
             setAmountIn(db, "inventory", item, readAmountFrom(db, "inventory", item) + count)
             db.setTransactionSuccessful()
             return true
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun craftHazmat(): Boolean {
@@ -1449,14 +1478,28 @@ data class RaidTarget(val nickname: String, val baseTier: String?, val sightings
     }
 
     fun equipStonePickaxe(): Boolean {
-        if (amount("pickaxe_stone") <= 0) return false
-        writableDatabase.execSQL("UPDATE profile SET pickaxe_key='pickaxe_stone' WHERE id=1")
-        return true
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, "pickaxe_stone") <= 0) return false
+            db.execSQL("UPDATE profile SET pickaxe_key='pickaxe_stone' WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun equipIronPickaxe(): Boolean {
-        if (amount("pickaxe") <= 0) return false
-        writableDatabase.execSQL("UPDATE profile SET pickaxe_key='pickaxe' WHERE id=1")
-        return true
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (readAmount(db, "pickaxe") <= 0) return false
+            db.execSQL("UPDATE profile SET pickaxe_key='pickaxe' WHERE id=1")
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 }
