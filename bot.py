@@ -546,19 +546,27 @@ def add_backpack_items(user_id, items_dict, conn=None):
 
 
 def add_backpack_item(user_id, item_id, amount, conn=None):
-    """Изменить количество предмета в постоянном рюкзаке; отрицательное значение тратит предмет."""
-    if not amount:
+    """Безопасно добавить предмет или списать его из единого рюкзака."""
+    amount = int(amount or 0)
+    if amount == 0:
         return
     close_it = False
     if conn is None:
         conn = database.get_connection()
         close_it = True
     c = conn.cursor()
-    c.execute("""
-        INSERT INTO backpack (user_id, item_id, count) VALUES (?, ?, ?)
-        ON CONFLICT(user_id, item_id) DO UPDATE SET count = MAX(0, count + excluded.count)
-    """, (user_id, item_id, amount))
-    c.execute("DELETE FROM backpack WHERE user_id = ? AND count <= 0", (user_id,))
+    if amount < 0:
+        c.execute("""
+            UPDATE backpack SET count = MAX(0, count + ?)
+            WHERE user_id = ? AND item_id = ?
+        """, (amount, user_id, item_id))
+        c.execute("DELETE FROM backpack WHERE user_id = ? AND item_id = ? AND count <= 0",
+                  (user_id, item_id))
+    else:
+        c.execute("""
+            INSERT INTO backpack (user_id, item_id, count) VALUES (?, ?, ?)
+            ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + excluded.count
+        """, (user_id, item_id, amount))
     if close_it:
         conn.commit()
         conn.close()
