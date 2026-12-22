@@ -63,8 +63,7 @@ class MainActivity : Activity() {
     private var messageNotice: TextView? = null
     private var pushNotificationsCheckbox: android.widget.CheckBox? = null
     private val pushNotificationPermissionRequest = 7401
-    private var backgroundMusic: MediaPlayer? = null
-    private var uiSoundPlayer: MediaPlayer? = null
+    private val audio by lazy { CorrodeAudioController(this) }
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
     private var expandedStorageTransferItem: String? = null
@@ -228,7 +227,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
-        startBackgroundMusic()
+        audio.startBackgroundMusic()
         if (::store.isInitialized) startLiveTimers()
         if (::store.isInitialized && store.radDeadline() > 0L) {
             if (store.radDeadline() <= System.currentTimeMillis() / 1000L) {
@@ -244,70 +243,17 @@ class MainActivity : Activity() {
     override fun onPause() {
         timerHandler.removeCallbacks(timerTick)
         timerScheduled = false
-        backgroundMusic?.pause()
+        audio.pauseBackgroundMusic()
         super.onPause()
     }
 
-    private fun startBackgroundMusic() {
-        if (isFinishing || isDestroyed) return
-        val player = backgroundMusic ?: try {
-            MediaPlayer.create(this, R.raw.music)?.apply {
-                isLooping = true
-                val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
-                    .getInt("background_music_volume", 70).coerceIn(0, 100) / 100f
-                setVolume(volume, volume)
-                setOnErrorListener { mp, _, _ ->
-                    if (backgroundMusic === mp) backgroundMusic = null
-                    mp.release()
-                    true
-                }
-                backgroundMusic = this
-            }
-        } catch (error: Exception) {
-            android.util.Log.e("OxideOffline", "Background music init failed", error)
-            null
-        } ?: return
-        try {
-            if (!player.isPlaying) player.start()
-        } catch (error: Exception) {
-            android.util.Log.e("OxideOffline", "Background music start failed", error)
-        }
-    }
-
     private fun playUiSound(resourceId: Int) {
-        try {
-            uiSoundPlayer?.let { previous ->
-                try { if (previous.isPlaying) previous.stop() } catch (_: Exception) {}
-                previous.release()
-            }
-            uiSoundPlayer = MediaPlayer.create(this, resourceId)?.apply {
-                setOnCompletionListener { player ->
-                    if (uiSoundPlayer === player) uiSoundPlayer = null
-                    player.release()
-                }
-                setOnErrorListener { player, _, _ ->
-                    if (uiSoundPlayer === player) uiSoundPlayer = null
-                    player.release()
-                    true
-                }
-                start()
-            }
-        } catch (error: Exception) {
-            android.util.Log.e("OxideOffline", "UI sound playback failed", error)
-            uiSoundPlayer?.release()
-            uiSoundPlayer = null
-        }
+        audio.playUiSound(resourceId)
     }
 
     private fun playActionClickSound() {
         val inWarehouse = page == "base" && baseSection == "storage" && storageSide == "storage"
-        if (inWarehouse) return
-        val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
-            .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
-        if (volume > 0f) {
-            (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager)
-                .playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
-        }
+        audio.playActionClickSound(inWarehouse)
     }
 
     private fun setCardClickListener(view: View, action: () -> Unit) {
@@ -318,18 +264,11 @@ class MainActivity : Activity() {
     }
 
     private fun updateBackgroundMusicVolume(progress: Int) {
-        val volume = progress.coerceIn(0, 100) / 100f
-        backgroundMusic?.setVolume(volume, volume)
+        audio.updateBackgroundMusicVolume(progress)
     }
 
     override fun onDestroy() {
-        backgroundMusic?.let { player ->
-            try { if (player.isPlaying) player.stop() } catch (_: Exception) {}
-            player.release()
-        }
-        backgroundMusic = null
-        uiSoundPlayer?.release()
-        uiSoundPlayer = null
+        audio.release()
         super.onDestroy()
     }
 
