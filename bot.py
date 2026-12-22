@@ -1738,7 +1738,7 @@ def handle_water_excursion(uid, chat_id, username="", first_name="", message_id=
         if call:
             bot.answer_callback_query(call.id, "💥 СТОЛКНОВЕНИЕ В ОКЕАНЕ!")
 
-        trophies_str = "\n".join(trophies) if trophies else "<i>(Снаряжения не было)</i>"
+        trophies_str = "\n".join(loot_report) if loot_report else "<i>(Рюкзак пуст)</i>"
         loot_str = "\n".join(loot_report) if loot_report else "<i>Пусто!</i>"
 
         win_msg = (
@@ -1997,15 +1997,9 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
     else:
         # Лутер отбился от засады и уничтожил нападавшего!
         trophies = []
-        trophies_dict = {}
-        att_pick = get_backpack_tool(attacker_uid, "pickaxe", conn=conn)
-        if att_pick:
-            trophies_dict[att_pick] = trophies_dict.get(att_pick, 0) + 1
-            trophies.append(f"⛏ {config.TOOLS.get(att_pick, {}).get('name', 'Кирка')}")
-        att_knife = get_backpack_tool(attacker_uid, "knife", conn=conn)
-        if att_knife:
-            trophies_dict[att_knife] = trophies_dict.get(att_knife, 0) + 1
-            trophies.append(f"🗡 {config.TOOLS.get(att_knife, {}).get('name', 'Нож')}")
+        for item_id, count in att_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            trophies.append(f"{info[0]}: +{count}")
         
         # Переносим уцелевшие боеприпасы и медикаменты нападавшего
         # Раздеваем погибшего нападавшего до голого
@@ -2750,8 +2744,10 @@ def handle_raid_defense(uid, raid_id, call):
             pass
 
     else:
-        # Рейдер победил в онлайн-перестрелке!
-        # Хозяин defender_id погибает в бою: раздеваем до голого и переносим его экипировку рейдеру
+        # Рейдер победил: рюкзак защитника уже передан через settle_combat_backpacks.
+        for item_id, count in def_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            trophies.append(f"{info[0]}: +{count}")
         c.execute("""
         UPDATE players SET 
             hp = 100
