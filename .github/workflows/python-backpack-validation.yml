@@ -118,6 +118,21 @@ jobs:
           assert result["attacker_final"]["backpack"].get("ammo_556", 0) <= 6
           assert result["defender_final"]["backpack"].get("ammo_arrows", 0) <= 4
 
+          medicine_used = False
+          patient = {
+              "name": "Medic",
+              "hp": 40,
+              "backpack": {"armor_metal": 1, "syringe": 1, "bandage": 1},
+          }
+          puncher = {"name": "Puncher", "hp": 100, "backpack": {}}
+          for seed in range(30):
+              random.seed(seed)
+              medicine_result = game_logic.resolve_combat(patient, puncher)
+              if medicine_result["attacker_final"]["backpack"].get("syringe", 0) == 0:
+                  medicine_used = True
+                  break
+          assert medicine_used
+
           switcher = {
               "name": "Switcher",
               "hp": 100,
