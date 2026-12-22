@@ -3213,12 +3213,12 @@ class MainActivity : Activity() {
     private fun showHeliDetails() {
         val state = store.eventsSnapshot(); val now = System.currentTimeMillis() / 1000L; val active = state.heliActiveUntil > now
         val message = "Боевой вертолёт появляется каждые 6 часов и остаётся в небе 10 минут (600 секунд). Прочность — 300 HP.\n\n" +
-            "ДЛЯ АТАКИ:\n• Нужен экипированный АК-47\n• Нужны патроны 5.56\n• Автоматический огонь: 5 патронов каждые 3 секунды, каждый патрон снимает 1 HP\n• Во время атаки вертолёт не улетает. При прекращении огня таймер ухода запускается заново на 3 минуты.\n\n" +
+            "ДЛЯ АТАКИ:\n• АК-47 должен находиться в рюкзаке\n• Нужны патроны 5.56 в рюкзаке\n• Автоматический огонь: 5 патронов каждые 3 секунды, каждый патрон снимает 1 HP\n• Во время атаки вертолёт не улетает. При прекращении огня таймер ухода запускается заново на 3 минуты.\n\n" +
             "НАГРАДА ЗА СБИТИЕ:\n• Скрап: 300–600\n• МВК: 150–250\n• Патроны 5.56: 100–200\n• Ракета или С4: 50/50\n• Автоматическая турель: 50%\n\nНаграда поступает на склад базы."
-        val actionLabel = when { !active -> "Закрыть"; state.heliShooting -> "Прекратить огонь"; state.equippedWeapon != "ak47" && store.amount("ak47") > 0 -> "Экипировать АК-47"; state.equippedWeapon != "ak47" -> "Нужен АК-47"; state.heliAmmo <= 0 -> "Нет патронов"; else -> "Открыть огонь" }
+        val actionLabel = when { !active -> "Закрыть"; state.heliShooting -> "Прекратить огонь"; store.amount("ak47") <= 0 -> "Нужен АК-47"; state.heliAmmo <= 0 -> "Нет патронов"; else -> "Открыть огонь" }
         val dialog = AlertDialog.Builder(this).setTitle("🚁 БОЕВОЙ ВЕРТОЛЁТ").setMessage(message).setNegativeButton("Назад", null).setPositiveButton(actionLabel, null).create()
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            when { !active -> toast("Вертолёт сейчас не активен"); state.heliShooting -> { store.stopHeliAttack(); toast("Огонь прекращён. Вертолёт останется ещё на 3 минуты.") }; state.equippedWeapon != "ak47" && store.amount("ak47") > 0 -> { store.setEquippedWeapon("ak47"); toast("АК-47 экипирован") }; state.equippedWeapon != "ak47" -> toast("Сначала получи АК-47"); state.heliAmmo <= 0 -> toast("Нужны патроны 5.56"); else -> when (store.startHeliAttack()) { "started" -> toast("🔥 Огонь открыт!"); "no_ak" -> toast("Экипируй АК-47"); "no_ammo" -> toast("Нет патронов 5.56"); else -> toast("Атака уже идёт или событие завершено") } }
+            when { !active -> toast("Вертолёт сейчас не активен"); state.heliShooting -> { store.stopHeliAttack(); toast("Огонь прекращён. Вертолёт останется ещё на 3 минуты.") }; store.amount("ak47") <= 0 -> toast("АК-47 должен находиться в рюкзаке"); state.heliAmmo <= 0 -> toast("Нужны патроны 5.56 в рюкзаке"); else -> when (store.startHeliAttack()) { "started" -> toast("🔥 Огонь открыт!"); "no_ak" -> toast("Положи АК-47 в рюкзак"); "no_ammo" -> toast("Нет патронов 5.56"); else -> toast("Атака уже идёт или событие завершено") } }
             dialog.dismiss(); render()
         } }
         dialog.show()
