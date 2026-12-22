@@ -1287,6 +1287,9 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
             add_backpack_item(uid, item_id, count, conn=conn)
             info = RES_NAMES.get(item_id, (item_id, ""))
             loot_report.append(f"• {info[0]}: <b>+{count}</b>")
+        for item_id, count in def_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            loot_report.append(f"• {info[0]} с рюкзака погибшего: <b>+{count}</b>")
 
         # Охотник также отбирает экипированную кирку фармилы!
         if target_pick:
@@ -1387,6 +1390,9 @@ def execute_hunt(uid, chat_id, message_id=None, is_edit=False, thread_id=None):
         # Охотник (uid) погибает и роняет ВСЁ экипированное снаряжение и припасы в рюкзак фармилы!
         trophies = []
         trophies_dict = {}
+        for item_id, count in att_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            trophies.append(f"{info[0]}: +{count}")
         att_pick = attacker_row["equipped_pickaxe"] if "equipped_pickaxe" in attacker_row.keys() else None
         if att_pick:
             trophies_dict[att_pick] = trophies_dict.get(att_pick, 0) + 1
@@ -2165,8 +2171,11 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
         c.execute("UPDATE players SET pvp_kills = pvp_kills + 1 WHERE user_id = ?", (attacker_uid,))
         c.execute("DELETE FROM excursions WHERE user_id = ?", (target_uid,))
         loot_report = []
+        for item_id, count in def_fin.get("backpack", {}).items():
+            info = RES_NAMES.get(item_id, (item_id, ""))
+            loot_report.append(f"• {info[0]} из рюкзака: <b>+{count}</b>")
 
-        # Переносим добыча с трупа погибшего лутера охотнику
+        # Инструменты погибшего лутера охотнику
         target_pick = defender_row["equipped_pickaxe"] if "equipped_pickaxe" in defender_row.keys() else None
         if target_pick:
             add_backpack_item(attacker_uid, target_pick, 1, conn=conn)
@@ -2217,7 +2226,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
             f"Охотник <b>{attacker_combat['name']}</b> подкараулил <b>{defender_combat['name']}</b> и ликвидировал его в перестрелке!\n\n"
             f"<b>Боевой лог схватки:</b>\n{log_text}\n\n"
             f"🏆 <b>ЗАХВАЧЕННЫЙ ХАБАР:</b>\n{loot_str}\n\n"
-            f"<i>(Вся добыча с вылазки сгружена в сундук охотника!)</i>"
+            f"<i>(Вся добыча с вылазки уже находится в рюкзаке охотника.)</i>"
         )
         send_chat_msg(call.message.chat.id, res_text)
 
@@ -2293,7 +2302,7 @@ def handle_excursion_ambush(attacker_uid, target_uid, ex_type, call):
                 f"🛡 <b>ТЫ ОТБИЛ ЗАСАДУ И ПОЛНОСТЬЮ ОБЛУТАЛ ВРАГА!</b>\n\n"
                 f"Охотник {attacker_combat['name']} напал на тебя {place_name}, но ты застрелил его!\n\n"
                 f"🎒 <b>ДОБЫЧА С БОЯ УЖЕ В ТВОЁМ ЕДИНОМ РЮКЗАКЕ:</b>\n{trophies_str}\n\n"
-                f"<b>Внимание:</b> добыча лежат у тебя в рюкзаке! Дождись окончания вылазки для эвакуации на базу (осталось {def_fin['hp']} HP).\n"
+                f"<b>Внимание:</b> вся добыча уже находится у тебя в рюкзаке! Дождись окончания вылазки для эвакуации на базу (осталось {def_fin['hp']} HP).\n"
                 f"<i>Опасайся новых перехватов — если тебя убьют до эвакуации, победитель заберёт весь накопленный хабар!</i>"
             )
         except Exception:
