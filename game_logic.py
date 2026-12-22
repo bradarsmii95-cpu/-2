@@ -12,14 +12,11 @@ def resolve_combat(attacker_data, defender_data, is_raid_def=False, combat_conte
     {
         "name": str,
         "hp": int,
-        "weapon_key": str or None,
-        "armor_key": str,
-        "ammo_pistol": int,
-            "ammo_arrows": int,
-        "ammo_harpoon": int,
-        "bandages": int,
-        "syringes": int
+        "backpack": {item_id: count}
     }
+    Оружие, броня, боеприпасы и медицина выбираются и расходуются
+    непосредственно из backpack. weapon_key и armor_key — временные
+    результаты автоматического выбора внутри боевого расчёта.
     is_raid_def: True если бой на рейде (хозяин дефает базу).
     combat_context: 'water' (бой водолазов на гарпунах 50/50), 'road' (встречный бой 50/50) или None.
     Возвращает dict с логом боя и результатом:
