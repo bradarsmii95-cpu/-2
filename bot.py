@@ -4887,7 +4887,7 @@ def on_callback_query(call):
             conn.close()
             return
 
-        if p["equipped_weapon"] != "ak47":
+        if get_backpack_item(uid, "ak47", conn=conn) <= 0:
             conn.close()
             bot.answer_callback_query(
                 call.id, 
@@ -4896,7 +4896,7 @@ def on_callback_query(call):
             )
             return
 
-        pocket_rifle = p["pocket_rifle_ammo"]
+        pocket_rifle = get_backpack_item(uid, "ammo_556", conn=conn)
         if pocket_rifle <= 0:
             conn.close()
             bot.answer_callback_query(
@@ -7599,11 +7599,11 @@ def background_ticker():
                         steps = int(dt // 3.0)
                         bullets_to_spend = steps * 5
 
-                        c.execute("SELECT first_name, username, pocket_rifle_ammo, equipped_weapon FROM players WHERE user_id = ?", (target_id,))
+                        c.execute("SELECT first_name, username FROM players WHERE user_id = ?", (target_id,))
                         p = c.fetchone()
 
                         # Если стрелок снял АК-47 или патроны кончились
-                        if not p or p["equipped_weapon"] != "ak47" or p["pocket_rifle_ammo"] <= 0:
+                        if not p or get_backpack_item(target_id, "ak47", conn=conn) <= 0 or get_backpack_item(target_id, "ammo_556", conn=conn) <= 0:
                             new_expires = now + 180
                             c.execute("""
                                 UPDATE active_heli 
@@ -7633,12 +7633,13 @@ def background_ticker():
                                     pass
                             continue
 
-                        actual_shots = min(bullets_to_spend, p["pocket_rifle_ammo"], hp)
-                        new_pocket = p["pocket_rifle_ammo"] - actual_shots
+                        current_ammo = get_backpack_item(target_id, "ammo_556", conn=conn)
+                        actual_shots = min(bullets_to_spend, current_ammo, hp)
+                        new_ammo = current_ammo - actual_shots
                         new_hp = hp - actual_shots
                         new_last_shot = last_shot + (steps * 3.0)
 
-                        c.execute("UPDATE players SET pocket_rifle_ammo = ? WHERE user_id = ?", (new_pocket, target_id))
+                        add_backpack_item(target_id, "ammo_556", -actual_shots, conn=conn)
 
                         if new_hp <= 0:
                             # ВЕРТОЛЁТ СБИТ!
@@ -7654,18 +7655,9 @@ def background_ticker():
                             exp_loot = "rocket" if random.random() < 0.5 else "c4"
                             has_turret_drop = random.random() < 0.5
 
-                            c.execute("""
-                                INSERT INTO storage (user_id, item_id, count) VALUES (?, 'scrap', ?)
-                                ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                            """, (target_id, scrap_loot, scrap_loot))
-                            c.execute("""
-                                INSERT INTO storage (user_id, item_id, count) VALUES (?, 'hqm', ?)
-                                ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                            """, (target_id, hqm_loot, hqm_loot))
-                            c.execute("""
-                                INSERT INTO storage (user_id, item_id, count) VALUES (?, 'ammo_556', ?)
-                                ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + ?
-                            """, (target_id, ammo_loot, ammo_loot))
+                            add_backpack_item(target_id, "scrap", scrap_loot, conn=conn)
+                            add_backpack_item(target_id, "hqm", hqm_loot, conn=conn)
+                            add_backpack_item(target_id, "ammo_556", ammo_loot, conn=conn)
                             c.execute("""
                                 INSERT INTO storage (user_id, item_id, count) VALUES (?, ?, 1)
                                 ON CONFLICT(user_id, item_id) DO UPDATE SET count = count + 1
