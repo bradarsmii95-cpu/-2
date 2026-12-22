@@ -108,11 +108,15 @@ def init_db():
         chat_id INTEGER,
         message_id INTEGER,
         intercepted_by INTEGER DEFAULT NULL,
-        backpack TEXT DEFAULT NULL,
         last_scout_checkpoint INTEGER DEFAULT 0
     )
     """)
-    
+    # Старое временное хранилище вылазки больше не используется.
+    try:
+        c.execute("ALTER TABLE excursions DROP COLUMN backpack")
+    except Exception:
+        pass
+
     # 6. Кулдауны на вылазки
     c.execute("""
     CREATE TABLE IF NOT EXISTS cooldowns (
