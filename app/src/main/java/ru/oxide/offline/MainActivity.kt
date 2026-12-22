@@ -565,7 +565,15 @@ class MainActivity : Activity() {
             typeface = primaryUiTypeface
             // Кнопки используют ту же 2K-текстуру, но плотнее, чем обычные плитки.
             background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-            setOnClickListener { action() }
+            setOnClickListener {
+                val inWarehouse = page == "base" && baseSection == "storage" && storageSide == "storage"
+                if (!inWarehouse) {
+                    val volume = getSharedPreferences("mini_rust_settings", MODE_PRIVATE)
+                        .getInt("action_sounds_volume", 80).coerceIn(0, 100) / 100f
+                    if (volume > 0f) playSoundEffect(android.view.SoundEffectConstants.CLICK, volume)
+                }
+                action()
+            }
         }
 
     private fun texturedIconDrawable(resourceId: Int, selected: Boolean = false): android.graphics.drawable.Drawable {
@@ -2181,7 +2189,7 @@ class MainActivity : Activity() {
                     isEnabled = enabled
                     isClickable = enabled
                     isFocusable = enabled
-                    if (enabled) setOnClickListener { action() }
+                    if (enabled) setCardClickListener(this) { action() }
                 }
                 tile.addView(ImageView(this).apply {
                     setImageResource(icon)
@@ -3234,7 +3242,7 @@ class MainActivity : Activity() {
                 clipToOutline = true
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { action() }
+                setCardClickListener(this) { action() }
             }
             card.addView(ImageView(this).apply {
                 setImageResource(imageRes)
