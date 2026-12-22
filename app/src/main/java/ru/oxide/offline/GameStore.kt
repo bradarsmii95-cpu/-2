@@ -823,6 +823,53 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
     }
 
 
+    /**
+     * Road/underwater loot uses the best knife found in the backpack.
+     * No separate equipped-knife slot is persisted.
+     */
+    private fun rollRoadLoot(db: SQLiteDatabase, underwater: Boolean = false): MutableMap<String, Int> {
+        val carried = inventoryStorage.inventory(db)
+        val knife = BackpackCatalog.bestTool(carried, "knife")
+        val loot = linkedMapOf<String, Int>()
+        when (knife) {
+            "knife_bone" -> {
+                loot["scrap"] = Random.nextInt(22, 43)
+                loot["cloth"] = Random.nextInt(15, 36)
+                loot["fuel"] = Random.nextInt(8, 21)
+                if (Random.nextDouble() < 0.45) loot["pipe"] = 1
+                if (Random.nextDouble() < 0.28) loot["keycard_green"] = 1
+                if (Random.nextDouble() < 0.20) loot["roadsign"] = 1
+            }
+            "knife" -> {
+                loot["scrap"] = Random.nextInt(30, 56)
+                loot["cloth"] = Random.nextInt(20, 46)
+                loot["fuel"] = Random.nextInt(12, 29)
+                if (Random.nextDouble() < 0.60) loot["pipe"] = Random.nextInt(1, 3)
+                if (Random.nextDouble() < 0.35) loot["keycard_green"] = 1
+                if (Random.nextDouble() < 0.30) loot["roadsign"] = 1
+            }
+            else -> {
+                loot["scrap"] = Random.nextInt(15, 31)
+                loot["cloth"] = Random.nextInt(10, 26)
+                loot["fuel"] = Random.nextInt(5, 16)
+                if (Random.nextDouble() < 0.35) loot["pipe"] = 1
+                if (Random.nextDouble() < 0.20) loot["keycard_green"] = 1
+                if (Random.nextDouble() < 0.15) loot["roadsign"] = 1
+            }
+        }
+        if (underwater) {
+            loot["fuel"] = when (knife) {
+                "knife_bone" -> Random.nextInt(100, 136)
+                "knife" -> Random.nextInt(115, 151)
+                else -> Random.nextInt(100, 131)
+            }
+        } else {
+            if (Random.nextDouble() < 0.10) loot["hazmat"] = 1
+            if (Random.nextDouble() < 0.10) loot["diving_tank"] = 1
+        }
+        return loot
+    }
+
     fun claimRoad(): FarmerSearchResult {
         val db = writableDatabase
         db.beginTransaction()
@@ -834,16 +881,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             val now = System.currentTimeMillis() / 1000L
             if (now - started < 60L) return FarmerSearchResult(false, "Вылазка ещё не завершена.", emptyList(), emptyMap(), false)
 
-            val roadLoot = linkedMapOf(
-                "scrap" to Random.nextInt(15, 31),
-                "cloth" to Random.nextInt(10, 26),
-                "fuel" to Random.nextInt(5, 16)
-            )
-            if (Random.nextDouble() < 0.35) roadLoot["pipe"] = 1
-            if (Random.nextDouble() < 0.15) roadLoot["keycard_green"] = 1
-            if (Random.nextDouble() < 0.10) roadLoot["hazmat"] = 1
-            if (Random.nextDouble() < 0.10) roadLoot["diving_tank"] = 1
-            if (Random.nextDouble() < 0.15) roadLoot["roadsign"] = 1
+            val roadLoot = rollRoadLoot(db)
 
             val encounter = Random.nextDouble() < 0.25
             var report = emptyList<String>()
@@ -950,15 +988,7 @@ data class RaidResult(val success: Boolean, val message: String, val loot: Map<S
             val started = db.rawQuery("SELECT underwater_started_at FROM profile WHERE id=1", null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
             val now = System.currentTimeMillis() / 1000L
             if (started <= 0L || now - started < 60L) return null
-            val loot = linkedMapOf(
-                "scrap" to Random.nextInt(15, 31) * 2,
-                "cloth" to Random.nextInt(10, 26) * 2,
-                "fuel" to Random.nextInt(5, 16) * 3
-            )
-            if (Random.nextDouble() < 0.35) loot["pipe"] = 1
-            if (Random.nextDouble() < 0.15) loot["keycard_green"] = 1
-            if (Random.nextDouble() < 0.10) loot["hazmat"] = 1
-            if (Random.nextDouble() < 0.10) loot["roadsign"] = 1
+            val loot = rollRoadLoot(db, underwater = true)
             val shark = Random.nextDouble() < 0.05
             if (shark && readAmountFrom(db, "inventory", "harpoon") > 0) {
                 val arrows = readAmountFrom(db, "inventory", "ammo_harpoon")
