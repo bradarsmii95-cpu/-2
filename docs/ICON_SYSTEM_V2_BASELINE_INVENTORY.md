@@ -6,13 +6,15 @@
 
 ## Counting and confidence
 
-The current `categoryItems` lists contain **74 distinct item keys**. The earlier icon audit reported **76**. That discrepancy is not silently resolved: the audit's two additional keys must be identified from the audit's exact input/output before declaring the inventory complete. The table below therefore records all 74 keys currently present in the Kotlin UI category lists, rather than inventing two keys.
+The current `categoryItems` lists contain **74 distinct item keys**. The audit's **76** is the union of category keys, display-name keys, runtime icon-map keys and craft-recipe keys. The two additional keys are now identified: `diving_suit` and `fat_animal` (both appear in the display-name map, but not in `categoryItems`). They are included below, bringing this inventory to 76 keys.
 
 "Archive-derived" means the Kotlin/build mapping points to a normalized drawable candidate; it does **not** claim that the source image was visually inspected. Where the exact archive entry or final generated resource has not been confirmed from the workflow output, that limitation is stated. Explicit committed asset overrides are identified by exact path.
 
 ## Item inventory
 
 | Item key | Display name | Current runtime alias / candidate | Current source / source path | Baseline status |
+| `diving_suit` | Акваланг | `diving_suit` | `assets/item_icons/diving.wetsuit.png` (workflow creates `icon_diving_suit.webp`; runtime category key is `diving_tank`) | confirmed explicit artwork; additional display-name key outside category list |
+| `fat_animal` | [no explicit display name] | `fat_animal` | archive candidate `fat_animal` | archive-derived alias used by `food`; direct UI-key status requires call-site check |
 |---|---|---|---|---|
 | wood | Дерево | `wood` | archive: wood | archive-derived; filename/image not yet individually verified |
 | stone | Камень | `stones` | archive: stones | archive-derived; filename/image not yet individually verified |
