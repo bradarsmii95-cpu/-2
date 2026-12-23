@@ -209,11 +209,16 @@ class MainActivity : Activity() {
         }
 
         video.setOnPreparedListener { player ->
+            android.util.Log.i("CorrodeIntro", "Intro prepared: ${player.videoWidth}x${player.videoHeight}, duration=${player.duration}ms")
             player.isLooping = false
             video.start()
         }
-        video.setOnCompletionListener { finishIntro() }
-        video.setOnErrorListener { _, _, _ ->
+        video.setOnCompletionListener {
+            android.util.Log.i("CorrodeIntro", "Intro playback completed")
+            finishIntro()
+        }
+        video.setOnErrorListener { _, what, extra ->
+            android.util.Log.e("CorrodeIntro", "Intro playback failed: what=$what extra=$extra; resource=corrode_intro")
             finishIntro()
             true
         }
