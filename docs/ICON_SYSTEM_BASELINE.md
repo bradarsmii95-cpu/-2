@@ -122,3 +122,18 @@ This confirms that the preserved baseline was a successfully built release revis
 - For a selective rollback, restore only the relevant baseline files together with their required source assets and workflow steps. Restoring only `MainActivity.kt` is not sufficient if the build-time icon-generation workflow or its input archives have also changed.
 - Do not develop new icon/card behavior on this backup branch. Keep it as the protected reference snapshot.
 
+
+## Baseline audit findings and limits
+
+The successful audit run reported:
+
+- 99 archive entries / images inspected.
+- 76 item keys checked.
+- 15 entries marked `MISSING`.
+- 0 normalized-name collisions.
+- 0 invalid images.
+
+Important: the audit's matching logic is not a complete model of the Android build pipeline. It checks archive filename matches and already-committed `icon_*` drawables, but does not fully account for every explicit source-art conversion and alias step in `android.yml`. Therefore some `MISSING` labels are false positives for the final build output. Examples include the explicitly applied harpoon, harpoon-arrow, armor, diving and selected weapon images. The successful baseline build confirms that the dedicated conversion steps completed; it does not independently prove every item key has a unique visible image.
+
+The audit also marked `battery` and `knife_bone` as missing in its baseline mapping. These are recorded as pre-existing audit findings only. They were not changed as part of the backup work and must not be silently treated as newly introduced regressions during later refactoring.
+
