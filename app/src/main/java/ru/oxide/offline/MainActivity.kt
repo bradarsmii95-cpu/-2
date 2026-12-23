@@ -2562,9 +2562,17 @@ class MainActivity : Activity() {
                     addStorageTransferTile(row, id, name, icon, count, category == "resources", outing)
                 } else {
                     addActionTile(row,name,icon,"×$count",actionText) {
-                        if (outing) toast("Во время вылазки склад недоступен")
-                        else {
-                            showStorageTransferPanel(id, name, count, true)
+                        if (outing) {
+                            toast("Во время вылазки склад недоступен")
+                        } else if (store.moveItem(id, count, true)) {
+                            toast("Скинуто на склад: $name ×$count")
+                            render()
+                            screenOverlay?.post {
+                                showStorageMoveAnimation(mapOf(id to count), fromStorage = false)
+                            }
+                        } else {
+                            toast("Не удалось переместить предмет")
+                            render()
                         }
                     }
                 }
@@ -2752,8 +2760,8 @@ class MainActivity : Activity() {
                 setImageResource(destinationIcon)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = if (fromStorage) "Рюкзак" else "Склад"
-            }, LinearLayout.LayoutParams(dp(46), dp(46)).apply {
-                bottomMargin = dp(7)
+            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+                bottomMargin = dp(5)
             })
         }
 
@@ -2775,7 +2783,7 @@ class MainActivity : Activity() {
                 setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = itemNames[id] ?: id
-            }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(8) })
+            }, LinearLayout.LayoutParams(dp(21), dp(21)).apply { rightMargin = dp(6) })
             row.addView(label("${itemNames[id] ?: id}  ×$count", 13f, true, textColor).apply {
                 maxLines = 1
             })
