@@ -1054,8 +1054,12 @@ class MainActivity : Activity() {
             }
             "Поход на РТ" -> {
                 val loot = store.claimRadtown()
+                if (loot.isNotEmpty()) {
+                    // render() пересоздаёт overlay, поэтому ставим анимацию в очередь экрана.
+                    pendingScreenEffects += { showLootFeed(loot) }
+                }
                 render()
-                if (loot.isEmpty()) toast("Не удалось получить добычу") else showLootFeed(loot)
+                if (loot.isEmpty()) toast("Не удалось получить добычу")
             }
             "Водный фарм" -> {
                 val result = store.claimUnderwater()
