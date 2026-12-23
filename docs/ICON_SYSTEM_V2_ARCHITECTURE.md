@@ -136,3 +136,32 @@ The only unresolved architectural choice is how the shared catalog is consumed b
 Prefer Option B if it can be added without making the build pipeline fragile. In either case, the manifest—not a second handwritten Kotlin map—must remain the canonical source.
 
 No implementation should start until the complete baseline catalog inventory and the selected consumption method are verified.
+
+
+## 8. Baseline inventory findings (must be resolved before implementation)
+
+The baseline audit identified 76 UI-visible item keys. Its raw result is useful as an inventory, but its `FOUND/MISSING` status is not authoritative because the audit script does not include every explicit build-time source override. In particular, the audit omits the committed selected-artwork paths for harpoon, harpoon arrows, revolver, selected rifle artwork, armor, gas mask and diving suit.
+
+The following are concrete inconsistencies in the current source and must be represented explicitly in the canonical catalog:
+
+- **Semi-automatic rifle / ПЭшка:** the runtime `itemIcons` map currently resolves `semi_rifle` to `pistol_semiauto`. The Android build workflow separately defines the `semi_rifle` build alias as `rifle_semiauto`, and the workflow prepares both `icon_rifle_semiauto.webp` from `rifle.semiauto.png` and `icon_pistol_semiauto.webp` from `pistol.semiauto.png`. This is a real source-of-truth conflict. The intended artwork must be confirmed from the preserved source images before choosing the canonical target. Do not silently pick one during refactoring.
+- **SMG:** the runtime map resolves `smg` to `smg`; the build workflow explicitly overwrites `icon_smg.webp` with `smg.2.png`. The audit script instead lists a legacy `smg_mp5` alias. That audit alias is stale and must not be copied into the new catalog.
+- **Harpoon and harpoon arrows:** explicit source images are `item_icons/speargun.png` and `item_icons/speargun.spear.png`, and the build workflow installs them as `icon_harpoon.webp` and `icon_ammo_harpoon.webp`. Their audit `MISSING` status is a false positive.
+- **Revolver:** `item_icons/pistol.revolver.png` is explicitly installed as `icon_pistol_revolver.webp`. The audit's missing status is a false positive.
+- **Rocket:** `item_icons/ammo.rocket.basic.png` is explicitly installed as `icon_ammo_rocket_basic.webp`; the runtime alias maps `rocket` to `ammo_rocket_basic`. Preserve the distinction between the projectile and launcher.
+- **Armor:** selected source images are installed by a dedicated workflow step into `icon_armor_cloth`, `icon_armor_roadsign`, `icon_armor_wood` and `icon_armor_metal`. The archive-only audit does not see these explicit outputs.
+- **Gas mask and diving suit:** their selected source images are installed by dedicated workflow steps. The archive-only audit does not see those outputs.
+
+The audit also reported `battery` and `knife_bone` as missing. Unlike the explicit overrides above, no selected source mapping for these keys was found in the inspected workflow steps. Treat them as unresolved baseline entries, not as newly introduced problems. The current placeholder behavior must remain until artwork is deliberately assigned.
+
+### Inventory completion rule
+
+Before implementing the catalog, create a 76-key row-by-row inventory with:
+- item key and current display name;
+- current runtime alias;
+- final drawable key actually produced by the workflow;
+- exact source archive or explicit asset path;
+- current status: confirmed, intentional placeholder, or unresolved;
+- any conflict between runtime and build-time mappings.
+
+Do not derive this inventory from the audit's `FOUND/MISSING` flag alone. The source of truth is the combined Kotlin mapping plus every relevant build-workflow transformation.
