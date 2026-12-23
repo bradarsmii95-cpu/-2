@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private var updateStatus: TextView? = null
     private val updater by lazy { CorrodeUpdater(this, ::setUpdateStatus) }
     private var screenOverlay: FrameLayout? = null
+    private val pendingScreenEffects = mutableListOf<() -> Unit>()
     private var dropNotice: FrameLayout? = null
     private var dropNoticeTimer: TextView? = null
     private var heliNotice: FrameLayout? = null
@@ -844,6 +845,14 @@ class MainActivity : Activity() {
             else -> showIsland()
         }
         startLiveTimers()
+        if (pendingScreenEffects.isNotEmpty()) {
+            val effects = pendingScreenEffects.toList()
+            pendingScreenEffects.clear()
+            screen.post {
+                if (screen.isAttachedToWindow) effects.forEach { it() }
+                else pendingScreenEffects.addAll(0, effects)
+            }
+        }
     }
 
 
@@ -2703,13 +2712,13 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this).setView(panel).create()
         val confirm = button(if (toStorage) "ПОЛОЖИТЬ" else "ВЗЯТЬ") {
             if (store.moveItem(item, amount, toStorage)) {
-                showStorageMoveAnimation(mapOf(item to amount), fromStorage = !toStorage)
-                toast(if (toStorage) "На склад: $name ×$amount" else "Забрано: $name ×$amount")
                 dialog.dismiss()
                 render()
+                screenOverlay?.post {
+                    showStorageMoveAnimation(mapOf(item to amount), fromStorage = !toStorage)
+                }
             } else {
                 dialog.dismiss()
-                toast("Перемещение недоступно или количество изменилось")
                 render()
             }
         }.apply {
@@ -3145,8 +3154,12 @@ class MainActivity : Activity() {
         // GameStore.craftItem atomically consumes resources from base_storage and adds output to inventory.
         val crafted = store.craftItem(item, tier, cost, count, batches)
         if (crafted) {
-            showLootFeed(mapOf(item to (count * batches)))
-            showCraftResourceFeed(cost.mapValues { (_, amount) -> amount * batches })
+            val output = mapOf(item to (count * batches))
+            val consumed = cost.mapValues { (_, amount) -> amount * batches }
+            pendingScreenEffects += {
+                showLootFeed(output)
+                showCraftResourceFeed(consumed)
+            }
         }
         return crafted
     }
