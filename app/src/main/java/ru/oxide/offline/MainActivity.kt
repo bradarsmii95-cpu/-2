@@ -46,6 +46,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import kotlin.math.roundToInt
 
+// Startup intro video is bundled as res/raw/corrode_intro.mp4.
 class MainActivity : Activity() {
     private val databaseExportRequest = 7402
     private val databaseImportRequest = 7403
