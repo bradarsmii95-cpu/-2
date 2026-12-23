@@ -70,6 +70,7 @@ class MainActivity : Activity() {
     private val pushNotificationPermissionRequest = 7401
     private val audio by lazy { CorrodeAudioController(this) }
     private var introPlayer: MediaPlayer? = null
+    private var introTexture: android.view.TextureView? = null
     private var introSurface: android.view.Surface? = null
     private var introSurfaceReady = false
     private var introPrepared = false
@@ -205,6 +206,7 @@ class MainActivity : Activity() {
                 true
             }
         }
+        introTexture = texture
         root.addView(
             texture,
             FrameLayout.LayoutParams(
@@ -280,7 +282,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun finishIntroVideo() {
+    private fun finishIntroVideo(startMusic: Boolean = true) {
         val player = introPlayer
         introPlayer = null
         introPrepared = false
@@ -293,13 +295,11 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
         introSurface?.release()
         introSurface = null
-        val root = findViewById<FrameLayout>(android.R.id.content)
-        val texture = root?.let { frame ->
-            (0 until frame.childCount).map { frame.getChildAt(it) }
-                .firstOrNull { it is android.view.TextureView && it.isClickable }
+        introTexture?.let { texture ->
+            (texture.parent as? android.view.ViewGroup)?.removeView(texture)
         }
-        if (texture != null) root?.removeView(texture)
-        if (!isFinishing && !isDestroyed) audio.startBackgroundMusic()
+        introTexture = null
+        if (startMusic && !isFinishing && !isDestroyed) audio.startBackgroundMusic()
     }
 
     @Deprecated("Deprecated in Android API; retained for compatibility with the current Activity flow")
@@ -386,7 +386,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        finishIntroVideo()
+        finishIntroVideo(startMusic = false)
         audio.release()
         super.onDestroy()
     }
