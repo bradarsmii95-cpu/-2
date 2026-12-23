@@ -65,8 +65,8 @@ object CombatEngine {
         val log = mutableListOf<String>()
         val initiativeChance = if (context == "Дорога") 0.50 else 0.75
         var turn = if (Random.nextDouble() < initiativeChance) "player" else "opponent"
-        log += if (turn == "player") "🎯 Ты первым заметил противника и начал бой."
-            else "⚠️ Противник заметил тебя первым и перехватил инициативу."
+        log += if (turn == "player") "• Ты первым заметил противника и начал бой."
+            else "• Противник заметил тебя первым и начал бой."
 
         fun protection(target: Combatant): Double =
             (BackpackCatalog.armor[armorKey(target)]?.protection ?: 0.0).coerceAtMost(.85)
@@ -82,13 +82,13 @@ object CombatEngine {
             val restore = if (medicine == "syringe") 35 else 15
             val before = target.hp
             target.hp = (target.hp + restore).coerceAtMost(100)
-            val label = if (medicine == "syringe") "💉 Медшприц" else "🩹 Бинт"
+            val label = if (medicine == "syringe") "Медшприц" else "Бинт"
             log += "$label: ${target.name} восстановил ${target.hp - before} HP (теперь ${target.hp})."
         }
 
         fun melee(attacker: Combatant, target: Combatant) {
             if (Random.nextDouble() > .75) {
-                log += "💨 ${attacker.name} промахнулся кулаком. У ${target.name} осталось ${target.hp} HP."
+                log += "Промах — хуй пойми куда целился! У ${target.name} осталось ${target.hp} HP."
                 return
             }
             val base = Random.nextInt(12, 19)
@@ -96,8 +96,8 @@ object CombatEngine {
             val raw = if (critical) base * 1.5 else base.toDouble()
             val damage = (raw * (1.0 - protection(target))).roundToInt().coerceAtLeast(1)
             target.hp = (target.hp - damage).coerceAtLeast(0)
-            log += if (critical) "💥 ${attacker.name} нанёс критический удар кулаком: -$damage HP. У ${target.name} осталось ${target.hp} HP."
-                else "👊 ${attacker.name} попал кулаком: -$damage HP. У ${target.name} осталось ${target.hp} HP."
+            log += if (critical) "${attacker.name}: дал голову кулаком! (-$damage HP). У ${target.name} осталось ${target.hp} HP."
+                else "${attacker.name}: ударил кулаком. (-$damage HP). У ${target.name} осталось ${target.hp} HP."
             if (target.hp > 0) heal(target)
         }
 
@@ -120,11 +120,11 @@ object CombatEngine {
                     )
                     if (nextWeapon != null) {
                         attacker.activeWeapon = nextWeapon
-                        log += "🔄 ${attacker.name} переключается на $nextWeapon — смена оружия заняла ход."
+                        log += "${attacker.name}: переключился на $nextWeapon. Смена оружия заняла ход."
                         return
                     }
                     attacker.activeWeapon = null
-                    log += "⚠️ У ${attacker.name} закончился боезапас. Дальше он сражается кулаками."
+                    log += "У ${attacker.name} закончился боезапас. Дальше — кулаки."
                     melee(attacker, target)
                     return
                 }
@@ -163,20 +163,19 @@ object CombatEngine {
             }
             target.hp = (target.hp - damageTotal).coerceAtLeast(0)
             log += if (hits == 0 && headshots == 0) {
-                "💨 ${attacker.name} выстрелил $weaponName, но промахнулся. У ${target.name} осталось ${target.hp} HP."
+                "Промах — хуй пойми куда целился! У ${target.name} осталось ${target.hp} HP."
             } else {
                 val hitText = buildList {
-                    if (hits > 0) add("$hits попад.")
-                    if (headshots > 0) add("💥 $headshots попаданий в голову")
-                }.joinToString()
-                "🔫 ${attacker.name} $weaponName: $hitText (-$damageTotal HP). У ${target.name} осталось ${target.hp} HP."
+                    if (hits > 0) add("дал $hits ${if (hits == 1) "хит" else "хита"}")
+                    if (headshots > 0) add("дал голову ${if (headshots > 1) "($headshots раза)" else ""}".trim())
+                }.joinToString(" и ")
+                "${attacker.name} $weaponName: $hitText (-$damageTotal HP). У ${target.name} осталось ${target.hp} HP."
             }
             if (target.hp > 0) heal(target)
         }
 
         for (number in 1..16) {
             if (player.hp <= 0 || opponent.hp <= 0) break
-            log += "— Ход $number —"
             if (turn == "player") {
                 attack(player, opponent)
                 turn = "opponent"
@@ -191,9 +190,9 @@ object CombatEngine {
             player.hp >= opponent.hp -> "player"
             else -> "opponent"
         }
-        if (player.hp > 0 && opponent.hp > 0) log += "⏱ После 16 ходов победитель определён по оставшемуся здоровью."
-        log += if (winner == "player") "🏆 Победил игрок. Осталось ${player.hp} HP."
-            else "☠️ Победил противник. У тебя осталось ${player.hp} HP."
+        if (player.hp > 0 && opponent.hp > 0) log += "Бой затянулся. Победитель определён по оставшемуся здоровью."
+        log += if (winner == "player") "Ты победил. Осталось ${player.hp} HP."
+            else "Ты проиграл. Осталось ${player.hp} HP."
         return CombatResult(winner, log, player, opponent)
     }
 }
