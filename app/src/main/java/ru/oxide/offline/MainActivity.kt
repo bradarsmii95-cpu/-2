@@ -2743,8 +2743,9 @@ class MainActivity : Activity() {
 
     private fun showStorageMoveAnimation(items: Map<String, Int>, fromStorage: Boolean) {
         val host = screenOverlay ?: return
-        val accent = if (fromStorage) 0xFF72D58A.toInt() else 0xFFE36B61.toInt()
-        val textColor = if (fromStorage) 0xFFD8FFE0.toInt() else 0xFFFFD8D3.toInt()
+        // Both player-initiated transfer directions use the same positive green accent.
+        val accent = 0xFF72D58A.toInt()
+        val textColor = 0xFFD8FFE0.toInt()
 
         val feed = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2753,27 +2754,11 @@ class MainActivity : Activity() {
             alpha = 1f
         }
 
-        // Use the same artwork as the actual backpack/storage navigation tiles.
-        val destinationIcon = if (fromStorage) {
-            R.drawable.icon_largebackpack
-        } else {
-            itemIconDrawable("box_wooden_large")
-        }
-        if (destinationIcon != 0) {
-            feed.addView(ImageView(this).apply {
-                setImageResource(destinationIcon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = if (fromStorage) "Рюкзак" else "Склад"
-            }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
-                bottomMargin = dp(5)
-            })
-        }
-
         items.filterValues { it > 0 }.entries.forEachIndexed { index, (id, count) ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(9), dp(6), dp(12), dp(6))
+                setPadding(dp(7), dp(4), dp(9), dp(4))
                 background = GradientDrawable().apply {
                     setColor(0xDD20292D.toInt())
                     cornerRadius = dp(10).toFloat()
@@ -2787,12 +2772,29 @@ class MainActivity : Activity() {
                 setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = itemNames[id] ?: id
-            }, LinearLayout.LayoutParams(dp(21), dp(21)).apply { rightMargin = dp(6) })
-            row.addView(label("${itemNames[id] ?: id}  ×$count", 13f, true, textColor).apply {
+            }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(5) })
+            row.addView(label("${itemNames[id] ?: id}  ×$count", 10f, true, textColor).apply {
                 maxLines = 1
             })
             feed.addView(row, LinearLayout.LayoutParams(-2, -2).apply {
-                setMargins(0, dp(3), 0, dp(3))
+                setMargins(0, dp(2), 0, dp(2))
+            })
+        }
+
+        // The destination sits below the falling resource, so the resource visually
+        // arrives at the backpack/storage instead of passing through it.
+        val destinationIcon = if (fromStorage) {
+            R.drawable.icon_largebackpack
+        } else {
+            itemIconDrawable("box_wooden_large")
+        }
+        if (destinationIcon != 0) {
+            feed.addView(ImageView(this).apply {
+                setImageResource(destinationIcon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = if (fromStorage) "Рюкзак" else "Склад"
+            }, LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+                topMargin = dp(10)
             })
         }
 
@@ -2801,11 +2803,13 @@ class MainActivity : Activity() {
         host.addView(feed, FrameLayout.LayoutParams(-2, -2, gravity).apply {
             setMargins(dp(10), 0, dp(10), 0)
         })
-        feed.translationY = dp(62).toFloat()
+        // Slightly lower the complete animation while keeping its side alignment.
+        feed.translationY = dp(78).toFloat()
 
-        // Each item drops into the destination more slowly, like a physical loot pickup.
+        // Each compact resource card falls toward the destination icon and fades on arrival.
         feed.post {
-            for (index in 0 until feed.childCount) {
+            val itemCount = items.count { it.value > 0 }
+            for (index in 0 until itemCount) {
                 val row = feed.getChildAt(index)
                 row.animate()
                     .alpha(1f)
@@ -2813,6 +2817,9 @@ class MainActivity : Activity() {
                     .setStartDelay(index * 190L)
                     .setDuration(760L)
                     .setInterpolator(DecelerateInterpolator(1.35f))
+                    .withEndAction {
+                        row.animate().alpha(0f).setDuration(180L).start()
+                    }
                     .start()
             }
         }
