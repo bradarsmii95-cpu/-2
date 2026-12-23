@@ -2926,7 +2926,7 @@ class MainActivity : Activity() {
                         setStroke(dp(1), 0x5577868B)
                     }
                 }
-                card.addView(technicalLabel(title, 14f, true, Color.WHITE))
+                card.addView(technicalLabel(title, 15f, true, Color.WHITE))
                 val reportText = android.text.SpannableStringBuilder()
                 lines.forEachIndexed { lineIndex, line ->
                     if (lineIndex > 0) reportText.append("\n")
@@ -2945,7 +2945,7 @@ class MainActivity : Activity() {
                 }
                 card.addView(TextView(this).apply {
                     text = reportText
-                    textSize = 11f
+                    textSize = 13f
                     setTextColor(0xFFD1DADD.toInt())
                     typeface = technicalTypeface
                     setPadding(dp(2), dp(5), dp(2), dp(5))
