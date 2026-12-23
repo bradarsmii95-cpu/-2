@@ -511,7 +511,7 @@ class MainActivity : Activity() {
             } else base
         }
 
-    private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
+    private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt(), fitAvailableGeometry: Boolean = false): TextView =
         TextView(this).apply {
             this.text = cleanDisplayText(text)
             val role = if (bold) CorrodeTypography.Role.PRIMARY else CorrodeTypography.Role.DESCRIPTION
@@ -520,12 +520,13 @@ class MainActivity : Activity() {
                 CorrodeTypography.style(
                     role, primaryUiTypeface, descriptionTypeface, technicalTypeface,
                     sizeOverrideSp = size, colorOverride = color, bold = bold
-                )
+                ),
+                fitAvailableGeometry = fitAvailableGeometry
             )
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
 
-    private fun descriptionLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFB8C6CB.toInt()): TextView =
+    private fun descriptionLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFB8C6CB.toInt(), fitAvailableGeometry: Boolean = false): TextView =
         TextView(this).apply {
             this.text = cleanDisplayText(text)
             CorrodeTypography.apply(
@@ -534,12 +535,13 @@ class MainActivity : Activity() {
                     CorrodeTypography.Role.DESCRIPTION,
                     primaryUiTypeface, descriptionTypeface, technicalTypeface,
                     sizeOverrideSp = size, colorOverride = color, bold = bold
-                )
+                ),
+                fitAvailableGeometry = fitAvailableGeometry
             )
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
 
-    private fun technicalLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFD1DADD.toInt()): TextView =
+    private fun technicalLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFD1DADD.toInt(), fitAvailableGeometry: Boolean = false): TextView =
         TextView(this).apply {
             this.text = cleanDisplayText(text)
             CorrodeTypography.apply(
@@ -548,7 +550,8 @@ class MainActivity : Activity() {
                     CorrodeTypography.Role.TECHNICAL,
                     primaryUiTypeface, descriptionTypeface, technicalTypeface,
                     sizeOverrideSp = size, colorOverride = color, bold = bold
-                )
+                ),
+                fitAvailableGeometry = fitAvailableGeometry
             )
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
