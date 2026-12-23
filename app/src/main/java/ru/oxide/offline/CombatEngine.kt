@@ -35,6 +35,39 @@ data class FarmerSearchResult(
 )
 
 object CombatEngine {
+    /**
+     * Форма участника после предлога «у» для всех строк боевого отчёта.
+     * Для известных игровых имён задаём точные формы, остальные простые
+     * имена склоняем по типовым окончаниям русского родительного падежа.
+     */
+    private fun nameAfterU(name: String): String {
+        val exact = mapOf(
+            "Ты" to "тебя",
+            "Боец" to "бойца",
+            "Игрок" to "игрока",
+            "Противник" to "противника",
+            "Бот" to "бота",
+            "Фармила с луком" to "фармилы с луком",
+            "Фармила без оружия" to "фармилы без оружия",
+            "Путник с луком" to "путника с луком",
+            "Путник без оружия" to "путника без оружия"
+        )
+        exact[name]?.let { return it }
+
+        val lower = name.lowercase()
+        val declined = when {
+            lower.endsWith("а") -> lower.dropLast(1) + "ы"
+            lower.endsWith("я") -> lower.dropLast(1) + "и"
+            lower.endsWith("ь") -> lower.dropLast(1) + "я"
+            lower.endsWith("о") -> lower.dropLast(1) + "а"
+            lower.endsWith("е") -> lower.dropLast(1) + "я"
+            else -> lower + "а"
+        }
+        return if (name.firstOrNull()?.isUpperCase() == true) {
+            declined.replaceFirstChar { it.uppercase() }
+        } else declined
+    }
+
     private fun amount(fighter: Combatant, item: String): Int =
         (fighter.backpack[item] ?: 0).coerceAtLeast(0)
 
@@ -88,7 +121,7 @@ object CombatEngine {
 
         fun melee(attacker: Combatant, target: Combatant) {
             if (Random.nextDouble() > .75) {
-                log += "Промах — хуй пойми куда целился! У ${target.name} осталось ${target.hp} HP."
+                log += "Промах — хуй пойми куда целился! У ${nameAfterU(target.name)} осталось ${target.hp} HP."
                 return
             }
             val base = Random.nextInt(12, 19)
@@ -96,8 +129,8 @@ object CombatEngine {
             val raw = if (critical) base * 1.5 else base.toDouble()
             val damage = (raw * (1.0 - protection(target))).roundToInt().coerceAtLeast(1)
             target.hp = (target.hp - damage).coerceAtLeast(0)
-            log += if (critical) "${attacker.name}: дал голову кулаком! (-$damage HP). У ${target.name} осталось ${target.hp} HP."
-                else "${attacker.name}: ударил кулаком. (-$damage HP). У ${target.name} осталось ${target.hp} HP."
+            log += if (critical) "${attacker.name}: дал голову кулаком! (-$damage HP). У ${nameAfterU(target.name)} осталось ${target.hp} HP."
+                else "${attacker.name}: ударил кулаком. (-$damage HP). У ${nameAfterU(target.name)} осталось ${target.hp} HP."
             if (target.hp > 0) heal(target)
         }
 
@@ -163,13 +196,13 @@ object CombatEngine {
             }
             target.hp = (target.hp - damageTotal).coerceAtLeast(0)
             log += if (hits == 0 && headshots == 0) {
-                "Промах — хуй пойми куда целился! У ${target.name} осталось ${target.hp} HP."
+                "Промах — хуй пойми куда целился! У ${nameAfterU(target.name)} осталось ${target.hp} HP."
             } else {
                 val hitText = buildList {
                     if (hits > 0) add("дал $hits ${if (hits == 1) "хит" else "хита"}")
                     if (headshots > 0) add("дал голову ${if (headshots > 1) "($headshots раза)" else ""}".trim())
                 }.joinToString(" и ")
-                "${attacker.name} $weaponName: $hitText (-$damageTotal HP). У ${target.name} осталось ${target.hp} HP."
+                "${attacker.name} $weaponName: $hitText (-$damageTotal HP). У ${nameAfterU(target.name)} осталось ${target.hp} HP."
             }
             if (target.hp > 0) heal(target)
         }
