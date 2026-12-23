@@ -40,7 +40,6 @@ import android.os.Looper
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ImageView
-import android.widget.VideoView
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -70,7 +69,10 @@ class MainActivity : Activity() {
     private var pushNotificationsCheckbox: android.widget.CheckBox? = null
     private val pushNotificationPermissionRequest = 7401
     private val audio by lazy { CorrodeAudioController(this) }
-    private var introVideo: VideoView? = null
+    private var introPlayer: MediaPlayer? = null
+    private var introSurface: android.view.Surface? = null
+    private var introSurfaceReady = false
+    private var introPrepared = false
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
     private var expandedStorageTransferItem: String? = null
@@ -195,45 +197,109 @@ class MainActivity : Activity() {
 
     private fun showIntroVideo() {
         val root = findViewById<FrameLayout>(android.R.id.content) ?: return
-        val video = VideoView(this)
-        introVideo = video
-        video.setBackgroundColor(Color.BLACK)
-        video.setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.corrode_intro}"))
-
-        val finishIntro = {
-            if (introVideo === video) {
-                root.removeView(video)
-                introVideo = null
-                audio.startBackgroundMusic()
+        val texture = android.view.TextureView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+            setOnTouchListener { _, event ->
+                if (event.action == MotionEvent.ACTION_UP) finishIntroVideo()
+                true
             }
         }
-
-        video.setOnPreparedListener { player ->
-            android.util.Log.i("CorrodeIntro", "Intro prepared: ${player.videoWidth}x${player.videoHeight}, duration=${player.duration}ms")
-            player.isLooping = false
-            video.start()
-        }
-        video.setOnCompletionListener {
-            android.util.Log.i("CorrodeIntro", "Intro playback completed")
-            finishIntro()
-        }
-        video.setOnErrorListener { _, what, extra ->
-            android.util.Log.e("CorrodeIntro", "Intro playback failed: what=$what extra=$extra; resource=corrode_intro")
-            finishIntro()
-            true
-        }
-        video.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_UP) finishIntro()
-            true
-        }
-
         root.addView(
-            video,
+            texture,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
+        val player = MediaPlayer()
+        introPlayer = player
+        introPrepared = false
+        introSurfaceReady = false
+
+        texture.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(surfaceTexture: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                try {
+                    introSurface?.release()
+                    introSurface = android.view.Surface(surfaceTexture)
+                    player.setSurface(introSurface)
+                    introSurfaceReady = true
+                    startIntroVideoIfReady()
+                } catch (error: Exception) {
+                    android.util.Log.e("CorrodeIntro", "Intro surface setup failed", error)
+                    finishIntroVideo()
+                }
+            }
+
+            override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) = Unit
+
+            override fun onSurfaceTextureDestroyed(surfaceTexture: android.graphics.SurfaceTexture): Boolean {
+                introSurfaceReady = false
+                introSurface?.release()
+                introSurface = null
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) = Unit
+        }
+
+        player.setOnPreparedListener { mp ->
+            introPrepared = true
+            mp.isLooping = false
+            android.util.Log.i("CorrodeIntro", "Intro prepared: ${mp.videoWidth}x${mp.videoHeight}, duration=${mp.duration}ms")
+            startIntroVideoIfReady()
+        }
+        player.setOnCompletionListener {
+            android.util.Log.i("CorrodeIntro", "Intro playback completed")
+            finishIntroVideo()
+        }
+        player.setOnErrorListener { _, what, extra ->
+            android.util.Log.e("CorrodeIntro", "Intro playback failed: what=$what extra=$extra; resource=corrode_intro")
+            finishIntroVideo()
+            true
+        }
+
+        try {
+            player.setDataSource(this, Uri.parse("android.resource://$packageName/${R.raw.corrode_intro}"))
+            player.setAudioStreamType(android.media.AudioManager.STREAM_MUSIC)
+            player.prepareAsync()
+        } catch (error: Exception) {
+            android.util.Log.e("CorrodeIntro", "Intro load failed", error)
+            finishIntroVideo()
+        }
+    }
+
+    private fun startIntroVideoIfReady() {
+        val player = introPlayer ?: return
+        if (!introPrepared || !introSurfaceReady || isFinishing || isDestroyed) return
+        try {
+            if (!player.isPlaying) player.start()
+        } catch (error: Exception) {
+            android.util.Log.e("CorrodeIntro", "Intro start failed", error)
+            finishIntroVideo()
+        }
+    }
+
+    private fun finishIntroVideo() {
+        val player = introPlayer
+        introPlayer = null
+        introPrepared = false
+        introSurfaceReady = false
+        try {
+            player?.setOnPreparedListener(null)
+            player?.setOnCompletionListener(null)
+            player?.setOnErrorListener(null)
+            player?.release()
+        } catch (_: Exception) {}
+        introSurface?.release()
+        introSurface = null
+        val root = findViewById<FrameLayout>(android.R.id.content)
+        val texture = root?.let { frame ->
+            (0 until frame.childCount).map { frame.getChildAt(it) }
+                .firstOrNull { it is android.view.TextureView && it.isClickable }
+        }
+        if (texture != null) root?.removeView(texture)
+        if (!isFinishing && !isDestroyed) audio.startBackgroundMusic()
     }
 
     @Deprecated("Deprecated in Android API; retained for compatibility with the current Activity flow")
@@ -278,7 +344,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
-        if (introVideo != null) introVideo?.start() else audio.startBackgroundMusic()
+        if (introPlayer != null) startIntroVideoIfReady() else audio.startBackgroundMusic()
         if (::store.isInitialized) startLiveTimers()
         if (::store.isInitialized && store.radDeadline() > 0L) {
             if (store.radDeadline() <= System.currentTimeMillis() / 1000L) {
@@ -294,7 +360,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         timerHandler.removeCallbacks(timerTick)
         timerScheduled = false
-        introVideo?.pause()
+        try { if (introPlayer?.isPlaying == true) introPlayer?.pause() } catch (_: Exception) {}
         audio.pauseBackgroundMusic()
         super.onPause()
     }
@@ -320,6 +386,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        finishIntroVideo()
         audio.release()
         super.onDestroy()
     }
