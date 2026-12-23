@@ -40,10 +40,10 @@ internal object CorrodeTypography {
 
     private enum class Family { PRIMARY, DESCRIPTION, TECHNICAL }
 
-    private const val PRIMARY_COLOR = 0xFFEAF0F2.toInt()
-    private const val DESCRIPTION_COLOR = 0xFFB8C6CB.toInt()
-    private const val TECHNICAL_COLOR = 0xFFD1DADD.toInt()
-    private const val BUTTON_COLOR = 0xFFFFFFFF.toInt()
+    private val PRIMARY_COLOR = 0xFFEAF0F2.toInt()
+    private val DESCRIPTION_COLOR = 0xFFB8C6CB.toInt()
+    private val TECHNICAL_COLOR = 0xFFD1DADD.toInt()
+    private val BUTTON_COLOR = 0xFFFFFFFF.toInt()
 
     // Semantic defaults are centralized here. Explicit legacy sizes can still
     // be supplied during gradual migration and are not silently discarded.
