@@ -40,6 +40,7 @@ import android.os.Looper
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ImageView
+import android.widget.VideoView
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -68,6 +69,7 @@ class MainActivity : Activity() {
     private var pushNotificationsCheckbox: android.widget.CheckBox? = null
     private val pushNotificationPermissionRequest = 7401
     private val audio by lazy { CorrodeAudioController(this) }
+    private var introVideo: VideoView? = null
     private var storageCategory: String? = null
     private var storageSide: String = "inventory"
     private var expandedStorageTransferItem: String? = null
@@ -168,6 +170,7 @@ class MainActivity : Activity() {
             store = GameStore(this)
             loadBattleMessages()
             render()
+            showIntroVideo()
             CorrodeRuStorePushRegistration.sync(this)
             checkForUpdates(silent = true)
         } catch (error: Throwable) {
@@ -187,6 +190,44 @@ class MainActivity : Activity() {
             }
             setContentView(scroll)
         }
+    }
+
+    private fun showIntroVideo() {
+        val root = findViewById<FrameLayout>(android.R.id.content) ?: return
+        val video = VideoView(this)
+        introVideo = video
+        video.setBackgroundColor(Color.BLACK)
+        video.setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.corrode_intro}"))
+
+        val finishIntro = {
+            if (introVideo === video) {
+                root.removeView(video)
+                introVideo = null
+                audio.startBackgroundMusic()
+            }
+        }
+
+        video.setOnPreparedListener { player ->
+            player.isLooping = false
+            video.start()
+        }
+        video.setOnCompletionListener { finishIntro() }
+        video.setOnErrorListener { _, _, _ ->
+            finishIntro()
+            true
+        }
+        video.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_UP) finishIntro()
+            true
+        }
+
+        root.addView(
+            video,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     @Deprecated("Deprecated in Android API; retained for compatibility with the current Activity flow")
@@ -231,7 +272,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
-        audio.startBackgroundMusic()
+        if (introVideo != null) introVideo?.start() else audio.startBackgroundMusic()
         if (::store.isInitialized) startLiveTimers()
         if (::store.isInitialized && store.radDeadline() > 0L) {
             if (store.radDeadline() <= System.currentTimeMillis() / 1000L) {
@@ -247,6 +288,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         timerHandler.removeCallbacks(timerTick)
         timerScheduled = false
+        introVideo?.pause()
         audio.pauseBackgroundMusic()
         super.onPause()
     }
