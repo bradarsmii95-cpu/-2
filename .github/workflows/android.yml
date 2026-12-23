@@ -70,6 +70,19 @@ jobs:
           git show origin/main:20261221_012043.mp4 > /tmp/corrode-battle-source.mp4
           ffmpeg -hide_banner -loglevel error -ss 1 -i /tmp/corrode-battle-source.mp4 -map 0:v:0 -map 0:a? -c:v libx264 -preset veryfast -crf 24 -c:a aac -b:a 128k -metadata title="CORRODE — бой на кулаках" -metadata comment="Рукопашный бой без оружия" -movflags +faststart -y app/src/main/res/raw/battle_video.mp4
           test -s app/src/main/res/raw/battle_video.mp4
+      - name: Normalize bundled startup intro for Android
+        run: |
+          INTRO="app/src/main/res/raw/corrode_intro.mp4"
+          test -s "$INTRO" || (echo "Missing bundled CORRODE intro: $INTRO" && exit 1)
+          ffmpeg -hide_banner -loglevel error -i "$INTRO" -map 0:v:0 -map 0:a? -vf "scale='min(1920,iw)':-2:force_original_aspect_ratio=decrease,fps=30,format=yuv420p" -c:v libx264 -profile:v baseline -level 3.1 -preset medium -crf 21 -pix_fmt yuv420p -c:a aac -profile:a aac_low -b:a 128k -movflags +faststart -map_metadata -1 -y /tmp/corrode_intro_android.mp4
+          test -s /tmp/corrode_intro_android.mp4
+          mv /tmp/corrode_intro_android.mp4 "$INTRO"
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,pix_fmt,width,height -of default=noprint_wrappers=1 "$INTRO" | tee /tmp/corrode-intro-video.txt
+          grep -q "codec_name=h264" /tmp/corrode-intro-video.txt
+          grep -q "pix_fmt=yuv420p" /tmp/corrode-intro-video.txt
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,profile -of default=noprint_wrappers=1 "$INTRO" | tee /tmp/corrode-intro-audio.txt
+          if [ -s /tmp/corrode-intro-audio.txt ]; then grep -q "codec_name=aac" /tmp/corrode-intro-audio.txt; fi
+          echo "Verified Android-compatible bundled intro video."
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -360,6 +373,14 @@ jobs:
           test -n "$RUSTORE_PUSH_PROJECT_ID" || (echo "Missing RUSTORE_PUSH_PROJECT_ID" && exit 1)
       - name: Build signed release APK
         run: gradle --no-daemon -PrustorePushProjectId="$RUSTORE_PUSH_PROJECT_ID" assembleRelease
+      - name: Verify startup intro is packaged in APK
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$BUILD_TOOLS/aapt" dump resources "$APK" > /tmp/corrode-apk-resources.txt
+          grep -q "corrode_intro" /tmp/corrode-apk-resources.txt || (echo "CORRODE intro resource missing from APK" && exit 1)
+          echo "Verified corrode_intro is present in the release APK."
       - name: Verify APK signature
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
