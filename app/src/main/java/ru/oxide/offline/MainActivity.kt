@@ -1348,20 +1348,14 @@ class MainActivity : Activity() {
         }
         addAdminAction("ПРОВЕРИТЬ АНИМАЦИЮ БОЯ") {
             val demoLog = listOf(
-                "🎯 Ты первым заметил противника и начал бой.",
-                "— Ход 1 —",
-                "🔫 Ты попал из оружия: -31 HP. У Противника осталось 69 HP.",
-                "— Ход 2 —",
-                "💨 Противник промахнулся кулаком. У тебя осталось 100 HP.",
-                "— Ход 3 —",
-                "🏹 Ты попал из лука в голову: -38 HP. У Противника осталось 31 HP.",
-                "— Ход 4 —",
-                "👊 Противник попал кулаком: -16 HP. У тебя осталось 84 HP.",
-                "— Ход 5 —",
-                "💉 Ты использовал медшприц: +16 HP (теперь 100).",
-                "— Ход 6 —",
-                "💥 Ты нанёс критический удар кулаком: -31 HP. У Противника осталось 0 HP.",
-                "🏆 Победил игрок. Осталось 100 HP."
+                "• Ты первым заметил противника и начал бой.",
+                "Ты из АК-47: дал 2 хита (-31 HP). У Противника осталось 69 HP.",
+                "Промах — хуй пойми куда целился! У тебя осталось 100 HP.",
+                "Ты из охотничьего лука: дал голову! (-38 HP). У Противника осталось 31 HP.",
+                "Противник: ударил кулаком. (-16 HP). У тебя осталось 84 HP.",
+                "Медшприц: Ты восстановил 16 HP (теперь 100).",
+                "Противник: дал голову кулаком! (-31 HP). У тебя осталось 0 HP.",
+                "Ты проиграл. Осталось 0 HP."
             )
             showBattleReport("ТЕСТ АНИМАЦИИ БОЯ", demoLog)
         }
@@ -2919,11 +2913,10 @@ class MainActivity : Activity() {
                     if (lineIndex > 0) reportText.append("\n")
                     val start = reportText.length
                     reportText.append(line)
-                    val isAction = listOf(" использовал ", " попал ", " нанёс ", " промахнулся ", " выстрелил ", " закончились ").any { line.contains(it) }
+                    val isAction = listOf(" из ", " ударил ", " дал ", "Промах —", " восстановил ", "переключился", "закончился боезапас").any { line.contains(it) }
                     if (isAction) {
-                        val playerAction = line.contains("Ты использовал") || line.contains("Ты попал") ||
-                            line.contains("Ты нанёс") || line.contains("Ты промахнулся") ||
-                            line.contains("Ты выстрелил") || line.contains("У тебя закончились")
+                        val playerAction = line.startsWith("Ты ") || line.startsWith("Ты:") ||
+                            line.startsWith("Медшприц: Ты") || line.startsWith("Бинт: Ты")
                         reportText.setSpan(
                             android.text.style.ForegroundColorSpan(if (playerAction) 0xFF91B98D.toInt() else 0xFFCC8585.toInt()),
                             start, reportText.length,
