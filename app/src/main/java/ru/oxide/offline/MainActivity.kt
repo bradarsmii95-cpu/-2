@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     private val audio by lazy { CorrodeAudioController(this) }
     private var introPlayer: MediaPlayer? = null
     private var introTexture: android.view.TextureView? = null
+    private var introDialog: android.app.Dialog? = null
     private var introSurface: android.view.Surface? = null
     private var introSurfaceReady = false
     private var introPrepared = false
@@ -197,7 +198,6 @@ class MainActivity : Activity() {
     }
 
     private fun showIntroVideo() {
-        val root = findViewById<FrameLayout>(android.R.id.content) ?: return
         val texture = android.view.TextureView(this).apply {
             setBackgroundColor(Color.BLACK)
             isClickable = true
@@ -207,13 +207,31 @@ class MainActivity : Activity() {
             }
         }
         introTexture = texture
-        root.addView(
-            texture,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
+        val dialog = android.app.Dialog(this)
+        introDialog = dialog
+        dialog.setContentView(texture)
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.black)
+            setDimAmount(0f)
+        }
+        dialog.show()
+        dialog.window?.apply {
+            setLayout(
+                android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                android.view.WindowManager.LayoutParams.MATCH_PARENT
             )
-        )
+            decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+        }
+
         val player = MediaPlayer()
         introPlayer = player
         introPrepared = false
@@ -242,7 +260,7 @@ class MainActivity : Activity() {
                 return true
             }
 
-            override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) = Unit
+            override fun onSurfaceTextureUpdated(surfaceTexture: android.graphics.SurfaceTexture) = Unit
         }
 
         player.setOnPreparedListener { mp ->
@@ -295,10 +313,10 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
         introSurface?.release()
         introSurface = null
-        introTexture?.let { texture ->
-            (texture.parent as? android.view.ViewGroup)?.removeView(texture)
-        }
         introTexture = null
+        val dialog = introDialog
+        introDialog = null
+        try { dialog?.dismiss() } catch (_: Exception) {}
         if (startMusic && !isFinishing && !isDestroyed) audio.startBackgroundMusic()
     }
 
