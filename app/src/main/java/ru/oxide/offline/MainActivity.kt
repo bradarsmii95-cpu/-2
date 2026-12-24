@@ -201,9 +201,14 @@ class MainActivity : Activity() {
         introVideoView = video
         introPrepared = false
 
+        // Center-crop the video to cover the complete display without stretching it.
+        val videoFrame = FullscreenVideoFrame(this).apply {
+            addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        }
+
         val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         introDialog = dialog
-        dialog.setContentView(video)
+        dialog.setContentView(videoFrame)
         dialog.setCancelable(false)
         dialog.setCanceledOnTouchOutside(false)
         dialog.window?.apply {
@@ -225,6 +230,7 @@ class MainActivity : Activity() {
 
         video.setOnPreparedListener { player ->
             introPrepared = true
+            videoFrame.setVideoSize(player.videoWidth, player.videoHeight)
             player.isLooping = false
             player.setVolume(1f, 1f)
             android.util.Log.i(
@@ -3675,6 +3681,49 @@ class MainActivity : Activity() {
         android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
 }
 
+
+private class FullscreenVideoFrame(context: android.content.Context) : FrameLayout(context) {
+    private var videoAspectRatio = 0f
+
+    fun setVideoSize(videoWidth: Int, videoHeight: Int) {
+        if (videoWidth > 0 && videoHeight > 0) {
+            videoAspectRatio = videoWidth.toFloat() / videoHeight.toFloat()
+            requestLayout()
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val height = MeasureSpec.getSize(heightMeasureSpec)
+        setMeasuredDimension(width, height)
+
+        if (childCount == 0) return
+        val aspect = videoAspectRatio
+        val childWidth: Int
+        val childHeight: Int
+        if (aspect > 0f && width > 0 && height > 0) {
+            // Scale until the whole screen is covered; excess is cropped symmetrically.
+            val scale = maxOf(width.toFloat() / (width / aspect).coerceAtLeast(1f), height.toFloat() / height)
+            childWidth = maxOf(width, (height * aspect).toInt())
+            childHeight = maxOf(height, (width / aspect).toInt())
+        } else {
+            childWidth = width
+            childHeight = height
+        }
+        getChildAt(0).measure(
+            MeasureSpec.makeMeasureSpec(childWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(childHeight, MeasureSpec.EXACTLY)
+        )
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        if (childCount == 0) return
+        val child = getChildAt(0)
+        val childLeft = (width - child.measuredWidth) / 2
+        val childTop = (height - child.measuredHeight) / 2
+        child.layout(childLeft, childTop, childLeft + child.measuredWidth, childTop + child.measuredHeight)
+    }
+}
 
 private class SwipeFrameLayout(
     context: android.content.Context,
