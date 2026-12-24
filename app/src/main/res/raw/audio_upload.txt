@@ -1,9 +1,0 @@
-AUDIO UPLOAD LOCATION
-
-Upload the main soundtrack directly into this folder as:
-
-music.mp3
-
-GitHub path: app/src/main/res/raw/music.mp3
-
-Keep the filename lowercase and use underscores if needed. This folder is packaged as Android raw resources. The current app does not yet play music automatically; playback integration is a separate code change.
