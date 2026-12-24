@@ -198,20 +198,12 @@ class MainActivity : Activity() {
     }
 
     private fun showIntroVideo() {
+        // Use the same TextureView + MediaPlayer sequence as the working battle video.
         val texture = android.view.TextureView(this).apply {
             setBackgroundColor(Color.BLACK)
-            isClickable = true
-            setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_UP) finishIntroVideo()
-                true
-            }
         }
         introTexture = texture
-        val dialog = android.app.Dialog(this)
-        introDialog = dialog
-        dialog.setContentView(texture)
-        dialog.setCancelable(false)
-        dialog.setCanceledOnTouchOutside(false)
+
         val player = MediaPlayer()
         introPlayer = player
         introPrepared = false
@@ -220,7 +212,6 @@ class MainActivity : Activity() {
         texture.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(surfaceTexture: android.graphics.SurfaceTexture, width: Int, height: Int) {
                 try {
-                    introSurface?.release()
                     introSurface = android.view.Surface(surfaceTexture)
                     player.setSurface(introSurface)
                     introSurfaceReady = true
@@ -243,31 +234,26 @@ class MainActivity : Activity() {
             override fun onSurfaceTextureUpdated(surfaceTexture: android.graphics.SurfaceTexture) = Unit
         }
 
-        dialog.window?.apply {
-            setBackgroundDrawableResource(android.R.color.black)
-            setDimAmount(0f)
-        }
-        dialog.show()
-        dialog.window?.apply {
-            setLayout(
-                android.view.WindowManager.LayoutParams.MATCH_PARENT,
-                android.view.WindowManager.LayoutParams.MATCH_PARENT
-            )
-            decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    or View.SYSTEM_UI_FLAG_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                )
-        }
-
         player.setOnPreparedListener { mp ->
             introPrepared = true
             mp.isLooping = false
-            android.util.Log.i("CorrodeIntro", "Intro prepared: ${mp.videoWidth}x${mp.videoHeight}, duration=${mp.duration}ms")
-            startIntroVideoIfReady()
+            val videoWidth = mp.videoWidth.toFloat().coerceAtLeast(1f)
+            val videoHeight = mp.videoHeight.toFloat().coerceAtLeast(1f)
+            texture.post {
+                val viewWidth = texture.width.toFloat().coerceAtLeast(1f)
+                val viewHeight = texture.height.toFloat().coerceAtLeast(1f)
+                val scale = maxOf(viewWidth / videoWidth, viewHeight / videoHeight)
+                val matrix = android.graphics.Matrix()
+                matrix.setScale(
+                    (videoWidth * scale) / viewWidth,
+                    (videoHeight * scale) / viewHeight,
+                    viewWidth / 2f,
+                    viewHeight / 2f
+                )
+                texture.setTransform(matrix)
+                android.util.Log.i("CorrodeIntro", "Intro prepared: ${mp.videoWidth}x${mp.videoHeight}, duration=${mp.duration}ms")
+                startIntroVideoIfReady()
+            }
         }
         player.setOnCompletionListener {
             android.util.Log.i("CorrodeIntro", "Intro playback completed")
@@ -286,6 +272,31 @@ class MainActivity : Activity() {
         } catch (error: Exception) {
             android.util.Log.e("CorrodeIntro", "Intro load failed", error)
             finishIntroVideo()
+            return
+        }
+
+        val dialog = android.app.Dialog(this)
+        introDialog = dialog
+        dialog.setContentView(texture)
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.black)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.black)
+            setDimAmount(0f)
+            setLayout(
+                android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                android.view.WindowManager.LayoutParams.MATCH_PARENT
+            )
+            decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
         }
     }
 
@@ -378,7 +389,6 @@ class MainActivity : Activity() {
     override fun onPause() {
         timerHandler.removeCallbacks(timerTick)
         timerScheduled = false
-        try { if (introPlayer?.isPlaying == true) introPlayer?.pause() } catch (_: Exception) {}
         audio.pauseBackgroundMusic()
         super.onPause()
     }
