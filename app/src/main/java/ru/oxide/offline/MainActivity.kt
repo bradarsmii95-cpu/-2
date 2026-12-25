@@ -182,7 +182,7 @@ class MainActivity : Activity() {
             val details = writer.toString()
             val message = TextView(this).apply {
                 text = "ОШИБКА ЗАПУСКА\n\n${error.javaClass.name}: ${error.message}\n\n$details"
-                textSize = 13f
+                textSize = CorrodeTypography.Size.REPORT
                 setTextColor(0xFFFFFFFF.toInt())
                 setPadding(32, 32, 32, 32)
             }
@@ -272,7 +272,7 @@ class MainActivity : Activity() {
             addView(TextView(this@MainActivity).apply {
                 text = "НЕ УДАЛОСЬ ВОСПРОИЗВЕСТИ ЗАСТАВКУ\\n\\nКод ошибки: $what / $extra"
                 setTextColor(Color.WHITE)
-                textSize = 18f
+                textSize = CorrodeTypography.Size.TITLE
                 gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(-1, -2))
             addView(Button(this@MainActivity).apply {
@@ -638,22 +638,22 @@ class MainActivity : Activity() {
         return CorrodeCard(this, surface, dp(14), dp(10))
     }
 
-    private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
+    private fun label(text: String, size: Float = CorrodeTypography.Size.EMPHASIS, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
         TextView(this).apply {
             this.text = cleanDisplayText(text)
-            textSize = size
+            textSize = CorrodeTypography.Size.normalize(size)
             setTextColor(color)
             typeface = if (bold) primaryUiTypeface else descriptionTypeface
             if (bold) setTypeface(primaryUiTypeface, Typeface.BOLD)
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
 
-    private fun descriptionLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFB8C6CB.toInt()): TextView =
+    private fun descriptionLabel(text: String, size: Float = CorrodeTypography.Size.BODY, bold: Boolean = false, color: Int = 0xFFB8C6CB.toInt()): TextView =
         label(text, size, bold, color).apply {
             setTypeface(descriptionTypeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
         }
 
-    private fun technicalLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFD1DADD.toInt()): TextView =
+    private fun technicalLabel(text: String, size: Float = CorrodeTypography.Size.REPORT, bold: Boolean = false, color: Int = 0xFFD1DADD.toInt()): TextView =
         label(text, size, bold, color).apply {
             setTypeface(technicalTypeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
         }
@@ -665,7 +665,7 @@ class MainActivity : Activity() {
         Button(this).apply {
             this.text = cleanDisplayText(text)
             isAllCaps = false
-            textSize = 13f
+            textSize = CorrodeTypography.Size.REPORT
             setTextColor(0xFFFFFFFF.toInt())
             typeface = primaryUiTypeface
             // Кнопки используют ту же 2K-текстуру, но плотнее, чем обычные плитки.
@@ -707,7 +707,7 @@ class MainActivity : Activity() {
             val titleRow = FrameLayout(this)
             val eventsButton = TextView(this).apply {
                 text = "📡"
-                textSize = 22f
+                textSize = CorrodeTypography.Size.DISPLAY
                 gravity = Gravity.CENTER
                 setTextColor(0xFFFFFFFF.toInt())
                 contentDescription = "События острова"
@@ -719,7 +719,7 @@ class MainActivity : Activity() {
             })
             val settingsButton = TextView(this).apply {
                 text = "⚙"
-                textSize = 25f
+                textSize = CorrodeTypography.Size.DISPLAY
                 gravity = Gravity.CENTER
                 setTextColor(0xFFFFFFFF.toInt())
                 contentDescription = "Настройки"
@@ -782,7 +782,7 @@ class MainActivity : Activity() {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
         }
         val updateButton = button("↻ Обновить", transparent = true) { checkForUpdates() }.apply {
-            textSize = 11f
+            textSize = CorrodeTypography.Size.BODY
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
@@ -828,7 +828,7 @@ class MainActivity : Activity() {
             val navButton = Button(this).apply {
                 text = title
                 isAllCaps = false
-                textSize = 18f
+                textSize = CorrodeTypography.Size.TITLE
                 setTextColor(0xFFFFFFFF.toInt())
                 typeface = primaryUiTypeface
                 gravity = Gravity.CENTER
@@ -1060,7 +1060,7 @@ class MainActivity : Activity() {
         }, FrameLayout.LayoutParams(-1, -1))
         val caption = TextView(this).apply {
             text = title
-            textSize = 15f
+            textSize = CorrodeTypography.Size.EMPHASIS
             setTypeface(primaryUiTypeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -1078,7 +1078,7 @@ class MainActivity : Activity() {
             if (startedAt > 0L) {
                 val elapsedTimer = TextView(this).apply {
                     text = formatFarmElapsedTime(startedAt)
-                    textSize = 12f
+                    textSize = CorrodeTypography.Size.BODY
                     setTypeface(technicalTypeface, Typeface.BOLD)
                     setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER
@@ -1109,7 +1109,7 @@ class MainActivity : Activity() {
         if (onInfo != null) {
             val more = TextView(this).apply {
                 text = "⋮"
-                textSize = 25f
+                textSize = CorrodeTypography.Size.DISPLAY
                 gravity = Gravity.CENTER
                 setTextColor(0xFFF0F3F4.toInt())
                 background = GradientDrawable().apply {
@@ -1205,7 +1205,7 @@ class MainActivity : Activity() {
         val header = FrameLayout(this)
         val heading = TextView(this).apply {
             text = title
-            textSize = 14f
+            textSize = CorrodeTypography.Size.EMPHASIS
             setTextColor(0xFFF2F5F5.toInt())
             setTypeface(null, Typeface.BOLD)
             maxLines = 2
@@ -1215,7 +1215,7 @@ class MainActivity : Activity() {
         header.addView(heading, FrameLayout.LayoutParams(-1, -2, Gravity.START or Gravity.CENTER_VERTICAL))
         val closeIcon = TextView(this).apply {
             text = "×"
-            textSize = 24f
+            textSize = CorrodeTypography.Size.DISPLAY
             gravity = Gravity.CENTER
             setTextColor(0xFFDCE5E8.toInt())
             background = GradientDrawable().apply {
@@ -1385,7 +1385,7 @@ class MainActivity : Activity() {
         }
         tile.addView(TextView(this).apply {
             text = "⚙"
-            textSize = 34f
+            textSize = CorrodeTypography.Size.HERO
             gravity = Gravity.CENTER
             setTextColor(0xFFFF8738.toInt())
         }, LinearLayout.LayoutParams(-1, dp(54)))
@@ -1403,7 +1403,7 @@ class MainActivity : Activity() {
         }
         fun addAdminAction(title: String, action: () -> Unit) {
             actions.addView(button(title) { dialog.dismiss(); action() }.apply {
-                textSize = 12f
+                textSize = CorrodeTypography.Size.BODY
                 minHeight = dp(48)
             }, LinearLayout.LayoutParams(-1, dp(50)).apply {
                 bottomMargin = dp(8)
@@ -1570,7 +1570,7 @@ class MainActivity : Activity() {
     private fun claimButton(action: () -> Unit): TextView =
         TextView(this).apply {
             text = "ЗАБРАТЬ"
-            textSize = 10f
+            textSize = CorrodeTypography.Size.COMPACT
             setTypeface(primaryUiTypeface, Typeface.BOLD)
             setTextColor(0xFFFFC184.toInt())
             gravity = Gravity.CENTER
@@ -1597,7 +1597,7 @@ class MainActivity : Activity() {
                 setCompoundDrawablesRelative(icon, null, null, null)
                 compoundDrawablePadding = dp(6)
             }
-            textSize = 11f
+            textSize = CorrodeTypography.Size.BODY
             minWidth = 0
             minimumWidth = 0
             minHeight = dp(30)
@@ -1657,7 +1657,7 @@ class MainActivity : Activity() {
                 setCompoundDrawablesRelative(actionIcon, null, null, null)
                 compoundDrawablePadding = dp(4)
             }
-            textSize = 9f
+            textSize = CorrodeTypography.Size.COMPACT
             minWidth = 0
             minimumWidth = 0
             minHeight = dp(28)
@@ -1727,7 +1727,7 @@ class MainActivity : Activity() {
     private fun showIsland() {
         content.addView(TextView(this).apply {
             text = "Ты на острове. Здесь начинается твоя история.\nСобирай материалы, развивай убежище и готовься к вылазкам."
-            textSize = 13f
+            textSize = CorrodeTypography.Size.REPORT
             setTextColor(0xFFD0D8DA.toInt())
             typeface = Typeface.create("serif", Typeface.NORMAL)
             gravity = Gravity.CENTER
@@ -2067,7 +2067,7 @@ class MainActivity : Activity() {
                 tile.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
                 if (actionFor(recipe) == "ИЗУЧИТЬ" || actionFor(recipe) == "ЗАКРЫТО") {
                     tile.addView(button(actionFor(recipe)) { onAction(recipe, 1) }.apply {
-                        textSize = 7f
+                        textSize = CorrodeTypography.Size.MICRO
                         minWidth = 0
                         minimumWidth = 0
                         minHeight = dp(26)
@@ -2084,7 +2084,7 @@ class MainActivity : Activity() {
                     }
                     listOf(1, 10, 100).forEach { amount ->
                         quantities.addView(button("×$amount") { onAction(recipe, amount) }.apply {
-                            textSize = 7f
+                            textSize = CorrodeTypography.Size.MICRO
                             minWidth = 0
                             minimumWidth = 0
                             minHeight = dp(27)
@@ -2134,7 +2134,7 @@ class MainActivity : Activity() {
         }
         listOf(1, 10, 100).forEach { amount ->
             quantities.addView(button("×$amount") { onCraft(amount) }.apply {
-                textSize = 8f
+                textSize = CorrodeTypography.Size.MICRO
                 minWidth = 0
                 minimumWidth = 0
                 minHeight = dp(28)
@@ -2313,7 +2313,7 @@ class MainActivity : Activity() {
                             toast(if (started > 0) "Биг печь загружена: $started" else "Не удалось загрузить Биг печь")
                             render()
                         }.apply {
-                            textSize = 8f; minWidth = 0; minimumWidth = 0
+                            textSize = CorrodeTypography.Size.MICRO; minWidth = 0; minimumWidth = 0
                             minHeight = dp(29); minimumHeight = dp(29)
                             setPadding(dp(2), 0, dp(2), 0)
                         }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
@@ -2363,7 +2363,7 @@ class MainActivity : Activity() {
                             toast(if (started > 0) "Печь загружена: $started" else "Не удалось загрузить печь")
                             render()
                         }.apply {
-                            textSize = 8f; minWidth = 0; minimumWidth = 0
+                            textSize = CorrodeTypography.Size.MICRO; minWidth = 0; minimumWidth = 0
                             minHeight = dp(30); minimumHeight = dp(30)
                             setPadding(dp(2), 0, dp(2), 0)
                         }, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(3) })
@@ -2708,7 +2708,7 @@ class MainActivity : Activity() {
                     render()
                 } else toast("Не удалось поставить печь")
             }.apply {
-                textSize = 9f
+                textSize = CorrodeTypography.Size.COMPACT
                 minWidth = 0; minimumWidth = 0
                 minHeight = dp(30); minimumHeight = dp(30)
                 setPadding(dp(2), 0, dp(2), 0)
@@ -2720,7 +2720,7 @@ class MainActivity : Activity() {
                 if (outing) toast("Во время вылазки склад недоступен")
                 else showStorageTransferPanel(id, name, available, false)
             }.apply {
-                textSize = 9f
+                textSize = CorrodeTypography.Size.COMPACT
                 minWidth = 0; minimumWidth = 0
                 minHeight = dp(30); minimumHeight = dp(30)
                 setPadding(dp(2), 0, dp(2), 0)
@@ -2758,7 +2758,7 @@ class MainActivity : Activity() {
         fun smallAction(caption: String, action: () -> Unit): TextView =
             TextView(this).apply {
                 text = caption
-                textSize = 17f
+                textSize = CorrodeTypography.Size.TITLE
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 background = GradientDrawable().apply {
@@ -2802,7 +2802,7 @@ class MainActivity : Activity() {
                 render()
             }
         }.apply {
-            textSize = 13f
+            textSize = CorrodeTypography.Size.REPORT
             minHeight = dp(46); minimumHeight = dp(46)
         }
         panel.addView(confirm, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
@@ -3016,7 +3016,7 @@ class MainActivity : Activity() {
                 }
                 card.addView(TextView(this).apply {
                     text = reportText
-                    textSize = 13f
+                    textSize = CorrodeTypography.Size.REPORT
                     setTextColor(0xFFD1DADD.toInt())
                     typeface = technicalTypeface
                     setPadding(dp(2), dp(5), dp(2), dp(5))
