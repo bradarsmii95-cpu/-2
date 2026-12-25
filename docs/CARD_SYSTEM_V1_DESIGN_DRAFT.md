@@ -1,6 +1,6 @@
 # CORRODE — centralized card presentation system (draft)
 
-**Status:** design draft only. No application code, gameplay behavior, item identifiers, artwork, inventory data, or release workflow is changed by this branch.
+**Status:** implementation pass 1. Adds a shared card shell and applies it to the core menu, inventory, information, and action card builders. Gameplay behavior, item identifiers, artwork, inventory data, and release workflow remain unchanged.
 
 **Base:** `push-infrastructure` at `a26bd7322fe0b4b0fcecc59591027863f241bcfc`
 
@@ -123,15 +123,15 @@ Some visual tokens are already shared through `corrodeTileBackground()`, `corrod
 - Preserve click actions and accessibility descriptions when extracting card builders.
 - Preserve existing content and state indicators; only their presentation may be reorganized.
 - Do not force activity/art tiles, navigation tiles, section cards, and inventory cells to share identical geometry.
-- No production code changes until the role profiles and layout contract are reviewed.
+- The first implementation pass uses the agreed role profiles and layout contract; remaining card roles can be migrated incrementally.
 
 ## 9. Migration plan
 
 1. Freeze the visual tokens and role definitions in this document.
-2. Extract the shared card surface/state container without changing any call sites' behavior.
+2. Extract the shared `CorrodeCard` shell and apply it to structurally similar card builders without changing their actions or content.
 3. Migrate the structurally similar menu/workbench/image-menu tiles to one navigation-tile profile.
 4. Migrate inventory/info/action tiles to their respective profiles, keeping item identity and actions unchanged.
-5. Move grid column count and spacing to parent layout configuration; set inventory/base item grids to five columns.
+5. Keep grid geometry parent-owned and set inventory/base item grids to five columns.
 6. Migrate section and activity/art cards last because they have distinct content and dynamic overlays.
 7. Compare screenshots on the same device before/after each migration stage.
 8. Verify narrow-screen text wrapping, icon fit, touch targets, selected/disabled states, timers, badges, and action controls.
@@ -158,4 +158,4 @@ Some visual tokens are already shared through `corrodeTileBackground()`, `corrod
 - Changes to icon catalog architecture or source artwork.
 - Gameplay redesign or inventory data-model changes.
 
-This document is a design contract for the next implementation PR. It is not approval to change gameplay or to flatten every screen into one card shape.
+This document is the implementation contract for the current draft PR. It does not authorize gameplay changes or flattening every screen into one card shape.
