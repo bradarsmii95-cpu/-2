@@ -1616,7 +1616,7 @@ class MainActivity : Activity() {
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(52)))
         tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(descriptionLabel(detail, CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(descriptionLabel(detail, detailSize, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
@@ -1629,6 +1629,7 @@ class MainActivity : Activity() {
         detail: String,
         actionText: String,
         fullWidth: Boolean = false,
+        detailSize: Float = CorrodeTypography.Size.MICRO,
         action: () -> Unit
     ) {
         // Высота карточки увеличена отдельно от инвентаря: кнопке действия нужно место под текстом.
@@ -2643,7 +2644,7 @@ class MainActivity : Activity() {
                 if (storageSide == "storage") {
                     addStorageTransferTile(row, id, name, icon, count, category == "resources", outing)
                 } else {
-                    addActionTile(row,name,icon,"×$count",actionText) {
+                    addActionTile(row,name,icon,"×$count",actionText, detailSize = CorrodeTypography.Size.COMPACT) {
                         if (outing) {
                             toast("Во время вылазки склад недоступен")
                         } else if (store.moveItem(id, count, true)) {
