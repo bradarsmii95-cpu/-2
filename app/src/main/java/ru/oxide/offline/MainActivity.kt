@@ -1195,14 +1195,12 @@ class MainActivity : Activity() {
         }
     }
     private fun showFarmPopup(title: String, body: LinearLayout): AlertDialog {
-        val shell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GradientDrawable().apply {
-                setColor(0xFF20292E.toInt())
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0x997D9299.toInt())
-            }
+        val shell = CorrodeCard(this, GradientDrawable().apply {
+            setColor(0xFF20292E.toInt())
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), 0x997D9299.toInt())
+        }, dp(16), dp(14)).apply {
+            gravity = Gravity.TOP or Gravity.START
         }
         val header = FrameLayout(this)
         val heading = TextView(this).apply {
@@ -1908,14 +1906,12 @@ class MainActivity : Activity() {
                     "hqm" -> "МВК"
                     else -> "Материал стен пока неизвестен"
                 }
-                val entry = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(10), dp(8), dp(10), dp(8))
-                    background = GradientDrawable().apply {
-                        setColor(0x553C494F)
-                        cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), 0x557F9298)
-                    }
+                val entry = CorrodeCard(this, GradientDrawable().apply {
+                    setColor(0x553C494F)
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), 0x557F9298)
+                }, dp(10), dp(8)).apply {
+                    gravity = Gravity.TOP or Gravity.START
                 }
                 entry.addView(label(target.nickname, 16f, true, 0xFFF2F5F5.toInt()))
                 entry.addView(label(material, 12f, false, 0xFFB8C7CB.toInt()))
@@ -2740,15 +2736,12 @@ class MainActivity : Activity() {
     private fun showStorageTransferPanel(item: String, name: String, available: Int, toStorage: Boolean) {
         if (available <= 0) return
         var amount = 1
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val panel = CorrodeCard(this, GradientDrawable().apply {
+            setColor(0xFF20292D.toInt())
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), 0xFFB77B3C.toInt())
+        }, dp(18), dp(16)).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = GradientDrawable().apply {
-                setColor(0xFF20292D.toInt())
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), 0xFFB77B3C.toInt())
-            }
         }
         val title = label(if (toStorage) "ПОЛОЖИТЬ НА СКЛАД" else "ЗАБРАТЬ СО СКЛАДА", 16f, true, 0xFFFFC477.toInt())
         title.gravity = Gravity.CENTER
