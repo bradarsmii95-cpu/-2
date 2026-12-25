@@ -66,3 +66,4 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
+// CORRODE release marker: pixel-art storage crate resource source corrected.
