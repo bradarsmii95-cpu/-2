@@ -638,24 +638,49 @@ class MainActivity : Activity() {
         return CorrodeCard(this, surface, dp(14), dp(10))
     }
 
-    private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
+    private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt(), fitAvailableGeometry: Boolean = false): TextView =
         TextView(this).apply {
             this.text = cleanDisplayText(text)
-            textSize = size
-            setTextColor(color)
-            typeface = if (bold) primaryUiTypeface else descriptionTypeface
-            if (bold) setTypeface(primaryUiTypeface, Typeface.BOLD)
+            val role = if (bold) CorrodeTypography.Role.PRIMARY else CorrodeTypography.Role.DESCRIPTION
+            CorrodeTypography.apply(
+                this,
+                CorrodeTypography.style(
+                    role, primaryUiTypeface, descriptionTypeface, technicalTypeface,
+                    sizeOverrideSp = size, colorOverride = color, bold = bold
+                ),
+                fitAvailableGeometry = fitAvailableGeometry
+            )
             setPadding(dp(2), dp(5), dp(2), dp(5))
         }
 
-    private fun descriptionLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFB8C6CB.toInt()): TextView =
-        label(text, size, bold, color).apply {
-            setTypeface(descriptionTypeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
+    private fun descriptionLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFB8C6CB.toInt(), fitAvailableGeometry: Boolean = false): TextView =
+        TextView(this).apply {
+            this.text = cleanDisplayText(text)
+            CorrodeTypography.apply(
+                this,
+                CorrodeTypography.style(
+                    CorrodeTypography.Role.DESCRIPTION,
+                    primaryUiTypeface, descriptionTypeface, technicalTypeface,
+                    sizeOverrideSp = size, colorOverride = color, bold = bold
+                ),
+                fitAvailableGeometry = fitAvailableGeometry
+            )
+            setPadding(dp(2), dp(5), dp(2), dp(5))
         }
 
-    private fun technicalLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFD1DADD.toInt()): TextView =
-        label(text, size, bold, color).apply {
-            setTypeface(technicalTypeface, if (bold) Typeface.BOLD else Typeface.NORMAL)
+    private fun technicalLabel(text: String, size: Float = 12f, bold: Boolean = false, color: Int = 0xFFD1DADD.toInt(), fitAvailableGeometry: Boolean = false): TextView =
+        TextView(this).apply {
+            this.text = cleanDisplayText(text)
+            CorrodeTypography.apply(
+                this,
+                CorrodeTypography.style(
+                    CorrodeTypography.Role.TECHNICAL,
+                    primaryUiTypeface, descriptionTypeface, technicalTypeface,
+                    sizeOverrideSp = size, colorOverride = color, bold = bold
+                ),
+                fitAvailableGeometry = fitAvailableGeometry
+            )
+            setPadding(dp(2), dp(5), dp(2), dp(5))
         }
 
     private fun cleanDisplayText(value: String): String =
@@ -665,9 +690,13 @@ class MainActivity : Activity() {
         Button(this).apply {
             this.text = cleanDisplayText(text)
             isAllCaps = false
-            textSize = 13f
-            setTextColor(0xFFFFFFFF.toInt())
-            typeface = primaryUiTypeface
+            CorrodeTypography.apply(
+                this,
+                CorrodeTypography.style(
+                    CorrodeTypography.Role.BUTTON,
+                    primaryUiTypeface, descriptionTypeface, technicalTypeface
+                )
+            )
             // Кнопки используют ту же 2K-текстуру, но плотнее, чем обычные плитки.
             background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
             setCardClickListener(this) { action() }
