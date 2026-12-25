@@ -1025,7 +1025,9 @@ class MainActivity : Activity() {
         val tones = intArrayOf(0xFF353D43.toInt(), 0xFF39413F.toInt(), 0xFF414044.toInt(), 0xFF45413D.toInt(), 0xFF3B4148.toInt())
         // Сохраняем прежнюю поверхность секции и переносим её в общий card shell.
         val sectionSurface = panel(tones[cardTone++ % tones.size]).background
-        val box = CorrodeCard(this, sectionSurface, dp(14), dp(10))
+        val box = CorrodeCard(this, sectionSurface, dp(14), dp(10)).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }
         if (textured) {
             // Карточки всегда тёмные. Светлая текстура остаётся только на кнопках;
             // иконки и содержимое карточки не затрагиваются.
