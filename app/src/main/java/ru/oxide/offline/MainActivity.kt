@@ -625,20 +625,18 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun panel(color: Int = 0xFF343B40.toInt()): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            val base = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(13).toFloat()
-                setColor(color)
-            }
-            val texture = corrodeTileTexture(false)
-            background = if (texture != null) {
-                android.graphics.drawable.LayerDrawable(arrayOf(base, tileTextureDrawable(texture, 175)))
-            } else base
+    private fun panel(color: Int = 0xFF343B40.toInt()): LinearLayout {
+        val base = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(13).toFloat()
+            setColor(color)
         }
+        val texture = corrodeTileTexture(false)
+        val surface = if (texture != null) {
+            android.graphics.drawable.LayerDrawable(arrayOf(base, tileTextureDrawable(texture, 175)))
+        } else base
+        return CorrodeCard(this, surface, dp(14), dp(10))
+    }
 
     private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
         TextView(this).apply {
@@ -3000,15 +2998,12 @@ class MainActivity : Activity() {
         } else {
             battleMessages.forEachIndexed { index, entry ->
                 val (title, lines) = entry
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(10), dp(9), dp(10), dp(9))
-                    background = GradientDrawable().apply {
-                        setColor(0xFF20292D.toInt())
-                        cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), 0x5577868B)
-                    }
+                val surface = GradientDrawable().apply {
+                    setColor(0xFF20292D.toInt())
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), 0x5577868B)
                 }
+                val card = CorrodeCard(this, surface, dp(10), dp(9))
                 card.addView(technicalLabel(title, 15f, true, Color.WHITE))
                 val reportText = android.text.SpannableStringBuilder()
                 lines.forEachIndexed { lineIndex, line ->
@@ -3172,15 +3167,13 @@ class MainActivity : Activity() {
         }
         entries.forEachIndexed { index, entry ->
             val (itemId, count, gained) = entry
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
+            val surface = GradientDrawable().apply {
+                setColor(0xFF20292D.toInt())
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(1), if (gained) 0xFF658F79.toInt() else 0xFF9A625B.toInt())
+            }
+            val card = CorrodeCard(this, surface, dp(2), dp(4)).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(2), dp(4), dp(2), dp(4))
-                background = GradientDrawable().apply {
-                    setColor(0xFF20292D.toInt())
-                    cornerRadius = dp(7).toFloat()
-                    setStroke(dp(1), if (gained) 0xFF658F79.toInt() else 0xFF9A625B.toInt())
-                }
             }
             val iconId = itemIconDrawable(itemId)
             card.addView(ImageView(this).apply {
