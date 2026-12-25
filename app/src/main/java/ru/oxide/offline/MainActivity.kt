@@ -1435,11 +1435,8 @@ class MainActivity : Activity() {
             Triple("keycard_blue", "СИНЯЯ", 0xFF4D9BD8.toInt()),
             Triple("keycard_red", "КРАСНАЯ", 0xFFD95B55.toInt())
         ).forEach { (key, title, tint) ->
-            val cardTile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
+            val cardTile = CorrodeCard(this, corrodeTileBackground(), dp(5), dp(6), dp(6)).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(5), dp(6), dp(5), dp(6))
-                background = corrodeTileBackground()
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Выдать $title карту"
@@ -2050,11 +2047,8 @@ class MainActivity : Activity() {
         recipes.chunked(4).forEach { group ->
             val row = tileRow()
             group.forEach { recipe ->
-                val tile = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
+                val tile = CorrodeCard(this, corrodeTileBackground(), dp(2), dp(3), dp(3)).apply {
                     gravity = Gravity.TOP
-                    setPadding(dp(2), dp(3), dp(2), dp(3))
-                    background = corrodeTileBackground()
                 }
                 val icon = itemIconDrawable(recipe.id).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
                 tile.addView(ImageView(this).apply {
@@ -2122,11 +2116,8 @@ class MainActivity : Activity() {
         detail: String,
         onCraft: (Int) -> Unit
     ) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(3), dp(4)).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(3), dp(4), dp(4))
-            background = corrodeTileBackground()
         }
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
@@ -2313,11 +2304,8 @@ class MainActivity : Activity() {
                 addView(label("Партии: 500 или 1000 ед. · 1,8 сек. на единицу · одновременно с обычной печью", 11f, false, 0xFFB8D5D0.toInt()))
                 val furnaceGrid = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
                 fun largeFurnaceTile(title: String, iconKey: String, options: List<Triple<String, String, Int>>): View {
-                    val tile = LinearLayout(this@MainActivity).apply {
-                        orientation = LinearLayout.VERTICAL
+                    val tile = CorrodeCard(this@MainActivity, corrodeTileBackground(), dp(4), dp(5), dp(5)).apply {
                         gravity = Gravity.CENTER
-                        setPadding(dp(4), dp(5), dp(4), dp(5))
-                        background = corrodeTileBackground()
                     }
                     val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
                     tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(36)))
@@ -2366,11 +2354,8 @@ class MainActivity : Activity() {
             } else {
                 val tiles = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
                 fun furnaceTile(title: String, iconKey: String, topText: String, topMode: String, topAmount: Int, bottomText: String, bottomMode: String, bottomAmount: Int) {
-                    val tile = LinearLayout(this@MainActivity).apply {
-                        orientation = LinearLayout.VERTICAL
+                    val tile = CorrodeCard(this@MainActivity, corrodeTileBackground(), dp(3), dp(5), dp(5)).apply {
                         gravity = Gravity.CENTER
-                        setPadding(dp(3), dp(5), dp(3), dp(5))
-                        background = corrodeTileBackground()
                     }
                     val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
                     tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(40)))
@@ -2427,11 +2412,8 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
             }
             fun addFurnaceMiniTile(title: String, icon: Int, detail: String, enabled: Boolean, action: () -> Unit) {
-                val tile = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
+                val tile = CorrodeCard(this, corrodeTileBackground(), dp(3), dp(6), dp(6)).apply {
                     gravity = Gravity.CENTER
-                    setPadding(dp(3), dp(6), dp(3), dp(6))
-                    background = corrodeTileBackground()
                     alpha = if (enabled) 1f else 0.42f
                     isEnabled = enabled
                     isClickable = enabled
