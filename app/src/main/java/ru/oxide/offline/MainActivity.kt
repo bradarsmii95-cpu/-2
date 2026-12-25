@@ -743,11 +743,7 @@ class MainActivity : Activity() {
                     if (iconName != null) {
                         val iconId = resources.getIdentifier(iconName, "drawable", packageName)
                         if (iconId != 0) {
-                            addView(ImageView(this@MainActivity).apply {
-                                setImageResource(iconId)
-                                scaleType = ImageView.ScaleType.FIT_CENTER
-                                contentDescription = iconDescription
-                            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+                            addView(cardIcon(iconId, iconDescription), LinearLayout.LayoutParams(dp(22), dp(22)).apply {
                                 rightMargin = dp(6)
                             })
                         }
@@ -1313,17 +1309,9 @@ class MainActivity : Activity() {
         }
         val iconId = workbenchIconDrawable(tier)
         if (iconId != 0) {
-            tile.addView(ImageView(this).apply {
-                setImageResource(iconId)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(80)))
+            tile.addView(cardIcon(iconId, title), LinearLayout.LayoutParams(-1, dp(80)))
         } else {
-            tile.addView(ImageView(this).apply {
-                setImageResource(R.drawable.ic_item_placeholder)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = title
-            }, LinearLayout.LayoutParams(-1, dp(80)))
+            tile.addView(cardIcon(R.drawable.ic_item_placeholder, title), LinearLayout.LayoutParams(-1, dp(80)))
         }
         tile.addView(label(title, CorrodeTypography.Size.EMPHASIS, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
@@ -1338,11 +1326,7 @@ class MainActivity : Activity() {
             isClickable = true; isFocusable = true; setCardClickListener(this) { action() }
         }
         val menuIcon = itemIconDrawable(iconName)
-        tile.addView(ImageView(this).apply {
-            setImageResource(if (menuIcon != 0) menuIcon else R.drawable.ic_item_placeholder)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(76)))
+        tile.addView(cardIcon(if (menuIcon != 0) menuIcon else R.drawable.ic_item_placeholder, title), LinearLayout.LayoutParams(-1, dp(76)))
         tile.addView(label(title, CorrodeTypography.Size.EMPHASIS, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(6)) })
@@ -1354,11 +1338,7 @@ class MainActivity : Activity() {
             isFocusable = true
             setCardClickListener(this) { action() }
         }
-        tile.addView(ImageView(this).apply {
-            setImageResource(imageRes)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(80)))
+        tile.addView(cardIcon(imageRes, title), LinearLayout.LayoutParams(-1, dp(80)))
         tile.addView(label(title, CorrodeTypography.Size.EMPHASIS, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
@@ -1445,11 +1425,7 @@ class MainActivity : Activity() {
                 }
             }
             val iconId = itemIconDrawable(key)
-            cardTile.addView(ImageView(this).apply {
-                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "$title карта"
-            }, LinearLayout.LayoutParams(-1, dp(54)))
+            cardTile.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, "$title карта"), LinearLayout.LayoutParams(-1, dp(54)))
             cardTile.addView(label(title, CorrodeTypography.Size.MICRO, true, tint).apply { gravity = Gravity.CENTER })
             cardRow.addView(cardTile, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
                 setMargins(dp(3), 0, dp(3), dp(8))
@@ -1531,12 +1507,7 @@ class MainActivity : Activity() {
             }
         }
         val iconId = itemIconDrawable(iconName.removePrefix("icon_"))
-        tile.addView(ImageView(this).apply {
-            setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            background = ColorDrawable(Color.TRANSPARENT)
-            contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(52)))
+        tile.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, title), LinearLayout.LayoutParams(-1, dp(52)))
         tile.addView(label(title, titleSize, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
@@ -1609,12 +1580,7 @@ class MainActivity : Activity() {
     private fun addInfoTile(target: LinearLayout, title: String, iconName: String, detail: String) {
         val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(4))
         val iconId = itemIconDrawable(iconName)
-        tile.addView(ImageView(this).apply {
-            setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            background = ColorDrawable(Color.TRANSPARENT)
-            contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(52)))
+        tile.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, title), LinearLayout.LayoutParams(-1, dp(52)))
         tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(descriptionLabel(detail, CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
@@ -1635,12 +1601,7 @@ class MainActivity : Activity() {
         // Высота карточки увеличена отдельно от инвентаря: кнопке действия нужно место под текстом.
         val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(3), dp(4))
         val iconId = itemIconDrawable(iconName)
-        tile.addView(ImageView(this).apply {
-            setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            background = ColorDrawable(Color.TRANSPARENT)
-            contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(54)))
+        tile.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, title), LinearLayout.LayoutParams(-1, dp(54)))
         tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
@@ -1696,14 +1657,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(3), dp(4), dp(3))
         }
-        val image = ImageView(this).apply {
-            background = null
-            setPadding(0, 0, 0, 0)
-            setBackgroundColor(Color.TRANSPARENT)
-        }
         val resourceId = itemIconDrawable(iconName)
-        image.setImageResource(if (resourceId != 0) resourceId else R.drawable.ic_item_placeholder)
-        image.scaleType = ImageView.ScaleType.FIT_CENTER
+        val image = cardIcon(if (resourceId != 0) resourceId else R.drawable.ic_item_placeholder)
         row.addView(image, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             setMargins(0, 0, dp(8), 0)
         })
@@ -1956,11 +1911,7 @@ class MainActivity : Activity() {
                     setPadding(dp(6), dp(5), dp(6), dp(5))
                 }
                 val icon = itemIconDrawable(item)
-                row.addView(ImageView(this).apply {
-                    setImageResource(if (icon != 0) icon else R.drawable.ic_item_placeholder)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = resourceName(item)
-                }, LinearLayout.LayoutParams(dp(34), dp(34)))
+                row.addView(cardIcon(if (icon != 0) icon else R.drawable.ic_item_placeholder, resourceName(item)), LinearLayout.LayoutParams(dp(34), dp(34)))
                 row.addView(label("${resourceName(item)}  ×$count", CorrodeTypography.Size.REPORT, true, 0xFF9BD2AC.toInt()).apply {
                     setPadding(dp(8), 0, 0, 0)
                 })
@@ -2048,12 +1999,7 @@ class MainActivity : Activity() {
                     gravity = Gravity.TOP
                 }
                 val icon = itemIconDrawable(recipe.id).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
-                tile.addView(ImageView(this).apply {
-                    setImageResource(icon)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    adjustViewBounds = true
-                    contentDescription = recipe.name
-                }, LinearLayout.LayoutParams(-1, dp(36)))
+                tile.addView(cardIcon(icon, recipe.name), LinearLayout.LayoutParams(-1, dp(36)))
                 tile.addView(label(recipe.name, CorrodeTypography.Size.MICRO, true).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
@@ -2117,11 +2063,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val iconId = itemIconDrawable(iconName)
-        tile.addView(ImageView(this).apply {
-            setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = title
-        }, LinearLayout.LayoutParams(-1, dp(54)))
+        tile.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, title), LinearLayout.LayoutParams(-1, dp(54)))
         tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
         tile.addView(descriptionLabel(detail, CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply {
             gravity = Gravity.CENTER
@@ -2305,7 +2247,7 @@ class MainActivity : Activity() {
                         gravity = Gravity.CENTER
                     }
                     val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
-                    tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(36)))
+                    tile.addView(cardIcon(iconId), LinearLayout.LayoutParams(-1, dp(36)))
                     tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
                     options.forEach { (buttonText, mode, amount) ->
                         tile.addView(button(buttonText) {
@@ -2355,7 +2297,7 @@ class MainActivity : Activity() {
                         gravity = Gravity.CENTER
                     }
                     val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
-                    tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(40)))
+                    tile.addView(cardIcon(iconId), LinearLayout.LayoutParams(-1, dp(40)))
                     tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
                     fun actionButton(text: String, mode: String, amount: Int) {
                         tile.addView(button(text) {
@@ -2912,6 +2854,24 @@ class MainActivity : Activity() {
 
     private fun checkForUpdates(silent: Boolean = false) {
         updater.checkForUpdates(silent)
+    }
+
+    private fun cardIcon(resourceId: Int, description: String? = null): ImageView {
+        return ImageView(this).apply {
+            setImageResource(resourceId)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = description
+            setBackgroundColor(Color.TRANSPARENT)
+            // Иконка занимает 80% доступной области: по 10% свободного поля с каждой стороны.
+            addOnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
+                val inset = (minOf(right - left, bottom - top) * 0.10f).toInt().coerceAtLeast(dp(2))
+                if (view.paddingLeft != inset || view.paddingTop != inset ||
+                    view.paddingRight != inset || view.paddingBottom != inset
+                ) {
+                    view.setPadding(inset, inset, inset, inset)
+                }
+            }
+        }
     }
 
     private fun itemIconDrawable(id: String): Int {
