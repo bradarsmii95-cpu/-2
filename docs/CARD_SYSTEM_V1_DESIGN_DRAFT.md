@@ -170,3 +170,14 @@ Extended the shared card shells to the remaining reusable panel and report surfa
 - Battle loot gained/lost item tiles now use `CorrodeCard`, preserving the green/red state borders, six-column result grid, icon sizing, and labels.
 
 No gameplay state, item IDs, loot calculations, message persistence, or dialog behavior was changed. The audit remains open for any additional one-off surfaces and device-level visual review.
+
+
+## Implementation pass 4
+
+A further source audit found several standalone card-shaped containers. They now use the shared `CorrodeCard` shell:
+
+- Farm/activity popup shell, retaining its dark surface, border, padding, and top/start content alignment.
+- Discovered NPC base/raid target entries, retaining their compact layout and action controls.
+- Storage transfer dialog panel, retaining its orange outline, centered content, and existing stepper/buttons.
+
+The changes are presentation-only. Popup behavior, raid actions, storage amounts, and transfer operations remain unchanged.
