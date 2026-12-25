@@ -2359,11 +2359,7 @@ class MainActivity : Activity() {
                     isFocusable = enabled
                     if (enabled) setCardClickListener(this) { action() }
                 }
-                tile.addView(ImageView(this).apply {
-                    setImageResource(icon)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = title
-                }, LinearLayout.LayoutParams(-1, dp(48)))
+                tile.addView(cardIcon(icon, title), LinearLayout.LayoutParams(-1, dp(48)))
                 tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
                 val furnaceReady = if (title == "Печь") store.furnaceSnapshot().ready else store.furnaceSnapshot(true).ready
                 if (furnaceReady) {
@@ -2629,11 +2625,7 @@ class MainActivity : Activity() {
         }
         tile.addView(tileContent, FrameLayout.LayoutParams(-1, -1))
         val iconId = itemIconDrawable(iconName)
-        tileContent.addView(ImageView(this).apply {
-            setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = name
-        }, LinearLayout.LayoutParams(-1, dp(42)))
+        tileContent.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, name), LinearLayout.LayoutParams(-1, dp(42)))
         tileContent.addView(label(name, CorrodeTypography.Size.COMPACT, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
@@ -2785,11 +2777,7 @@ class MainActivity : Activity() {
                 translationY = -dp(110).toFloat()
             }
             val iconId = itemIconDrawable(id)
-            row.addView(ImageView(this).apply {
-                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = itemNames[id] ?: id
-            }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(5) })
+            row.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, itemNames[id] ?: id), LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(5) })
             row.addView(label("${itemNames[id] ?: id}  ×$count", CorrodeTypography.Size.COMPACT, true, textColor).apply {
                 maxLines = 1
             })
@@ -2806,11 +2794,7 @@ class MainActivity : Activity() {
             itemIconDrawable("box_wooden_large")
         }
         if (destinationIcon != 0) {
-            feed.addView(ImageView(this).apply {
-                setImageResource(destinationIcon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = if (fromStorage) "Рюкзак" else "Склад"
-            }, LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+            feed.addView(cardIcon(destinationIcon, if (fromStorage) "Рюкзак" else "Склад"), LinearLayout.LayoutParams(dp(64), dp(64)).apply {
                 topMargin = dp(10)
             })
         }
@@ -2864,7 +2848,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.TRANSPARENT)
             // Иконка занимает 80% доступной области: по 10% свободного поля с каждой стороны.
             addOnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
-                val inset = (minOf(right - left, bottom - top) * 0.10f).toInt().coerceAtLeast(dp(2))
+                val inset = (minOf(right - left, bottom - top) * 0.10f).toInt().coerceAtLeast(dp(1))
                 if (view.paddingLeft != inset || view.paddingTop != inset ||
                     view.paddingRight != inset || view.paddingBottom != inset
                 ) {
@@ -3130,11 +3114,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
             }
             val iconId = itemIconDrawable(itemId)
-            card.addView(ImageView(this).apply {
-                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = resourceName(itemId)
-            }, LinearLayout.LayoutParams(dp(28), dp(28)))
+            card.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, resourceName(itemId)), LinearLayout.LayoutParams(dp(28), dp(28)))
             card.addView(label(resourceName(itemId), CorrodeTypography.Size.MICRO, true, Color.WHITE).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
@@ -3193,11 +3173,7 @@ class MainActivity : Activity() {
                 }
             }
             val iconId = itemIconDrawable(id)
-            row.addView(ImageView(this).apply {
-                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = resourceName(id)
-            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
+            row.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, resourceName(id)), LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
             row.addView(label("${resourceName(id)}  −$count", CorrodeTypography.Size.REPORT, true, 0xFFFFB0A5.toInt()).apply {
                 maxLines = 1
             })
@@ -3261,17 +3237,9 @@ class MainActivity : Activity() {
             }
             val iconId = itemIconDrawable(id)
             if (iconId != 0) {
-                row.addView(ImageView(this).apply {
-                    setImageResource(iconId)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = itemNames[id] ?: id
-                }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
+                row.addView(cardIcon(iconId, itemNames[id] ?: id), LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
             } else {
-                row.addView(ImageView(this).apply {
-                    setImageResource(R.drawable.ic_item_placeholder)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = itemNames[id] ?: id
-                }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
+                row.addView(cardIcon(R.drawable.ic_item_placeholder, itemNames[id] ?: id), LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
             }
             row.addView(label("${itemNames[id] ?: id}  +$count", CorrodeTypography.Size.REPORT, true, Color.WHITE).apply {
                 maxLines = 1
