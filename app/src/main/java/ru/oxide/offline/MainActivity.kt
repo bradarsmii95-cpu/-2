@@ -1616,7 +1616,7 @@ class MainActivity : Activity() {
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(52)))
         tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(descriptionLabel(detail, detailSize, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(descriptionLabel(detail, CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
@@ -1646,7 +1646,7 @@ class MainActivity : Activity() {
             maxLines = 2
             setPadding(0, 0, 0, 0)
         })
-        tile.addView(descriptionLabel(detail, CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply {
+        tile.addView(descriptionLabel(detail, detailSize, false, 0xFF9FB2B8.toInt()).apply {
             gravity = Gravity.CENTER
             maxLines = 2
             setPadding(0, 0, 0, 0)
