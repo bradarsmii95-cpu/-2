@@ -1023,7 +1023,9 @@ class MainActivity : Activity() {
 
     private fun card(title: String, subtitle: String? = null, textured: Boolean = false, body: LinearLayout.() -> Unit) {
         val tones = intArrayOf(0xFF353D43.toInt(), 0xFF39413F.toInt(), 0xFF414044.toInt(), 0xFF45413D.toInt(), 0xFF3B4148.toInt())
-        val box = panel(tones[cardTone++ % tones.size])
+        // Сохраняем прежнюю поверхность секции и переносим её в общий card shell.
+        val sectionSurface = panel(tones[cardTone++ % tones.size]).background
+        val box = CorrodeCard(this, sectionSurface, dp(14), dp(10))
         if (textured) {
             // Карточки всегда тёмные. Светлая текстура остаётся только на кнопках;
             // иконки и содержимое карточки не затрагиваются.
@@ -1044,13 +1046,7 @@ class MainActivity : Activity() {
 
     private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, onInfo: (() -> Unit)? = null, onTileClick: (() -> Unit)? = null, body: LinearLayout.() -> Unit) {
         // На главном экране плитка остаётся чисто визуальной: изображение и меню из трёх точек.
-        val square = object : FrameLayout(this) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val width = MeasureSpec.getSize(widthMeasureSpec)
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY))
-            }
-        }.apply {
-            background = corrodeRectTileBackground()
+        val square = CorrodeCardFrame(this, corrodeRectTileBackground(), square = true).apply {
             clipToOutline = true
             isClickable = true
             isFocusable = true
@@ -3417,8 +3413,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }
         fun eventCard(imageRes: Int, title: String, timer: TextView, action: () -> Unit): FrameLayout {
-            val card = FrameLayout(this).apply {
-                background = corrodeTileBackground()
+            val card = CorrodeCardFrame(this, corrodeTileBackground()).apply {
                 clipToOutline = true
                 isClickable = true
                 isFocusable = true
