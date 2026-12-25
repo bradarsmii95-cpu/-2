@@ -1,6 +1,6 @@
 # CORRODE — centralized card presentation system (draft)
 
-**Status:** implementation pass 1. Adds a shared card shell and applies it to the core menu, inventory, information, and action card builders. Gameplay behavior, item identifiers, artwork, inventory data, and release workflow remain unchanged.
+**Status:** implementation pass 2. Adds shared linear and frame-based card shells and applies them across menu, inventory, information, action, section, activity/art, event, crafting, furnace, and storage-transfer cards. Gameplay behavior, item identifiers, artwork, inventory data, and release workflow remain unchanged.
 
 **Base:** `push-infrastructure` at `a26bd7322fe0b4b0fcecc59591027863f241bcfc`
 
@@ -93,7 +93,7 @@ Suggested responsibilities:
 
 1. **CardStyle / CardTokens** — shared colors, border widths, corner radii, surface/texture choices, selected/disabled/warning state tokens.
 2. **CardProfile** — named role configuration (section, navigation, inventory item, information, action, activity, status).
-3. **CorrodeCard** — reusable visual container applying the shared surface, outline, state, padding and clipping rules.
+3. **CorrodeCard / CorrodeCardFrame** — reusable linear and frame-based containers applying shared surfaces and padding while allowing role-specific content composition.
 4. **CardContent** — role-specific composition, such as icon/title/quantity or artwork/caption/timer.
 5. **GridLayout helper** — parent-side row/column arrangement; accepts the column count and does not own item semantics.
 
@@ -123,23 +123,23 @@ Some visual tokens are already shared through `corrodeTileBackground()`, `corrod
 - Preserve click actions and accessibility descriptions when extracting card builders.
 - Preserve existing content and state indicators; only their presentation may be reorganized.
 - Do not force activity/art tiles, navigation tiles, section cards, and inventory cells to share identical geometry.
-- The first implementation pass uses the agreed role profiles and layout contract; remaining card roles can be migrated incrementally.
+- The first two implementation passes apply shared shells to the existing role builders. Remaining one-off surfaces can be migrated incrementally when their visual role is clear.
 
 ## 9. Migration plan
 
 1. Freeze the visual tokens and role definitions in this document.
-2. Extract the shared `CorrodeCard` shell and apply it to structurally similar card builders without changing their actions or content.
+2. Extract shared `CorrodeCard` and `CorrodeCardFrame` shells and apply them to structurally similar card builders without changing their actions or content.
 3. Migrate the structurally similar menu/workbench/image-menu tiles to one navigation-tile profile.
 4. Migrate inventory/info/action tiles to their respective profiles, keeping item identity and actions unchanged.
 5. Keep grid geometry parent-owned and set inventory/base item grids to five columns.
-6. Migrate section and activity/art cards last because they have distinct content and dynamic overlays.
+6. Migrate section and activity/art cards through the frame/section profiles while preserving distinct content, image overlays, timers, and claim controls.
 7. Compare screenshots on the same device before/after each migration stage.
 8. Verify narrow-screen text wrapping, icon fit, touch targets, selected/disabled states, timers, badges, and action controls.
 9. Run the existing release build workflow only after the presentation diff and behavior parity checks pass.
 
 ## 10. Acceptance criteria
 
-- All listed card roles use the same shared visual tokens and state rules.
+- All migrated card roles use shared card shells and retain their role-specific geometry, visual tokens, and state rules.
 - Each role can have its own geometry and content composition.
 - Inventory and base item grids show five equal-width cards per row.
 - Item icon, title, quantity, and action areas never overlap.
