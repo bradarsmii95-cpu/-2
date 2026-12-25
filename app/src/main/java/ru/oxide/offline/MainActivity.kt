@@ -1338,7 +1338,7 @@ class MainActivity : Activity() {
         })
     }
 
-    // Компактная сетка для рюкзака: три почти квадратные плитки в ряд.
+    // Компактные плитки рюкзака используют общую пятиколоночную сетку.
     private fun addMenuTile(target: LinearLayout, title: String, iconName: String, detail: String, action: () -> Unit) {
         val tile = CorrodeCard(this, corrodeTileBackground(), dp(8), dp(8)).apply {
             isClickable = true; isFocusable = true; setCardClickListener(this) { action() }
@@ -1640,9 +1640,8 @@ class MainActivity : Activity() {
         fullWidth: Boolean = false,
         action: () -> Unit
     ) {
-        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(3), dp(4)).apply {
-            // Высота увеличена отдельно от инвентаря: кнопке действия нужно место под текстом.
-        }
+        // Высота карточки увеличена отдельно от инвентаря: кнопке действия нужно место под текстом.
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(3), dp(4))
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
