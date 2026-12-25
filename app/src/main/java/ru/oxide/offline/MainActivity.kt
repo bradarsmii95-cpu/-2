@@ -1616,12 +1616,7 @@ class MainActivity : Activity() {
     }
 
     private fun addInfoTile(target: LinearLayout, title: String, iconName: String, detail: String) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = corrodeTileBackground()
-        }
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(4))
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
