@@ -159,3 +159,14 @@ Some visual tokens are already shared through `corrodeTileBackground()`, `corrod
 - Gameplay redesign or inventory data-model changes.
 
 This document is the implementation contract for the current draft PR. It does not authorize gameplay changes or flattening every screen into one card shape.
+
+
+## Implementation pass 3
+
+Extended the shared card shells to the remaining reusable panel and report surfaces identified in the follow-up audit:
+
+- Generic textured panels now use `CorrodeCard` while retaining their existing color, texture, radius, and padding.
+- Battle-message report entries now use `CorrodeCard`, preserving the technical typography, action coloring, spacing, and message order.
+- Battle loot gained/lost item tiles now use `CorrodeCard`, preserving the green/red state borders, six-column result grid, icon sizing, and labels.
+
+No gameplay state, item IDs, loot calculations, message persistence, or dialog behavior was changed. The audit remains open for any additional one-off surfaces and device-level visual review.
