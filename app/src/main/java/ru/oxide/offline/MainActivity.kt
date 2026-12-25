@@ -2916,13 +2916,6 @@ class MainActivity : Activity() {
     private fun updateBattleMessageNotice() {
         val notice = messageNotice ?: return
         notice.setColorFilter(if (unreadBattleMessages > 0) 0xFFFF7777.toInt() else Color.WHITE, android.graphics.PorterDuff.Mode.SRC_ATOP)
-        if (unreadBattleMessages > 0) {
-            notice.setTextColor(0xFFFF7777.toInt())
-            notice.setShadowLayer(dp(9).toFloat(), 0f, 0f, 0xFFFF3030.toInt())
-        } else {
-            notice.setTextColor(Color.WHITE)
-            notice.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
-        }
     }
 
     private fun showBattleMessages() {
