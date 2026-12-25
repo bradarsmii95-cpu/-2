@@ -1312,11 +1312,7 @@ class MainActivity : Activity() {
     }
 
     private fun addWorkbenchMenuTile(target: LinearLayout, tier: Int, title: String, detail: String, action: () -> Unit) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            background = corrodeTileBackground()
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(8), dp(7)).apply {
             isClickable = true
             isFocusable = true
             setCardClickListener(this) { action() }
@@ -1344,10 +1340,7 @@ class MainActivity : Activity() {
 
     // Компактная сетка для рюкзака: три почти квадратные плитки в ряд.
     private fun addMenuTile(target: LinearLayout, title: String, iconName: String, detail: String, action: () -> Unit) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = corrodeTileBackground()
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(8), dp(8)).apply {
             isClickable = true; isFocusable = true; setCardClickListener(this) { action() }
         }
         val menuIcon = itemIconDrawable(iconName)
@@ -1362,11 +1355,7 @@ class MainActivity : Activity() {
     }
 
     private fun addImageMenuTile(target: LinearLayout, title: String, imageRes: Int, detail: String, action: () -> Unit) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = corrodeTileBackground()
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(8), dp(8)).apply {
             isClickable = true
             isFocusable = true
             setCardClickListener(this) { action() }
@@ -1543,11 +1532,7 @@ class MainActivity : Activity() {
     }
 
     private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String, titleSize: Float = 11f, action: (() -> Unit)? = null) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = corrodeTileBackground()
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(4)).apply {
             if (action != null) {
                 isClickable = true
                 isFocusable = true
@@ -1579,10 +1564,10 @@ class MainActivity : Activity() {
     }
 
     private fun addBagGrid(target: LinearLayout, entries: List<Triple<String, String, String>>) {
-        entries.chunked(3).forEach { group ->
+        entries.chunked(5).forEach { group ->
             val row = tileRow()
             group.forEach { (title, icon, detail) -> addCompactBagTile(row, title, icon, detail) }
-            repeat(3 - group.size) {
+            repeat(5 - group.size) {
                 row.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 1f).apply {
                     setMargins(dp(2), dp(2), dp(2), dp(3))
                 })
@@ -1660,12 +1645,8 @@ class MainActivity : Activity() {
         fullWidth: Boolean = false,
         action: () -> Unit
     ) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(3), dp(4)).apply {
             // Высота увеличена отдельно от инвентаря: кнопке действия нужно место под текстом.
-            setPadding(dp(4), dp(3), dp(4), dp(4))
-            background = corrodeTileBackground()
         }
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
