@@ -752,7 +752,7 @@ class MainActivity : Activity() {
                             })
                         }
                     }
-                    addView(label(value, 21f, true, 0xFFB8D5D0.toInt()).apply {
+                    addView(label(value, CorrodeTypography.Size.TITLE, true, 0xFFB8D5D0.toInt()).apply {
                         gravity = Gravity.CENTER_VERTICAL or Gravity.START
                         maxLines = 1
                         isSingleLine = true
@@ -772,7 +772,7 @@ class MainActivity : Activity() {
             ), LinearLayout.LayoutParams(-1, dp(28)))
             header.addView(statsColumn, LinearLayout.LayoutParams(-1, dp(84)))
         }
-        updateStatus = label("", 10f, false, 0xFFB8D5D0.toInt()).apply {
+        updateStatus = label("", CorrodeTypography.Size.COMPACT, false, 0xFFB8D5D0.toInt()).apply {
             visibility = View.GONE
             setPadding(0, dp(3), 0, dp(1))
             maxLines = 3
@@ -804,7 +804,7 @@ class MainActivity : Activity() {
             }
             val bench = store.workbenchLevel()
             (1..3).forEach { tier ->
-                craftHub.addView(label("Верстак Т$tier — ${if (bench >= tier) "Открыт" else "Закрыт"}", 21f, true, 0xFFB8D5D0.toInt()).apply {
+                craftHub.addView(label("Верстак Т$tier — ${if (bench >= tier) "Открыт" else "Закрыт"}", CorrodeTypography.Size.TITLE, true, 0xFFB8D5D0.toInt()).apply {
                     gravity = Gravity.CENTER_VERTICAL or Gravity.START
                     maxLines = 1
                     isSingleLine = true
@@ -882,7 +882,7 @@ class MainActivity : Activity() {
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
         messageNotice = null
         if (page == "island") {
-            messageNotice = label("✉", 26f, true, Color.WHITE).apply {
+            messageNotice = label("✉", CorrodeTypography.Size.DISPLAY, true, Color.WHITE).apply {
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 background = GradientDrawable().apply {
@@ -908,7 +908,7 @@ class MainActivity : Activity() {
         val eventStateForNotice = store.eventsSnapshot()
         val eventNow = System.currentTimeMillis() / 1000L
         fun eventNotice(imageRes: Int, title: String, timerText: String, accent: Int, action: () -> Unit): Pair<FrameLayout, TextView> {
-            val timer = label(timerText, 10f, true, 0xFFFFD18B.toInt())
+            val timer = label(timerText, CorrodeTypography.Size.COMPACT, true, 0xFFFFD18B.toInt())
             val notice = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     setColor(0xED20292D.toInt())
@@ -929,7 +929,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(50), 0, 0, 0)
-                addView(label(title, 11f, true, Color.WHITE))
+                addView(label(title, CorrodeTypography.Size.COMPACT, true, Color.WHITE))
                 addView(timer)
             }
             notice.addView(textBox, FrameLayout.LayoutParams(-1, -1))
@@ -1036,8 +1036,8 @@ class MainActivity : Activity() {
                 ))
             }
         }
-        box.addView(label(title, 16f, true))
-        if (subtitle != null) box.addView(descriptionLabel(subtitle, 11f, false, 0xFF9FB2B8.toInt()))
+        box.addView(label(title, CorrodeTypography.Size.EMPHASIS, true))
+        if (subtitle != null) box.addView(descriptionLabel(subtitle, CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()))
         box.body()
         content.addView(box, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(5), 0, dp(7))
@@ -1264,7 +1264,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(4), dp(10), dp(4))
         }
-        lines.forEach { body.addView(label(it, 13f, false, 0xFFE1E9EC.toInt())) }
+        lines.forEach { body.addView(label(it, CorrodeTypography.Size.REPORT, false, 0xFFE1E9EC.toInt())) }
         farmActionDialog = showFarmPopup(title, body)
     }
 
@@ -1272,7 +1272,7 @@ class MainActivity : Activity() {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(6)) }
         val arena = FrameLayout(this).apply { background = GradientDrawable().apply { setColor(0xFF101A20.toInt()); cornerRadius = dp(9).toFloat(); setStroke(dp(1), 0x665F747B) } }
         body.addView(arena, LinearLayout.LayoutParams(-1, dp(174)).apply { bottomMargin = dp(10) })
-        body.addView(label(if (defended) "Гарпун сработал! Акулу удалось отогнать. Дополнительное топливо получено." else "Опасная встреча под водой. Гарпуна не оказалось — дополнительная добыча не получена.", 13f, true))
+        body.addView(label(if (defended) "Гарпун сработал! Акулу удалось отогнать. Дополнительное топливо получено." else "Опасная встреча под водой. Гарпуна не оказалось — дополнительная добыча не получена.", CorrodeTypography.Size.REPORT, true))
         android.app.AlertDialog.Builder(this).setTitle("ВСТРЕЧА ПОД ВОДОЙ").setView(body).setPositiveButton("Продолжить", null).show()
     }
 
@@ -1325,8 +1325,8 @@ class MainActivity : Activity() {
                 contentDescription = title
             }, LinearLayout.LayoutParams(-1, dp(80)))
         }
-        tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(title, CorrodeTypography.Size.EMPHASIS, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
             setMargins(dp(4), dp(4), dp(4), dp(6))
         })
@@ -1343,8 +1343,8 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(76)))
-        tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(title, CorrodeTypography.Size.EMPHASIS, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(6)) })
     }
 
@@ -1359,8 +1359,8 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(80)))
-        tile.addView(label(title, 15f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(title, CorrodeTypography.Size.EMPHASIS, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        if (detail.isNotBlank()) tile.addView(descriptionLabel(detail, CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(142), 1f).apply {
             setMargins(dp(4), dp(4), dp(4), dp(6))
         })
@@ -1389,7 +1389,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(0xFFFF8738.toInt())
         }, LinearLayout.LayoutParams(-1, dp(54)))
-        tile.addView(label("АДМИН", 11f, true).apply { gravity = Gravity.CENTER })
+        tile.addView(label("АДМИН", CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
@@ -1450,7 +1450,7 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "$title карта"
             }, LinearLayout.LayoutParams(-1, dp(54)))
-            cardTile.addView(label(title, 9f, true, tint).apply { gravity = Gravity.CENTER })
+            cardTile.addView(label(title, CorrodeTypography.Size.MICRO, true, tint).apply { gravity = Gravity.CENTER })
             cardRow.addView(cardTile, LinearLayout.LayoutParams(0, dp(88), 1f).apply {
                 setMargins(dp(3), 0, dp(3), dp(8))
             })
@@ -1543,7 +1543,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(1), 0, 0)
         })
         if (detail.isNotBlank()) {
-            tile.addView(descriptionLabel(detail, 10f, false, 0xFF9FB2B8.toInt()).apply {
+            tile.addView(descriptionLabel(detail, CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 setPadding(0, 0, 0, 0)
@@ -1615,8 +1615,8 @@ class MainActivity : Activity() {
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(52)))
-        tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(descriptionLabel(detail, 9f, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(descriptionLabel(detail, CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER; maxLines = 2 })
         target.addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
             setMargins(dp(2), dp(2), dp(2), dp(3))
         })
@@ -1640,12 +1640,12 @@ class MainActivity : Activity() {
             background = ColorDrawable(Color.TRANSPARENT)
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(54)))
-        tile.addView(label(title, 10f, true).apply {
+        tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
             setPadding(0, 0, 0, 0)
         })
-        tile.addView(descriptionLabel(detail, 8f, false, 0xFF9FB2B8.toInt()).apply {
+        tile.addView(descriptionLabel(detail, CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply {
             gravity = Gravity.CENTER
             maxLines = 2
             setPadding(0, 0, 0, 0)
@@ -1686,7 +1686,7 @@ class MainActivity : Activity() {
     }
 
     private fun note(text: String) {
-        content.addView(label(text, 14f, false, 0xFFCFDADD.toInt()))
+        content.addView(label(text, CorrodeTypography.Size.REPORT, false, 0xFFCFDADD.toInt()))
     }
 
     private fun addIconLine(target: LinearLayout, iconName: String, title: String, amount: Int) {
@@ -1706,7 +1706,7 @@ class MainActivity : Activity() {
         row.addView(image, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             setMargins(0, 0, dp(8), 0)
         })
-        row.addView(label("$title: $amount", 14f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(label("$title: $amount", CorrodeTypography.Size.REPORT, true), LinearLayout.LayoutParams(0, -2, 1f))
         target.addView(row, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
@@ -1743,11 +1743,11 @@ class MainActivity : Activity() {
             setPadding(0, dp(2), 0, dp(2))
         }
         addFarmTile(farmRow, "Фарм", R.drawable.corrode_farm_tile, onInfo = { showFarmInfo("ФАРМ · ДОБЫЧА В МИНУТУ", listOf("Дерево: 110–140", "Камень: 80–110", "Металлическая руда: 35–55", "Серная руда: 60–95", "Ткань: 12–20", "МВК-руда: примерно 0,29 за минуту (1 за 3,5 мин.)")) }) {
-            addView(label("Добыча материалов", 12f, false, 0xFF9FB2B8.toInt()))
+            addView(label("Добыча материалов", CorrodeTypography.Size.BODY, false, 0xFF9FB2B8.toInt()))
             val started = store.farmStartedAt()
             if (started == 0L) {
                 if (store.roadStartedAt() > 0L || store.radtownStartedAt() > 0L || store.radDeadline() > 0L) {
-                    addView(label("Сначала вернись с текущей вылазки", 12f, true, 0xFFD8B58A.toInt()))
+                    addView(label("Сначала вернись с текущей вылазки", CorrodeTypography.Size.BODY, true, 0xFFD8B58A.toInt()))
                 } else {
                     addCompactButton(this, "Начать сбор", "pickaxe") {
                         if (!store.startFarm()) toast("Сначала заверши текущую вылазку")
@@ -1766,7 +1766,7 @@ class MainActivity : Activity() {
                             } else toast(result.message)
                         }
                     }
-                    addView(label("Выбери вылазку: сбор ресурсов или поиск фармилы.", 11f, false, 0xFF9FB2B8.toInt()))
+                    addView(label("Выбери вылазку: сбор ресурсов или поиск фармилы.", CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()))
                 }
             } else {
                 val elapsed = ((System.currentTimeMillis() / 1000L) - started).coerceIn(0L, 3600L)
@@ -1781,7 +1781,7 @@ class MainActivity : Activity() {
             }
         }
         addFarmTile(farmRow, "Фарм дороги", R.drawable.corrode_road_tile, onInfo = { showFarmInfo("ДОРОГА · СРЕДНЯЯ ДОБЫЧА ЗА ВЫЛАЗКУ", listOf("Скрап: 15–30", "Ткань: 10–25", "Топливо: 5–15", "Шанс зелёной карты: 15%", "Шанс противогаза: 10%", "Шанс акваланга: 10%")) }) {
-            addView(label("Вылазка на дорогу", 12f, false, 0xFF9FB2B8.toInt()))
+            addView(label("Вылазка на дорогу", CorrodeTypography.Size.BODY, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val started = store.roadStartedAt()
             val readyAt = store.roadReadyAt()
@@ -1790,12 +1790,12 @@ class MainActivity : Activity() {
                 val remaining = (60L - elapsed).coerceAtLeast(0L)
                 if (remaining > 0L) {
                     addLiveTimer(this, 12f, true) { "До возврата: ${(60L - (System.currentTimeMillis() / 1000L - started)).coerceAtLeast(0L)} сек." }
-                    addView(label("Бочки ещё собираются", 11f, false, 0xFF9FB2B8.toInt()))
+                    addView(label("Бочки ещё собираются", CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()))
                 } else {
-                    addView(label("Вылазка завершена", 12f, true))
+                    addView(label("Вылазка завершена", CorrodeTypography.Size.BODY, true))
                 }
             } else if (store.farmStartedAt() > 0L || store.radtownStartedAt() > 0L || store.radDeadline() > 0L) {
-                addView(label("Сначала вернись с текущей вылазки", 12f, true, 0xFFD8B58A.toInt()))
+                addView(label("Сначала вернись с текущей вылазки", CorrodeTypography.Size.BODY, true, 0xFFD8B58A.toInt()))
             } else if (readyAt > now) {
                 addLiveTimer(this, 12f, true) { "Отдых: ${(readyAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
             } else {
@@ -1803,11 +1803,11 @@ class MainActivity : Activity() {
                     if (!store.startRoad()) toast("Сначала заверши текущую вылазку или дождись окончания отдыха")
                     render()
                 }
-                addView(label("Скрап, ткань, топливо и редкие находки", 11f, false, 0xFF9FB2B8.toInt()))
+                addView(label("Скрап, ткань, топливо и редкие находки", CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()))
             }
         }
         addFarmTile(farmRow, "Поход на РТ", R.drawable.corrode_radtown_tile, onInfo = { showFarmInfo("РТ · ШАНСЫ РЕДКОГО ЛУТА", listOf("ЗЕЛЁНАЯ: синяя карта — гарантированно; дорожные знаки — 1–2.", "СИНЯЯ: красная карта — гарантированно; корпус ПЭ/СМГ — по 50% (хотя бы один гарантирован); акваланг — 25%.", "КРАСНАЯ: корпус винтовки — 40%; С4 — 10%; ракета — 15% при невыпадении С4; большая печь — 25%.")) }) {
-            addView(label("Цветные комнаты и военные ящики", 12f, false, 0xFF9FB2B8.toInt()))
+            addView(label("Цветные комнаты и военные ящики", CorrodeTypography.Size.BODY, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val dangerUntil = store.radDeadline()
             val started = store.radtownStartedAt()
@@ -1830,7 +1830,7 @@ class MainActivity : Activity() {
             } else if (readyAt > now) {
                 addLiveTimer(this, 12f, true) { "РТ восстанавливается: ${(readyAt - System.currentTimeMillis() / 1000L).coerceAtLeast(0L)} сек." }
             } else {
-                addView(label(if (store.amount("hazmat") > 0) "☣️ Противогаз найден — можно входить" else "⚠️ Противогаза нет. Вход запустит 10-секундную тревогу!", 11f, true,
+                addView(label(if (store.amount("hazmat") > 0) "☣️ Противогаз найден — можно входить" else "⚠️ Противогаза нет. Вход запустит 10-секундную тревогу!", CorrodeTypography.Size.COMPACT, true,
                     if (store.amount("hazmat") > 0) 0xFF9FB2B8.toInt() else 0xFFFFB45C.toInt()))
                 val cards = listOf(
                     "keycard_green" to "🟩 Войти с зелёной картой",
@@ -1844,14 +1844,14 @@ class MainActivity : Activity() {
                         addCompactButton(this, title, key) { enterRadtown(key) }
                     }
                 }
-                if (!hasCard) addView(label("Нужна зелёная, синяя или красная карта.", 11f, false, 0xFF9FB2B8.toInt()))
+                if (!hasCard) addView(label("Нужна зелёная, синяя или красная карта.", CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()))
             }
         }
         val underwaterRow = tileRow()
         addFarmTile(underwaterRow, "Водный фарм", R.drawable.corrode_underwater_tile, onInfo = {
             showFarmInfo("ПОДВОДНЫЙ ФАРМ · ЗА ВЫЛАЗКУ", listOf("Скрап: 30–60", "Ткань: 20–50", "Топливо: 15–45"))
         }) {
-            addView(label("Вылазка на 1 минуту · нужен акваланг", 12f, false, 0xFF9FB2B8.toInt()))
+            addView(label("Вылазка на 1 минуту · нужен акваланг", CorrodeTypography.Size.BODY, false, 0xFF9FB2B8.toInt()))
             val now = System.currentTimeMillis() / 1000L
             val started = store.underwaterStartedAt()
             val ready = store.underwaterReadyAt()
@@ -1860,7 +1860,7 @@ class MainActivity : Activity() {
             } else if (ready > now) {
                 addLiveTimer(this, 12f, true) { "Отдых: " + (store.underwaterReadyAt() - System.currentTimeMillis() / 1000L).coerceAtLeast(0L) + " сек." }
             } else if (store.amount("diving_tank") <= 0) {
-                addView(label("Для входа нужен акваланг.", 11f, true, 0xFFFFB45C.toInt()))
+                addView(label("Для входа нужен акваланг.", CorrodeTypography.Size.COMPACT, true, 0xFFFFB45C.toInt()))
             } else {
                 addCompactButton(this, "🤿 Начать подводный фарм") {
                     when (store.startUnderwater()) {
@@ -1893,10 +1893,10 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         if (targets.isEmpty()) {
-            body.addView(label("Ты пока никого не видел.", 15f, true, 0xFFE1E9EC.toInt()))
-            body.addView(label("Во время фарма ещё не удалось обнаружить ни одной чужой базы. Когда разведка найдёт цель, она появится здесь автоматически.", 12f, false, 0xFF9FB2B8.toInt()))
+            body.addView(label("Ты пока никого не видел.", CorrodeTypography.Size.EMPHASIS, true, 0xFFE1E9EC.toInt()))
+            body.addView(label("Во время фарма ещё не удалось обнаружить ни одной чужой базы. Когда разведка найдёт цель, она появится здесь автоматически.", CorrodeTypography.Size.BODY, false, 0xFF9FB2B8.toInt()))
         } else {
-            body.addView(label("Обнаруженные во время фарма базы: ${targets.size}", 12f, true, 0xFFB8D5D0.toInt()))
+            body.addView(label("Обнаруженные во время фарма базы: ${targets.size}", CorrodeTypography.Size.BODY, true, 0xFFB8D5D0.toInt()))
             targets.forEach { target ->
                 val material = when (target.baseTier) {
                     "twig" -> "Соломенная"
@@ -1913,11 +1913,11 @@ class MainActivity : Activity() {
                 }, dp(10), dp(8)).apply {
                     gravity = Gravity.TOP or Gravity.START
                 }
-                entry.addView(label(target.nickname, 16f, true, 0xFFF2F5F5.toInt()))
-                entry.addView(label(material, 12f, false, 0xFFB8C7CB.toInt()))
-                entry.addView(label("Повторных обнаружений: ${target.sightings}", 11f, false, 0xFF9FB2B8.toInt()))
+                entry.addView(label(target.nickname, CorrodeTypography.Size.EMPHASIS, true, 0xFFF2F5F5.toInt()))
+                entry.addView(label(material, CorrodeTypography.Size.BODY, false, 0xFFB8C7CB.toInt()))
+                entry.addView(label("Повторных обнаружений: ${target.sightings}", CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()))
                 entry.addView(label(if (target.isAlive) "Цель активна" else "База уже разграблена",
-                    11f, true, if (target.isAlive) 0xFF9CC7A5.toInt() else 0xFFD49A8F.toInt()))
+                    CorrodeTypography.Size.COMPACT, true, if (target.isAlive) 0xFF9CC7A5.toInt() else 0xFFD49A8F.toInt()))
                 if (target.baseTier != null && target.isAlive) {
                     addCompactButton(entry, "💥 РЕЙД") {
                         val result = store.performRaid(target.npcId)
@@ -1926,9 +1926,9 @@ class MainActivity : Activity() {
                         showRaidResult(result)
                     }
                 } else if (!target.isAlive) {
-                    entry.addView(label("Повторный штурм недоступен", 10f, false, 0xFF9FB2B8.toInt()))
+                    entry.addView(label("Повторный штурм недоступен", CorrodeTypography.Size.COMPACT, false, 0xFF9FB2B8.toInt()))
                 } else {
-                    entry.addView(label("Повторно просканируй базу, чтобы открыть рейд.", 10f, false, 0xFFE0B47A.toInt()))
+                    entry.addView(label("Повторно просканируй базу, чтобы открыть рейд.", CorrodeTypography.Size.COMPACT, false, 0xFFE0B47A.toInt()))
                 }
                 body.addView(entry, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
             }
@@ -1942,10 +1942,10 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         body.addView(label(when { result.success -> "💥 РЕЙД УСПЕШЕН"; result.defended -> "🛡 АТАКА ОТБИТА"; else -> "⚠️ РЕЙД НЕВОЗМОЖЕН" },
-            16f, true, if (result.success) 0xFF9BD2AC.toInt() else 0xFFE0B47A.toInt()))
-        body.addView(label(result.message, 13f, false, 0xFFE1E9EC.toInt()))
+            CorrodeTypography.Size.EMPHASIS, true, if (result.success) 0xFF9BD2AC.toInt() else 0xFFE0B47A.toInt()))
+        body.addView(label(result.message, CorrodeTypography.Size.REPORT, false, 0xFFE1E9EC.toInt()))
         if (result.loot.isNotEmpty()) {
-            body.addView(label("ДОБЫЧА", 12f, true, 0xFFB8D5D0.toInt()).apply {
+            body.addView(label("ДОБЫЧА", CorrodeTypography.Size.BODY, true, 0xFFB8D5D0.toInt()).apply {
                 setPadding(0, dp(10), 0, dp(5))
             })
             result.loot.forEach { (item, count) ->
@@ -1960,7 +1960,7 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = resourceName(item)
                 }, LinearLayout.LayoutParams(dp(34), dp(34)))
-                row.addView(label("${resourceName(item)}  ×$count", 13f, true, 0xFF9BD2AC.toInt()).apply {
+                row.addView(label("${resourceName(item)}  ×$count", CorrodeTypography.Size.REPORT, true, 0xFF9BD2AC.toInt()).apply {
                     setPadding(dp(8), 0, 0, 0)
                 })
                 body.addView(row, LinearLayout.LayoutParams(-1, -2))
@@ -2053,13 +2053,13 @@ class MainActivity : Activity() {
                     adjustViewBounds = true
                     contentDescription = recipe.name
                 }, LinearLayout.LayoutParams(-1, dp(36)))
-                tile.addView(label(recipe.name, 8f, true).apply {
+                tile.addView(label(recipe.name, CorrodeTypography.Size.MICRO, true).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
                     minLines = 1
                 }, LinearLayout.LayoutParams(-1, dp(20)))
                 val cost = recipe.cost.entries.joinToString(" · ") { "${it.value} ${resourceName(it.key)}" }
-                tile.addView(label(cost, 8f, false, 0xFF9FB2B8.toInt()).apply {
+                tile.addView(label(cost, CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
                     setPadding(dp(2), 0, dp(2), 0)
@@ -2075,7 +2075,7 @@ class MainActivity : Activity() {
                         setPadding(dp(1), 0, dp(1), 0)
                     }, LinearLayout.LayoutParams(-1, dp(28)))
                 } else {
-                    tile.addView(label("КОЛИЧЕСТВО", 6f, true, 0xFF9FB2B8.toInt()).apply {
+                    tile.addView(label("КОЛИЧЕСТВО", CorrodeTypography.Size.MICRO, true, 0xFF9FB2B8.toInt()).apply {
                         gravity = Gravity.CENTER
                     }, LinearLayout.LayoutParams(-1, dp(12)))
                     val quantities = LinearLayout(this).apply {
@@ -2121,13 +2121,13 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = title
         }, LinearLayout.LayoutParams(-1, dp(54)))
-        tile.addView(label(title, 10f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
-        tile.addView(descriptionLabel(detail, 8f, false, 0xFF9FB2B8.toInt()).apply {
+        tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+        tile.addView(descriptionLabel(detail, CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply {
             gravity = Gravity.CENTER
             maxLines = 2
         })
         tile.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
-        tile.addView(label("КОЛИЧЕСТВО", 7f, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER })
+        tile.addView(label("КОЛИЧЕСТВО", CorrodeTypography.Size.MICRO, true, 0xFF9FB2B8.toInt()).apply { gravity = Gravity.CENTER })
         val quantities = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -2215,19 +2215,19 @@ class MainActivity : Activity() {
         card("🔧 Верстак Т$selected", "Рецепты и развитие оборудования") {
             if (bench < selected && bench == selected - 1) {
                 val cost = when(selected) { 1 -> "50 скрапа · 300 дерева · 100 металла"; 2 -> "250 скрапа · 500 металла · 15 МВК"; else -> "750 скрапа · 1000 металла · 50 МВК" }
-                addView(label("Для создания/улучшения до Т$selected нужно: $cost.", 12f))
+                addView(label("Для создания/улучшения до Т$selected нужно: $cost.", CorrodeTypography.Size.BODY))
                 addCompactButton(this, if(selected==1) "Собрать верстак Т1" else "Улучшить до Т$selected", "workbench$selected") {
                     if(store.upgradeWorkbench()) toast("Верстак улучшен до Т$selected") else toast("Не хватает ресурсов на складе базы"); render()
                 }
-            } else if (bench < selected) addView(label("🔒 Сначала открой верстак Т${selected-1}.",12f,true,0xFFFFB45C.toInt()))
+            } else if (bench < selected) addView(label("🔒 Сначала открой верстак Т${selected-1}.",CorrodeTypography.Size.BODY,true,0xFFFFB45C.toInt()))
             else {
-                addView(label("Верстак Т$selected установлен.",12f,true,0xFFB8D5D0.toInt()))
+                addView(label("Верстак Т$selected установлен.",CorrodeTypography.Size.BODY,true,0xFFB8D5D0.toInt()))
                 if(selected<3 && bench==selected) addCompactButton(this,"Перейти к улучшению Т${selected+1}","workbench${selected+1}") { craftSection=selected+1; render() }
             }
         }
         card("📋 Рецепты Т$selected","Изучи чертёж, затем создавай предметы") {
             val recipes=craftRecipes.filter { it.tier==selected }
-            if(recipes.isEmpty()) addView(label("Для этого уровня рецепты пока не добавлены.",12f))
+            if(recipes.isEmpty()) addView(label("Для этого уровня рецепты пока не добавлены.",CorrodeTypography.Size.BODY))
             addCraftCardRow(this, recipes, { recipe ->
                 if (bench < selected) "ЗАКРЫТО" else if (!store.isBlueprintUnlocked(recipe.id)) "ИЗУЧИТЬ" else "СОЗДАТЬ"
             }, { recipe, batches ->
@@ -2260,33 +2260,33 @@ class MainActivity : Activity() {
         card(if (large) "БИГ ПЕЧЬ" else "ПЕЧЬ") {
             addCompactButton(this, "← Назад к разделам базы") { baseSection = null; render() }
             if (!state.built) {
-                if (large) addView(label("Биг печь ещё не установлена. Найди её в луте и поставь со склада базы.", 13f, true))
+                if (large) addView(label("Биг печь ещё не установлена. Найди её в луте и поставь со склада базы.", CorrodeTypography.Size.REPORT, true))
                 else {
                     val stone = store.storageAmount("stone")
                     val wood = store.storageAmount("wood")
                     val fuel = store.storageAmount("fuel")
-                    addView(label("Для постройки печи требуется:", 13f, true))
-                    addView(label("Камень: $stone / 200\nДерево: $wood / 100\nТопливо: $fuel / 50", 13f))
+                    addView(label("Для постройки печи требуется:", CorrodeTypography.Size.REPORT, true))
+                    addView(label("Камень: $stone / 200\nДерево: $wood / 100\nТопливо: $fuel / 50", CorrodeTypography.Size.REPORT))
                     if (stone >= 200 && wood >= 100 && fuel >= 50) {
                         addCompactButton(this, "Построить печь") {
                             toast(if (store.buildFurnace()) "Печь построена" else "Не удалось построить печь")
                             render()
                         }
-                    } else addView(label("Не хватает ресурсов на складе базы.", 12f, false, 0xFFFFC46B.toInt()))
+                    } else addView(label("Не хватает ресурсов на складе базы.", CorrodeTypography.Size.BODY, false, 0xFFFFC46B.toInt()))
                 }
                 return@card
             }
             if (state.burning) {
-                addView(label("Загружено: ${state.oreIn} ед. · ${state.woodIn} дерева", 13f, true))
+                addView(label("Загружено: ${state.oreIn} ед. · ${state.woodIn} дерева", CorrodeTypography.Size.REPORT, true))
                 if (state.ready) {
-                    addView(label("Плавка завершена. Результат готов к выгрузке на склад.", 13f, true, 0xFFB8D5D0.toInt()))
+                    addView(label("Плавка завершена. Результат готов к выгрузке на склад.", CorrodeTypography.Size.REPORT, true, 0xFFB8D5D0.toInt()))
                     addView(claimButton {
                         val result = store.collectFurnace(large)
                         toast(if (result.isEmpty()) "Плавка ещё не готова" else "Ресурсы выгружены на склад")
                         render()
                     }, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(3) })
                 } else {
-                    addView(label("Сейчас плавится: ${state.oreType ?: "—"}", 13f, true))
+                    addView(label("Сейчас плавится: ${state.oreType ?: "—"}", CorrodeTypography.Size.REPORT, true))
                     addLiveTimer(this, 14f, true, 0xFFFFD27A.toInt()) { "Осталось: ${formatFurnaceTime(state.secondsLeft)}" }
                     addCompactButton(this, "ОБНОВИТЬ СТАТУС") { render() }
                 }
@@ -2297,7 +2297,7 @@ class MainActivity : Activity() {
             val hqmLoad = minOf(if (large) 100 else 20, store.storageAmount("ore_hqm"), store.storageAmount("wood") / 10)
             val coalLoad = minOf(capacity, store.storageAmount("wood"))
             if (large) {
-                addView(label("Партии: 500 или 1000 ед. · 1,8 сек. на единицу · одновременно с обычной печью", 11f, false, 0xFFB8D5D0.toInt()))
+                addView(label("Партии: 500 или 1000 ед. · 1,8 сек. на единицу · одновременно с обычной печью", CorrodeTypography.Size.COMPACT, false, 0xFFB8D5D0.toInt()))
                 val furnaceGrid = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
                 fun largeFurnaceTile(title: String, iconKey: String, options: List<Triple<String, String, Int>>): View {
                     val tile = CorrodeCard(this@MainActivity, corrodeTileBackground(), dp(4), dp(5), dp(5)).apply {
@@ -2305,7 +2305,7 @@ class MainActivity : Activity() {
                     }
                     val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
                     tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(36)))
-                    tile.addView(label(title, 10f, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                    tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
                     options.forEach { (buttonText, mode, amount) ->
                         tile.addView(button(buttonText) {
                             if (amount <= 0) { toast("Недостаточно ресурсов на складе базы"); return@button }
@@ -2355,7 +2355,7 @@ class MainActivity : Activity() {
                     }
                     val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
                     tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(40)))
-                    tile.addView(label(title, 10f, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                    tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 1 })
                     fun actionButton(text: String, mode: String, amount: Int) {
                         tile.addView(button(text) {
                             if (amount <= 0) { toast("Недостаточно ресурсов на складе базы"); return@button }
@@ -2383,10 +2383,10 @@ class MainActivity : Activity() {
     private fun showBase() {
         if(storageCategory!=null) { showStorageCategory(); return }
         // Короткое описание раздела размещается под верхним HUD, без отдельной карточки.
-        content.addView(label("БАЗА", 15f, true, 0xFFEAF0F2.toInt()).apply {
+        content.addView(label("БАЗА", CorrodeTypography.Size.EMPHASIS, true, 0xFFEAF0F2.toInt()).apply {
             setPadding(dp(2), dp(7), dp(2), 0)
         })
-        content.addView(descriptionLabel("Управление убежищем, складом и производством. Уровень: ${baseName(store.baseLevel())}.", 11f, false, 0xFFB8C6CB.toInt()).apply {
+        content.addView(descriptionLabel("Управление убежищем, складом и производством. Уровень: ${baseName(store.baseLevel())}.", CorrodeTypography.Size.COMPACT, false, 0xFFB8C6CB.toInt()).apply {
             setPadding(dp(2), 0, dp(2), dp(9))
             maxLines = 2
         })
@@ -2395,7 +2395,7 @@ class MainActivity : Activity() {
             "wood" -> addActionTile(content,"Каменное убежище","stones","2500 камня · 500 дерева","🪨 Улучшить",fullWidth=true) { if(!store.upgradeBase("stone", mapOf("stone" to 2500,"wood" to 500))) toast("Не хватает материалов"); render() }
             "stone" -> addActionTile(content,"Металлическое убежище","metal_fragments","2500 металла · 500 камня","⚙️ Улучшить",fullWidth=true) { if(!store.upgradeBase("metal", mapOf("metal" to 2500,"stone" to 500))) toast("Не хватает материалов"); render() }
             "metal" -> addActionTile(content,"МВК-убежище","hq_metal_ore","1000 МВК · 500 металла","🛡️ Улучшить",fullWidth=true) { if(!store.upgradeBase("hqm", mapOf("hqm" to 1000,"metal" to 500))) toast("Не хватает материалов"); render() }
-            "hqm" -> content.addView(label("Максимальный уровень постройки уже достигнут.", 12f, false, 0xFFB8C6CB.toInt()))
+            "hqm" -> content.addView(label("Максимальный уровень постройки уже достигнут.", CorrodeTypography.Size.BODY, false, 0xFFB8C6CB.toInt()))
         }
         val selected=baseSection
         if(selected==null) {
@@ -2421,7 +2421,7 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = title
                 }, LinearLayout.LayoutParams(-1, dp(48)))
-                tile.addView(label(title, 11f, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
+                tile.addView(label(title, CorrodeTypography.Size.COMPACT, true).apply { gravity = Gravity.CENTER; maxLines = 2 })
                 val furnaceReady = if (title == "Печь") store.furnaceSnapshot().ready else store.furnaceSnapshot(true).ready
                 if (furnaceReady) {
                     tile.addView(claimButton {
@@ -2457,7 +2457,7 @@ class MainActivity : Activity() {
         addStoragePanel(side,if(storage) "📦 Склад базы" else "🎒 Инвентарь","Предметов: ${entries.values.sum()}") {
             addCompactButton(this,"← Назад к разделам базы") { baseSection=null; storageCategory=null; expandedEquipmentSide=null; render() }
             if(!storage) {
-                if(store.isOnOuting()) addView(label("🔒 Во время вылазки инвентарь доступен только для просмотра.",12f,true,0xFFFFC46B.toInt()))
+                if(store.isOnOuting()) addView(label("🔒 Во время вылазки инвентарь доступен только для просмотра.",CorrodeTypography.Size.BODY,true,0xFFFFC46B.toInt()))
                 else addCompactButton(this,"Скинуть всё на склад","largebackpack") { val moved=store.depositAll(); toast(if(moved==0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved"); render() }
             }
         }
@@ -2617,7 +2617,7 @@ class MainActivity : Activity() {
                 render()
             }
             if (category == "all" && storageSide == "inventory") {
-                if (store.isOnOuting()) addView(label("🔒 Во время вылазки перемещение предметов недоступно.", 11f, true, 0xFFFFC46B.toInt()))
+                if (store.isOnOuting()) addView(label("🔒 Во время вылазки перемещение предметов недоступно.", CorrodeTypography.Size.COMPACT, true, 0xFFFFC46B.toInt()))
                 else addCompactButton(this, "Скинуть всё на склад", "largebackpack") {
                     val moved = store.depositAll()
                     toast(if (moved == 0) "Рюкзак уже пуст" else "Выложено видов предметов: $moved")
@@ -2691,11 +2691,11 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = name
         }, LinearLayout.LayoutParams(-1, dp(42)))
-        tileContent.addView(label(name, 10f, true).apply {
+        tileContent.addView(label(name, CorrodeTypography.Size.COMPACT, true).apply {
             gravity = Gravity.CENTER
             maxLines = 2
         })
-        tileContent.addView(label("×$available", 8f, false, 0xFF9FB2B8.toInt()).apply {
+        tileContent.addView(label("×$available", CorrodeTypography.Size.MICRO, false, 0xFF9FB2B8.toInt()).apply {
             gravity = Gravity.CENTER
         })
         if (id == "large_furnace") {
@@ -2743,12 +2743,12 @@ class MainActivity : Activity() {
         }, dp(18), dp(16)).apply {
             gravity = Gravity.CENTER
         }
-        val title = label(if (toStorage) "ПОЛОЖИТЬ НА СКЛАД" else "ЗАБРАТЬ СО СКЛАДА", 16f, true, 0xFFFFC477.toInt())
+        val title = label(if (toStorage) "ПОЛОЖИТЬ НА СКЛАД" else "ЗАБРАТЬ СО СКЛАДА", CorrodeTypography.Size.EMPHASIS, true, 0xFFFFC477.toInt())
         title.gravity = Gravity.CENTER
         panel.addView(title, LinearLayout.LayoutParams(-1, dp(34)))
-        panel.addView(label(name, 13f, true, Color.WHITE).apply { gravity = Gravity.CENTER },
+        panel.addView(label(name, CorrodeTypography.Size.REPORT, true, Color.WHITE).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(-1, dp(28)))
-        val amountLabel = label("1 / $available", 20f, true, Color.WHITE).apply { gravity = Gravity.CENTER }
+        val amountLabel = label("1 / $available", CorrodeTypography.Size.TITLE, true, Color.WHITE).apply { gravity = Gravity.CENTER }
         panel.addView(amountLabel, LinearLayout.LayoutParams(-1, dp(42)))
         fun refreshAmount() { amountLabel.text = "$amount / $available" }
         val stepper = LinearLayout(this).apply {
@@ -2847,7 +2847,7 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = itemNames[id] ?: id
             }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(5) })
-            row.addView(label("${itemNames[id] ?: id}  ×$count", 10f, true, textColor).apply {
+            row.addView(label("${itemNames[id] ?: id}  ×$count", CorrodeTypography.Size.COMPACT, true, textColor).apply {
                 maxLines = 1
             })
             feed.addView(row, LinearLayout.LayoutParams(-2, -2).apply {
@@ -2987,7 +2987,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }
         if (battleMessages.isEmpty()) {
-            body.addView(technicalLabel("Оперативных сообщений пока нет.", 13f, false, 0xFFB8C3C7.toInt()))
+            body.addView(technicalLabel("Оперативных сообщений пока нет.", CorrodeTypography.Size.REPORT, false, 0xFFB8C3C7.toInt()))
         } else {
             battleMessages.forEachIndexed { index, entry ->
                 val (title, lines) = entry
@@ -2997,7 +2997,7 @@ class MainActivity : Activity() {
                     setStroke(dp(1), 0x5577868B)
                 }
                 val card = CorrodeCard(this, surface, dp(10), dp(9))
-                card.addView(technicalLabel(title, 15f, true, Color.WHITE))
+                card.addView(technicalLabel(title, CorrodeTypography.Size.EMPHASIS, true, Color.WHITE))
                 val reportText = android.text.SpannableStringBuilder()
                 lines.forEachIndexed { lineIndex, line ->
                     if (lineIndex > 0) reportText.append("\n")
@@ -3031,7 +3031,7 @@ class MainActivity : Activity() {
             isFillViewport = true
         }
         val dialog = AlertDialog.Builder(this)
-            .setCustomTitle(technicalLabel("СООБЩЕНИЯ · ОПЕРАТИВНЫЕ СВОДКИ", 14f, true, Color.WHITE))
+            .setCustomTitle(technicalLabel("СООБЩЕНИЯ · ОПЕРАТИВНЫЕ СВОДКИ", CorrodeTypography.Size.REPORT, true, Color.WHITE))
             .setView(scroll)
             .setPositiveButton("ЗАКРЫТЬ", null)
             .create()
@@ -3174,13 +3174,13 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = resourceName(itemId)
             }, LinearLayout.LayoutParams(dp(28), dp(28)))
-            card.addView(label(resourceName(itemId), 8f, true, Color.WHITE).apply {
+            card.addView(label(resourceName(itemId), CorrodeTypography.Size.MICRO, true, Color.WHITE).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
                 maxLines = 2
             }, LinearLayout.LayoutParams(-1, dp(25)))
             card.addView(label(if (gained) "$gainedLabel ×$count" else "ПРОЕБАЛ ×$count",
-                7f, true, if (gained) 0xFF9BD2AC.toInt() else 0xFFFF9A8D.toInt()).apply {
+                CorrodeTypography.Size.MICRO, true, if (gained) 0xFF9BD2AC.toInt() else 0xFFFF9A8D.toInt()).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
                 maxLines = 1
@@ -3237,7 +3237,7 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = resourceName(id)
             }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
-            row.addView(label("${resourceName(id)}  −$count", 13f, true, 0xFFFFB0A5.toInt()).apply {
+            row.addView(label("${resourceName(id)}  −$count", CorrodeTypography.Size.REPORT, true, 0xFFFFB0A5.toInt()).apply {
                 maxLines = 1
             })
             haze.addView(row)
@@ -3312,7 +3312,7 @@ class MainActivity : Activity() {
                     contentDescription = itemNames[id] ?: id
                 }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(8) })
             }
-            row.addView(label("${itemNames[id] ?: id}  +$count", 13f, true, Color.WHITE).apply {
+            row.addView(label("${itemNames[id] ?: id}  +$count", CorrodeTypography.Size.REPORT, true, Color.WHITE).apply {
                 maxLines = 1
             })
             feed.addView(row, LinearLayout.LayoutParams(-2, -2).apply {
@@ -3406,15 +3406,15 @@ class MainActivity : Activity() {
                 gravity = Gravity.BOTTOM
                 setPadding(dp(13), dp(9), dp(13), dp(10))
             }
-            texts.addView(label(title, 15f, true, Color.WHITE))
+            texts.addView(label(title, CorrodeTypography.Size.EMPHASIS, true, Color.WHITE))
             texts.addView(timer)
             card.addView(texts, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
             return card
         }
-        val airdropTimer = label("Загрузка таймера…", 13f, true, 0xFFFFD18B.toInt())
+        val airdropTimer = label("Загрузка таймера…", CorrodeTypography.Size.REPORT, true, 0xFFFFD18B.toInt())
         val airdropCard = eventCard(R.drawable.corrode_airdrop_event, "АИРДРОП", airdropTimer) { showAirdropDetails() }
         body.addView(airdropCard, LinearLayout.LayoutParams(-1, dp(112)).apply { bottomMargin = dp(10) })
-        val heliTimer = label("Загрузка таймера…", 13f, true, 0xFFFFD18B.toInt())
+        val heliTimer = label("Загрузка таймера…", CorrodeTypography.Size.REPORT, true, 0xFFFFD18B.toInt())
         val heliCard = eventCard(R.drawable.corrode_heli_event, "БОЕВОЙ ВЕРТОЛЁТ", heliTimer) { showHeliDetails() }
         body.addView(heliCard, LinearLayout.LayoutParams(-1, dp(112)))
         val dialog = AlertDialog.Builder(this).setView(body).create().apply {
@@ -3529,12 +3529,12 @@ class MainActivity : Activity() {
         }
         layout.addView(pushCheckbox, LinearLayout.LayoutParams(-1, dp(44)))
         layout.addView(
-            label("Оповещения о рейдах, событиях мира и важных сообщениях.", 13f, false, 0xFFB8C2C8.toInt()),
+            label("Оповещения о рейдах, событиях мира и важных сообщениях.", CorrodeTypography.Size.REPORT, false, 0xFFB8C2C8.toInt()),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
         )
 
         fun addVolumeControl(title: String, key: String, initialValue: Int) {
-            val valueLabel = label("$title: $initialValue%", 14f, true, 0xFFEAF0F2.toInt())
+            val valueLabel = label("$title: $initialValue%", CorrodeTypography.Size.REPORT, true, 0xFFEAF0F2.toInt())
             layout.addView(valueLabel, LinearLayout.LayoutParams(-1, -2))
             val seekBar = SeekBar(this).apply {
                 max = 100
@@ -3558,7 +3558,7 @@ class MainActivity : Activity() {
         }
 
         layout.addView(
-            label("Резервная копия сохраняет локальный прогресс в отдельный файл. Храни файл вне телефона.", 13f, false, 0xFFB8C2C8.toInt()),
+            label("Резервная копия сохраняет локальный прогресс в отдельный файл. Храни файл вне телефона.", CorrodeTypography.Size.REPORT, false, 0xFFB8C2C8.toInt()),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
         )
         val exportButton = Button(this).apply {
