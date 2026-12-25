@@ -625,20 +625,18 @@ class MainActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun panel(color: Int = 0xFF343B40.toInt()): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            val base = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(13).toFloat()
-                setColor(color)
-            }
-            val texture = corrodeTileTexture(false)
-            background = if (texture != null) {
-                android.graphics.drawable.LayerDrawable(arrayOf(base, tileTextureDrawable(texture, 175)))
-            } else base
+    private fun panel(color: Int = 0xFF343B40.toInt()): LinearLayout {
+        val base = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(13).toFloat()
+            setColor(color)
         }
+        val texture = corrodeTileTexture(false)
+        val surface = if (texture != null) {
+            android.graphics.drawable.LayerDrawable(arrayOf(base, tileTextureDrawable(texture, 175)))
+        } else base
+        return CorrodeCard(this, surface, dp(14), dp(10))
+    }
 
     private fun label(text: String, size: Float = 15f, bold: Boolean = false, color: Int = 0xFFEAF0F2.toInt()): TextView =
         TextView(this).apply {
@@ -1023,7 +1021,11 @@ class MainActivity : Activity() {
 
     private fun card(title: String, subtitle: String? = null, textured: Boolean = false, body: LinearLayout.() -> Unit) {
         val tones = intArrayOf(0xFF353D43.toInt(), 0xFF39413F.toInt(), 0xFF414044.toInt(), 0xFF45413D.toInt(), 0xFF3B4148.toInt())
-        val box = panel(tones[cardTone++ % tones.size])
+        // Сохраняем прежнюю поверхность секции и переносим её в общий card shell.
+        val sectionSurface = panel(tones[cardTone++ % tones.size]).background
+        val box = CorrodeCard(this, sectionSurface, dp(14), dp(10)).apply {
+            gravity = Gravity.TOP or Gravity.START
+        }
         if (textured) {
             // Карточки всегда тёмные. Светлая текстура остаётся только на кнопках;
             // иконки и содержимое карточки не затрагиваются.
@@ -1044,13 +1046,7 @@ class MainActivity : Activity() {
 
     private fun addFarmTile(target: LinearLayout, title: String, resourceId: Int, onInfo: (() -> Unit)? = null, onTileClick: (() -> Unit)? = null, body: LinearLayout.() -> Unit) {
         // На главном экране плитка остаётся чисто визуальной: изображение и меню из трёх точек.
-        val square = object : FrameLayout(this) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val width = MeasureSpec.getSize(widthMeasureSpec)
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY))
-            }
-        }.apply {
-            background = corrodeRectTileBackground()
+        val square = CorrodeCardFrame(this, corrodeRectTileBackground(), square = true).apply {
             clipToOutline = true
             isClickable = true
             isFocusable = true
@@ -1199,14 +1195,12 @@ class MainActivity : Activity() {
         }
     }
     private fun showFarmPopup(title: String, body: LinearLayout): AlertDialog {
-        val shell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GradientDrawable().apply {
-                setColor(0xFF20292E.toInt())
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0x997D9299.toInt())
-            }
+        val shell = CorrodeCard(this, GradientDrawable().apply {
+            setColor(0xFF20292E.toInt())
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), 0x997D9299.toInt())
+        }, dp(16), dp(14)).apply {
+            gravity = Gravity.TOP or Gravity.START
         }
         val header = FrameLayout(this)
         val heading = TextView(this).apply {
@@ -1312,11 +1306,7 @@ class MainActivity : Activity() {
     }
 
     private fun addWorkbenchMenuTile(target: LinearLayout, tier: Int, title: String, detail: String, action: () -> Unit) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            background = corrodeTileBackground()
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(8), dp(7)).apply {
             isClickable = true
             isFocusable = true
             setCardClickListener(this) { action() }
@@ -1342,12 +1332,9 @@ class MainActivity : Activity() {
         })
     }
 
-    // Компактная сетка для рюкзака: три почти квадратные плитки в ряд.
+    // Компактные плитки рюкзака используют общую пятиколоночную сетку.
     private fun addMenuTile(target: LinearLayout, title: String, iconName: String, detail: String, action: () -> Unit) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = corrodeTileBackground()
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(8), dp(8)).apply {
             isClickable = true; isFocusable = true; setCardClickListener(this) { action() }
         }
         val menuIcon = itemIconDrawable(iconName)
@@ -1362,11 +1349,7 @@ class MainActivity : Activity() {
     }
 
     private fun addImageMenuTile(target: LinearLayout, title: String, imageRes: Int, detail: String, action: () -> Unit) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = corrodeTileBackground()
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(8), dp(8)).apply {
             isClickable = true
             isFocusable = true
             setCardClickListener(this) { action() }
@@ -1450,11 +1433,8 @@ class MainActivity : Activity() {
             Triple("keycard_blue", "СИНЯЯ", 0xFF4D9BD8.toInt()),
             Triple("keycard_red", "КРАСНАЯ", 0xFFD95B55.toInt())
         ).forEach { (key, title, tint) ->
-            val cardTile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
+            val cardTile = CorrodeCard(this, corrodeTileBackground(), dp(5), dp(6), dp(6)).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(5), dp(6), dp(5), dp(6))
-                background = corrodeTileBackground()
                 isClickable = true
                 isFocusable = true
                 contentDescription = "Выдать $title карту"
@@ -1543,11 +1523,7 @@ class MainActivity : Activity() {
     }
 
     private fun addCompactBagTile(target: LinearLayout, title: String, iconName: String, detail: String, titleSize: Float = 11f, action: (() -> Unit)? = null) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = corrodeTileBackground()
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(4)).apply {
             if (action != null) {
                 isClickable = true
                 isFocusable = true
@@ -1579,10 +1555,10 @@ class MainActivity : Activity() {
     }
 
     private fun addBagGrid(target: LinearLayout, entries: List<Triple<String, String, String>>) {
-        entries.chunked(3).forEach { group ->
+        entries.chunked(5).forEach { group ->
             val row = tileRow()
             group.forEach { (title, icon, detail) -> addCompactBagTile(row, title, icon, detail) }
-            repeat(3 - group.size) {
+            repeat(5 - group.size) {
                 row.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 1f).apply {
                     setMargins(dp(2), dp(2), dp(2), dp(3))
                 })
@@ -1631,12 +1607,7 @@ class MainActivity : Activity() {
     }
 
     private fun addInfoTile(target: LinearLayout, title: String, iconName: String, detail: String) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = corrodeTileBackground()
-        }
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(4))
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
@@ -1660,13 +1631,8 @@ class MainActivity : Activity() {
         fullWidth: Boolean = false,
         action: () -> Unit
     ) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            // Высота увеличена отдельно от инвентаря: кнопке действия нужно место под текстом.
-            setPadding(dp(4), dp(3), dp(4), dp(4))
-            background = corrodeTileBackground()
-        }
+        // Высота карточки увеличена отдельно от инвентаря: кнопке действия нужно место под текстом.
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(3), dp(4))
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
             setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
@@ -1940,14 +1906,12 @@ class MainActivity : Activity() {
                     "hqm" -> "МВК"
                     else -> "Материал стен пока неизвестен"
                 }
-                val entry = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(10), dp(8), dp(10), dp(8))
-                    background = GradientDrawable().apply {
-                        setColor(0x553C494F)
-                        cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), 0x557F9298)
-                    }
+                val entry = CorrodeCard(this, GradientDrawable().apply {
+                    setColor(0x553C494F)
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), 0x557F9298)
+                }, dp(10), dp(8)).apply {
+                    gravity = Gravity.TOP or Gravity.START
                 }
                 entry.addView(label(target.nickname, 16f, true, 0xFFF2F5F5.toInt()))
                 entry.addView(label(material, 12f, false, 0xFFB8C7CB.toInt()))
@@ -2079,11 +2043,8 @@ class MainActivity : Activity() {
         recipes.chunked(4).forEach { group ->
             val row = tileRow()
             group.forEach { recipe ->
-                val tile = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
+                val tile = CorrodeCard(this, corrodeTileBackground(), dp(2), dp(3), dp(3)).apply {
                     gravity = Gravity.TOP
-                    setPadding(dp(2), dp(3), dp(2), dp(3))
-                    background = corrodeTileBackground()
                 }
                 val icon = itemIconDrawable(recipe.id).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
                 tile.addView(ImageView(this).apply {
@@ -2151,11 +2112,8 @@ class MainActivity : Activity() {
         detail: String,
         onCraft: (Int) -> Unit
     ) {
-        val tile = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val tile = CorrodeCard(this, corrodeTileBackground(), dp(4), dp(3), dp(4)).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(4), dp(3), dp(4), dp(4))
-            background = corrodeTileBackground()
         }
         val iconId = itemIconDrawable(iconName)
         tile.addView(ImageView(this).apply {
@@ -2342,11 +2300,8 @@ class MainActivity : Activity() {
                 addView(label("Партии: 500 или 1000 ед. · 1,8 сек. на единицу · одновременно с обычной печью", 11f, false, 0xFFB8D5D0.toInt()))
                 val furnaceGrid = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
                 fun largeFurnaceTile(title: String, iconKey: String, options: List<Triple<String, String, Int>>): View {
-                    val tile = LinearLayout(this@MainActivity).apply {
-                        orientation = LinearLayout.VERTICAL
+                    val tile = CorrodeCard(this@MainActivity, corrodeTileBackground(), dp(4), dp(5), dp(5)).apply {
                         gravity = Gravity.CENTER
-                        setPadding(dp(4), dp(5), dp(4), dp(5))
-                        background = corrodeTileBackground()
                     }
                     val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
                     tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(36)))
@@ -2395,11 +2350,8 @@ class MainActivity : Activity() {
             } else {
                 val tiles = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
                 fun furnaceTile(title: String, iconKey: String, topText: String, topMode: String, topAmount: Int, bottomText: String, bottomMode: String, bottomAmount: Int) {
-                    val tile = LinearLayout(this@MainActivity).apply {
-                        orientation = LinearLayout.VERTICAL
+                    val tile = CorrodeCard(this@MainActivity, corrodeTileBackground(), dp(3), dp(5), dp(5)).apply {
                         gravity = Gravity.CENTER
-                        setPadding(dp(3), dp(5), dp(3), dp(5))
-                        background = corrodeTileBackground()
                     }
                     val iconId = itemIconDrawable(iconKey).takeIf { it != 0 } ?: R.drawable.ic_item_placeholder
                     tile.addView(ImageView(this@MainActivity).apply { setImageResource(iconId); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(-1, dp(40)))
@@ -2456,11 +2408,8 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
             }
             fun addFurnaceMiniTile(title: String, icon: Int, detail: String, enabled: Boolean, action: () -> Unit) {
-                val tile = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
+                val tile = CorrodeCard(this, corrodeTileBackground(), dp(3), dp(6), dp(6)).apply {
                     gravity = Gravity.CENTER
-                    setPadding(dp(3), dp(6), dp(3), dp(6))
-                    background = corrodeTileBackground()
                     alpha = if (enabled) 1f else 0.42f
                     isEnabled = enabled
                     isClickable = enabled
@@ -2728,9 +2677,8 @@ class MainActivity : Activity() {
         isResource: Boolean,
         outing: Boolean
     ) {
-        val tile = FrameLayout(this).apply {
+        val tile = CorrodeCardFrame(this, corrodeTileBackground()).apply {
             setPadding(dp(4), dp(3), dp(4), dp(4))
-            background = corrodeTileBackground()
         }
         val tileContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2788,15 +2736,12 @@ class MainActivity : Activity() {
     private fun showStorageTransferPanel(item: String, name: String, available: Int, toStorage: Boolean) {
         if (available <= 0) return
         var amount = 1
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val panel = CorrodeCard(this, GradientDrawable().apply {
+            setColor(0xFF20292D.toInt())
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), 0xFFB77B3C.toInt())
+        }, dp(18), dp(16)).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = GradientDrawable().apply {
-                setColor(0xFF20292D.toInt())
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), 0xFFB77B3C.toInt())
-            }
         }
         val title = label(if (toStorage) "ПОЛОЖИТЬ НА СКЛАД" else "ЗАБРАТЬ СО СКЛАДА", 16f, true, 0xFFFFC477.toInt())
         title.gravity = Gravity.CENTER
@@ -3046,15 +2991,12 @@ class MainActivity : Activity() {
         } else {
             battleMessages.forEachIndexed { index, entry ->
                 val (title, lines) = entry
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(10), dp(9), dp(10), dp(9))
-                    background = GradientDrawable().apply {
-                        setColor(0xFF20292D.toInt())
-                        cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), 0x5577868B)
-                    }
+                val surface = GradientDrawable().apply {
+                    setColor(0xFF20292D.toInt())
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), 0x5577868B)
                 }
+                val card = CorrodeCard(this, surface, dp(10), dp(9))
                 card.addView(technicalLabel(title, 15f, true, Color.WHITE))
                 val reportText = android.text.SpannableStringBuilder()
                 lines.forEachIndexed { lineIndex, line ->
@@ -3218,15 +3160,13 @@ class MainActivity : Activity() {
         }
         entries.forEachIndexed { index, entry ->
             val (itemId, count, gained) = entry
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
+            val surface = GradientDrawable().apply {
+                setColor(0xFF20292D.toInt())
+                cornerRadius = dp(7).toFloat()
+                setStroke(dp(1), if (gained) 0xFF658F79.toInt() else 0xFF9A625B.toInt())
+            }
+            val card = CorrodeCard(this, surface, dp(2), dp(4)).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(2), dp(4), dp(2), dp(4))
-                background = GradientDrawable().apply {
-                    setColor(0xFF20292D.toInt())
-                    cornerRadius = dp(7).toFloat()
-                    setStroke(dp(1), if (gained) 0xFF658F79.toInt() else 0xFF9A625B.toInt())
-                }
             }
             val iconId = itemIconDrawable(itemId)
             card.addView(ImageView(this).apply {
@@ -3442,8 +3382,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }
         fun eventCard(imageRes: Int, title: String, timer: TextView, action: () -> Unit): FrameLayout {
-            val card = FrameLayout(this).apply {
-                background = corrodeTileBackground()
+            val card = CorrodeCardFrame(this, corrodeTileBackground()).apply {
                 clipToOutline = true
                 isClickable = true
                 isFocusable = true
