@@ -65,7 +65,7 @@ class MainActivity : Activity() {
     private var dropNoticeTimer: TextView? = null
     private var heliNotice: FrameLayout? = null
     private var heliNoticeTimer: TextView? = null
-    private var messageNotice: TextView? = null
+    private var messageNotice: ImageView? = null
     private var pushNotificationsCheckbox: android.widget.CheckBox? = null
     private val pushNotificationPermissionRequest = 7401
     private val audio by lazy { CorrodeAudioController(this) }
@@ -878,14 +878,16 @@ class MainActivity : Activity() {
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
         messageNotice = null
         if (page == "island") {
-            messageNotice = label("✉", CorrodeTypography.Size.DISPLAY, true, Color.WHITE).apply {
-                gravity = Gravity.CENTER
-                includeFontPadding = false
+            messageNotice = ImageView(this).apply {
+                setImageResource(R.drawable.messages_cassette)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(7), dp(7), dp(7), dp(7))
                 background = GradientDrawable().apply {
                     setColor(0xE620292D.toInt())
                     cornerRadius = dp(9).toFloat()
                     setStroke(dp(1), 0xCC77868B.toInt())
                 }
+                contentDescription = "Оперативные сообщения"
                 isClickable = true
                 isFocusable = true
                 setCardClickListener(this) { showBattleMessages() }
@@ -2913,7 +2915,7 @@ class MainActivity : Activity() {
 
     private fun updateBattleMessageNotice() {
         val notice = messageNotice ?: return
-        notice.text = "✉"
+        notice.setColorFilter(if (unreadBattleMessages > 0) 0xFFFF7777.toInt() else Color.WHITE, android.graphics.PorterDuff.Mode.SRC_ATOP)
         if (unreadBattleMessages > 0) {
             notice.setTextColor(0xFFFF7777.toInt())
             notice.setShadowLayer(dp(9).toFloat(), 0f, 0f, 0xFFFF3030.toInt())
