@@ -165,6 +165,9 @@ jobs:
                       stem = re.sub(r"[^a-z0-9]+", "_", stem).strip("_")
                       if not stem:
                           continue
+                      # Keep the manually supplied pixel-art storage crate; the archive copy is the old HD version.
+                      if stem == "box_wooden_large":
+                          continue
                       # Install every image from the supplied archives; do not silently discard useful icons.
                       image = Image.open(io.BytesIO(z.read(name))).convert("RGBA")
                       image.thumbnail((512, 512), Image.Resampling.LANCZOS)
