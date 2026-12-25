@@ -1,7 +1,6 @@
 package ru.oxide.offline
 
 import android.graphics.Typeface
-import android.os.Build
 import android.widget.TextView
 import androidx.core.widget.TextViewCompat
 
@@ -87,7 +86,6 @@ internal object CorrodeTypography {
         view.setTextColor(style.color)
         view.typeface = style.typeface
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, style.sizeSp)
-        view.includeFontPadding = false
 
         if (fitAvailableGeometry) {
             // AndroidX supports autosizing below API 26, including CORRODE's
