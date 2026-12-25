@@ -2681,9 +2681,8 @@ class MainActivity : Activity() {
         isResource: Boolean,
         outing: Boolean
     ) {
-        val tile = FrameLayout(this).apply {
+        val tile = CorrodeCardFrame(this, corrodeTileBackground()).apply {
             setPadding(dp(4), dp(3), dp(4), dp(4))
-            background = corrodeTileBackground()
         }
         val tileContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
