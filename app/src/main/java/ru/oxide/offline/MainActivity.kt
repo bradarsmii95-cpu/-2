@@ -1,5 +1,8 @@
 package ru.oxide.offline
 
+private val CORRODE_DISPLAY_SYMBOLS = Regex("[\\\\p{So}\\\\uFE0F\\\\u200D]")
+private val CORRODE_DISPLAY_SPACES = Regex("\\\\s{2,}")
+
 import ru.oxide.offline.platform.updater.CorrodeUpdater
 import ru.oxide.offline.platform.audio.CorrodeAudioController
 
@@ -800,7 +803,7 @@ class MainActivity : Activity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL or Gravity.START
                     if (iconName != null) {
-                        val iconId = CorrodeDrawableRegistry.id(iconName.removePrefix("icon_"))
+                        val iconId = CorrodeDrawableRegistry.id(iconName)
                         if (iconId != 0) {
                             addView(cardIcon(iconId, iconDescription), LinearLayout.LayoutParams(dp(22), dp(22)).apply {
                                 rightMargin = dp(6)
@@ -2908,10 +2911,12 @@ class MainActivity : Activity() {
     }
 
     private fun itemIconDrawable(id: String): Int {
-        val candidates = listOfNotNull(itemIcons[id], id).distinct()
-        return candidates.asSequence()
-            .map { CorrodeDrawableRegistry.id("icon_" + it) }
-            .firstOrNull { it != 0 } ?: 0
+        val mapped = itemIcons[id]
+        if (mapped != null) {
+            val mappedId = CorrodeDrawableRegistry.id("icon_$mapped")
+            if (mappedId != 0) return mappedId
+        }
+        return CorrodeDrawableRegistry.id("icon_$id")
     }
 
     private val battleMessages = mutableListOf<Pair<String, List<String>>>()
