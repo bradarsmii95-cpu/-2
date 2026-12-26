@@ -72,12 +72,12 @@ val prepareCorrodeUiAssets by tasks.registering {
     group = "corrode"
     description = "Prepares normalized UI image resources using the JDK before Android packaging."
     val sourceFolders = listOf(
-        file("app/src/main/assets/item_icons"),
-        file("app/src/main/assets/armor_icons")
+        file("src/main/assets/item_icons"),
+        file("src/main/assets/armor_icons")
     )
-    val gasMask = file("app/src/main/assets/gas_mask.png")
+    val gasMask = file("src/main/assets/gas_mask.png")
     inputs.files(sourceFolders.filter { it.exists() }.flatMap { it.walkTopDown().filter(File::isFile).toList() })
-    inputs.file(gasMask).optional()
+    if (gasMask.exists()) inputs.file(gasMask)
     outputs.dir(corrodeUiGeneratedRoot)
 
     doLast {
