@@ -139,7 +139,7 @@ jobs:
           test -s app/src/main/res/drawable-nodpi/home_iron.jpg
           test -s app/src/main/res/drawable-nodpi/home_mwk.jpg
       - name: Prepare all CORRODE artwork with Kotlin and JDK
-        run: ./gradlew --no-daemon :app:prepareCorrodeUiAssets
+        run: gradle --no-daemon :app:prepareCorrodeUiAssets
       - name: Validate release signing secrets
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64 secret" && exit 1)
