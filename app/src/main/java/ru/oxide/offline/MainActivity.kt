@@ -1030,9 +1030,10 @@ class MainActivity : Activity() {
         val host = activityRoot ?: FrameLayout(this).also { container ->
             container.setBackgroundColor(Color.BLACK)
             activityRoot = container
-            snowOverlay = SnowOverlay(this)
+            val snowfall = SnowOverlay(this)
+            snowOverlay = snowfall
             setContentView(container)
-            container.addView(snowOverlay, FrameLayout.LayoutParams(-1, -1))
+            container.addView(snowfall, FrameLayout.LayoutParams(-1, -1))
         }
         previousScreen?.let { host.removeView(it) }
         host.addView(screen, 0, FrameLayout.LayoutParams(-1, -1))
