@@ -2973,8 +2973,8 @@ class MainActivity : Activity() {
 
     private fun updateBattleMessageNotice() {
         val notice = messageNotice ?: return
-        // Не тонируем саму кассету: сохраняем исходные цвета изображения.
-        (notice.background as? GradientDrawable)?.setStroke(
+        // Обводка принадлежит внешней кнопке, а сама кассета сохраняет исходные цвета.
+        ((notice.parent as? View)?.background as? GradientDrawable)?.setStroke(
             dp(1),
             if (unreadBattleMessages > 0) 0xFFFF7777.toInt() else 0xCC77868B.toInt()
         )
