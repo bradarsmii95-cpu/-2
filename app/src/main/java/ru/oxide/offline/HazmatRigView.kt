@@ -31,8 +31,10 @@ class HazmatRigView(
 ) : View(context) {
     private val sprite: Bitmap? = run {
         val name = if (skin == "blue") "combatant_01_side" else "combatant_02_side"
-        val id = resources.getIdentifier(name, "drawable", context.packageName)
-        if (id == 0) null else BitmapFactory.decodeResource(resources, id)
+        val id = CorrodeDrawableRegistry.id(name)
+        if (id == 0) null else synchronized(spriteCache) {
+            spriteCache[id] ?: BitmapFactory.decodeResource(resources, id)?.also { spriteCache[id] = it }
+        }
     }
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val limbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -307,6 +309,11 @@ class HazmatRigView(
             }
             start()
         }
+    }
+
+    companion object {
+        // The two combatant plates are decoded once and reused by every battle view.
+        private val spriteCache = mutableMapOf<Int, Bitmap>()
     }
 
     private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
