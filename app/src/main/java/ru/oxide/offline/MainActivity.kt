@@ -2821,7 +2821,7 @@ class MainActivity : Activity() {
         host.addView(feed, FrameLayout.LayoutParams(-2, -2, gravity).apply {
             setMargins(dp(10), 0, dp(10), 0)
         })
-        feed.translationY = dp(78).toFloat()
+        feed.translationY = dp(46).toFloat()
 
         // Animate the already-built fixed template once, regardless of item count.
         feed.animate()
