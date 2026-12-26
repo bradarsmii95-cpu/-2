@@ -700,7 +700,7 @@ class MainActivity : Activity() {
             setCardClickListener(this) { action() }
         }
         target.addView(control, FrameLayout.LayoutParams(dp(44), dp(44), gravity).apply {
-            this.rightMargin = rightMargin
+            setMargins(0, 0, rightMargin, 0)
         })
     }
 
