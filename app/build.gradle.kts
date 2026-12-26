@@ -1,3 +1,8 @@
+import java.awt.AlphaComposite
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -63,28 +68,97 @@ kotlin {
     }
 }
 
-val prepareCorrodeUiAssets by tasks.registering(Exec::class) {
+val prepareCorrodeUiAssets by tasks.registering {
     group = "corrode"
-    description = "Prepares deterministic, normalized UI image resources before Android packaging."
-    inputs.dir("app/src/main/assets/item_icons")
-    inputs.dir("app/src/main/assets/armor_icons")
-    inputs.file("app/src/main/assets/gas_mask.png")
-    inputs.file("scripts/prepare_ui_assets.py")
-    outputs.dir(corrodeUiGeneratedRoot)
-    commandLine(
-        "python3",
-        rootProject.file("scripts/prepare_ui_assets.py").absolutePath,
-        "--output",
-        corrodeUiGeneratedRoot.get().asFile.absolutePath
+    description = "Prepares normalized UI image resources using the JDK before Android packaging."
+    val sourceFolders = listOf(
+        file("app/src/main/assets/item_icons"),
+        file("app/src/main/assets/armor_icons")
     )
+    val gasMask = file("app/src/main/assets/gas_mask.png")
+    inputs.files(sourceFolders.filter { it.exists() }.flatMap { it.walkTopDown().filter(File::isFile).toList() })
+    inputs.file(gasMask).optional()
+    outputs.dir(corrodeUiGeneratedRoot)
+
+    doLast {
+        val outputRoot = corrodeUiGeneratedRoot.get().asFile
+        outputRoot.deleteRecursively()
+        val drawable = File(outputRoot, "res/drawable-nodpi").apply { mkdirs() }
+        val candidates = mutableListOf<Pair<String, File>>()
+        sourceFolders.forEach { folder ->
+            if (folder.exists()) {
+                val group = if (folder.name == "item_icons") "item" else "armor"
+                folder.walkTopDown().filter { it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg", "bmp", "gif") }
+                    .forEach { candidates += group to it }
+            }
+        }
+        if (gasMask.isFile) candidates += "armor" to gasMask
+        check(candidates.isNotEmpty()) { "No CORRODE source icons found; refusing empty prepared resources." }
+
+        val usedNames = mutableSetOf<String>()
+        val manifest = mutableListOf<String>()
+        candidates.sortedBy { it.second.path }.forEach { (group, source) ->
+            val input = ImageIO.read(source) ?: error("Unsupported or unreadable image: $source")
+            val bounds = input.getRGB(0, 0, input.width, input.height, null, 0, input.width)
+            var minX = input.width
+            var minY = input.height
+            var maxX = -1
+            var maxY = -1
+            for (y in 0 until input.height) for (x in 0 until input.width) {
+                if ((bounds[y * input.width + x] ushr 24) != 0) {
+                    minX = minOf(minX, x); minY = minOf(minY, y)
+                    maxX = maxOf(maxX, x); maxY = maxOf(maxY, y)
+                }
+            }
+            check(maxX >= minX && maxY >= minY) { "Image has no visible pixels: $source" }
+            val cropped = input.getSubimage(minX, minY, maxX - minX + 1, maxY - minY + 1)
+            val scale = minOf(448.0 / cropped.width, 448.0 / cropped.height, 1.0)
+            val width = maxOf(1, (cropped.width * scale).toInt())
+            val height = maxOf(1, (cropped.height * scale).toInt())
+            val prepared = BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB)
+            val graphics = prepared.createGraphics()
+            graphics.composite = AlphaComposite.Src
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+            graphics.drawImage(cropped, (512 - width) / 2, (512 - height) / 2, width, height, null)
+            graphics.dispose()
+
+            val safeStem = source.nameWithoutExtension.lowercase().replace(Regex("[^a-z0-9_]+"), "_").trim('_')
+            val name = "corrode_prepared_${group}_${safeStem}.png"
+            check(usedNames.add(name)) { "Duplicate prepared resource name: $name" }
+            check(ImageIO.write(prepared, "png", File(drawable, name))) { "JDK PNG writer unavailable" }
+            manifest += "${source.relativeTo(projectDir).invariantSeparatorsPath} -> $name"
+        }
+        File(outputRoot, "corrode_ui_manifest.txt").writeText(manifest.joinToString("\n") + "\n")
+        logger.lifecycle("Prepared ${manifest.size} CORRODE UI images with JDK ImageIO.")
+    }
 }
 
-val verifyCorrodeUiArchitecture by tasks.registering(Exec::class) {
+val verifyCorrodeUiArchitecture by tasks.registering {
     group = "verification"
-    description = "Rejects runtime layout-fitting callbacks in CORRODE source."
-    inputs.dir("app/src/main/java")
-    inputs.file("scripts/check_ui_runtime_fitting.py")
-    commandLine("python3", rootProject.file("scripts/check_ui_runtime_fitting.py").absolutePath)
+    description = "Rejects post-layout visual fitting callbacks in Kotlin source."
+    val kotlinSources = fileTree("app/src/main/java") { include("**/*.kt") }
+    inputs.files(kotlinSources)
+    doLast {
+        val forbidden = listOf(
+            Regex("\\baddOnLayoutChangeListener\\s*\\("),
+            Regex("\\bOnLayoutChangeListener\\b"),
+            Regex("\\baddOnGlobalLayoutListener\\s*\\("),
+            Regex("\\bOnGlobalLayoutListener\\b"),
+            Regex("\\bdoOnLayout\\s*\\("),
+            Regex("\\bdoOnNextLayout\\s*\\(")
+        )
+        val violations = mutableListOf<String>()
+        kotlinSources.files.forEach { source ->
+            source.readLines().forEachIndexed { index, line ->
+                if (forbidden.any { it.containsMatchIn(line) }) {
+                    violations += "${source.relativeTo(projectDir).invariantSeparatorsPath}:${index + 1}: forbidden post-layout fitting API"
+                }
+            }
+        }
+        check(violations.isEmpty()) { violations.joinToString("\n") }
+        logger.lifecycle("CORRODE runtime fitting guard passed.")
+    }
 }
 
 tasks.named("preBuild").configure {

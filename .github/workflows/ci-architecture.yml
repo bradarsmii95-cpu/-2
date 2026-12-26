@@ -5,7 +5,6 @@ on:
     branches: [push-infrastructure]
     paths:
       - "app/**"
-      - "scripts/**"
       - "*.gradle.kts"
       - "gradle.properties"
       - "CORRODE_UI_RULES.md"
@@ -14,7 +13,6 @@ on:
     branches: [push-infrastructure]
     paths:
       - "app/**"
-      - "scripts/**"
       - "*.gradle.kts"
       - "gradle.properties"
       - "CORRODE_UI_RULES.md"
@@ -60,9 +58,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Install image preparation dependency
-        run: python -m pip install --quiet Pillow
-      - name: Prepare and validate CORRODE UI before compilation
+      - name: Prepare and validate CORRODE UI with Gradle and Kotlin/JDK
         run: gradle --no-daemon prepareCorrodeUiAssets verifyCorrodeUiArchitecture
       - name: Compile Kotlin release sources without producing an APK
         run: gradle --no-daemon --stacktrace testDebugUnitTest compileReleaseKotlin compileDebugAndroidTestKotlin
