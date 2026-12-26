@@ -63,6 +63,7 @@ android {
 }
 
 kotlin {
+    sourceSets.getByName("main").kotlin.srcDir(layout.buildDirectory.dir("generated/source/corrodeDrawableRegistry/main/kotlin"))
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
@@ -134,6 +135,50 @@ val prepareCorrodeUiAssets by tasks.registering {
     }
 }
 
+val corrodeDrawableRegistryDir = layout.buildDirectory.dir("generated/source/corrodeDrawableRegistry/main/kotlin")
+
+// Build-time registry: every drawable name is resolved to R.drawable before APK packaging.
+// Runtime screens use integer resource IDs directly; they never search the Android resource table.
+val generateCorrodeDrawableRegistry by tasks.registering {
+    group = "corrode"
+    description = "Generates a compile-time registry for all packaged drawable resources."
+    val sourceRes = file("src/main/res")
+    val generatedRes = corrodeUiGeneratedRes.get().asFile
+    inputs.files(fileTree(sourceRes) { include("drawable*/**/*") })
+    inputs.files(fileTree(generatedRes) { include("drawable*/**/*") })
+    outputs.dir(corrodeDrawableRegistryDir)
+    dependsOn(prepareCorrodeUiAssets)
+
+    doLast {
+        val names = (listOf(sourceRes, generatedRes))
+            .filter { it.exists() }
+            .flatMap { root ->
+                root.walkTopDown().filter { file ->
+                    file.isFile && file.parentFile.name.startsWith("drawable")
+                }.map { file ->
+                    val rawName = if (file.name.endsWith(".9.png")) file.name.removeSuffix(".9.png")
+                        else file.nameWithoutExtension
+                    rawName
+                }.toList()
+            }
+            .filter { it.matches(Regex("[a-z][a-z0-9_]*")) }
+            .distinct()
+            .sorted()
+        check(names.isNotEmpty()) { "No drawable resources found for the CORRODE registry." }
+        val output = corrodeDrawableRegistryDir.get().file("ru/oxide/offline/CorrodeDrawableRegistry.kt").asFile
+        output.parentFile.mkdirs()
+        val entries = names.joinToString(",\n") { name -> "        \\"$name\\" to R.drawable.$name" }
+        output.writeText(
+            "package ru.oxide.offline\\n\\n" +
+            "internal object CorrodeDrawableRegistry {\\n" +
+            "    private val ids: Map<String, Int> = mapOf(\\n$entries\\n    )\\n" +
+            "    fun id(name: String): Int = ids[name] ?: 0\\n" +
+            "}\\n"
+        )
+        logger.lifecycle("Generated compile-time drawable registry: ${names.size} resources.")
+    }
+}
+
 val verifyCorrodeUiArchitecture by tasks.registering {
     group = "verification"
     description = "Rejects post-layout visual fitting callbacks in Kotlin source."
@@ -146,7 +191,8 @@ val verifyCorrodeUiArchitecture by tasks.registering {
             Regex("\\baddOnGlobalLayoutListener\\s*\\("),
             Regex("\\bOnGlobalLayoutListener\\b"),
             Regex("\\bdoOnLayout\\s*\\("),
-            Regex("\\bdoOnNextLayout\\s*\\(")
+            Regex("\\bdoOnNextLayout\\s*\\("),
+            Regex("\\bgetIdentifier\\s*\\(")
         )
         val violations = mutableListOf<String>()
         kotlinSources.files.forEach { source ->
@@ -162,7 +208,7 @@ val verifyCorrodeUiArchitecture by tasks.registering {
 }
 
 tasks.named("preBuild").configure {
-    dependsOn(prepareCorrodeUiAssets, verifyCorrodeUiArchitecture)
+    dependsOn(prepareCorrodeUiAssets, generateCorrodeDrawableRegistry, verifyCorrodeUiArchitecture)
 }
 
 dependencies {
