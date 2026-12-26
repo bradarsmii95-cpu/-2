@@ -889,16 +889,12 @@ class MainActivity : Activity() {
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
         messageNotice = null
         if (page == "island") {
-            messageNotice = ImageView(this).apply {
-                setImageResource(R.drawable.messages_cassette)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(2), dp(2), dp(2), dp(2))
+            messageNotice = cardIcon(R.drawable.messages_cassette, "Оперативные сообщения").apply {
                 background = GradientDrawable().apply {
                     setColor(0xE620292D.toInt())
                     cornerRadius = dp(9).toFloat()
                     setStroke(dp(1), 0xCC77868B.toInt())
                 }
-                contentDescription = "Оперативные сообщения"
                 isClickable = true
                 isFocusable = true
                 setCardClickListener(this) { showBattleMessages() }
@@ -929,11 +925,7 @@ class MainActivity : Activity() {
                 setCardClickListener(this) { action() }
                 setPadding(dp(4), dp(4), dp(8), dp(4))
             }
-            notice.addView(ImageView(this).apply {
-                setImageResource(imageRes)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                contentDescription = title
-            }, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START or Gravity.CENTER_VERTICAL))
+            notice.addView(cardIcon(imageRes, title), FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START or Gravity.CENTER_VERTICAL))
             val textBox = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
