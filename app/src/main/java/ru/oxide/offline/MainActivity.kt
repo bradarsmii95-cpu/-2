@@ -568,21 +568,21 @@ class MainActivity : Activity() {
             private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                 alpha = opacity
             }
+            // Reuse draw geometry: this drawable can be redrawn many times during scrolling.
+            private val destination = android.graphics.RectF()
+            private val clip = android.graphics.Path()
 
             override fun draw(canvas: Canvas) {
                 val rect = getBounds()
                 if (rect.width() <= 0 || rect.height() <= 0 || bitmap.isRecycled) return
-                // Исходник 2048×2048 уменьшается до размера поверхности при отрисовке.
-                // Для квадратных иконок пропорции сохраняются, отдельные копии под размеры не нужны.
-                val destination = android.graphics.RectF(rect)
-                val clip = android.graphics.Path().apply {
-                    addRoundRect(
-                        android.graphics.RectF(rect),
-                        dp(13).toFloat(),
-                        dp(13).toFloat(),
-                        android.graphics.Path.Direction.CW
-                    )
-                }
+                destination.set(rect)
+                clip.reset()
+                clip.addRoundRect(
+                    destination,
+                    dp(13).toFloat(),
+                    dp(13).toFloat(),
+                    android.graphics.Path.Direction.CW
+                )
                 val save = canvas.save()
                 canvas.clipPath(clip)
                 canvas.drawBitmap(bitmap, null, destination, paint)
