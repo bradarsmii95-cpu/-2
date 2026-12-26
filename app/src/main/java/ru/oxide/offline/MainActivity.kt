@@ -266,7 +266,7 @@ class MainActivity : Activity() {
         introPrepared = false
         val errorScreen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+            setGravity(Gravity.CENTER)
             setPadding(dp(28), dp(28), dp(28), dp(28))
             setBackgroundColor(Color.BLACK)
             addView(TextView(this@MainActivity).apply {
