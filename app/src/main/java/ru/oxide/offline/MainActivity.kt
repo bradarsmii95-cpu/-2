@@ -813,34 +813,28 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, dp(12), 0)
         }
         // Используем обычный TextView вместо системной Button: никаких скрытых min-height/insets.
+        val installedReleaseVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
         val updateButton = TextView(this).apply {
-            text = "↻ Обновить"
+            text = "↻ Обновить\\nv$installedReleaseVersion"
             textSize = CorrodeTypography.Size.COMPACT
             typeface = primaryUiTypeface
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             includeFontPadding = false
-            isSingleLine = true
-            setPadding(dp(6), 0, dp(6), 0)
+            isSingleLine = false
+            maxLines = 2
+            setLineSpacing(0f, 0.9f)
+            setPadding(dp(6), dp(2), dp(6), dp(2))
             background = GradientDrawable().apply {
                 cornerRadius = dp(6).toFloat()
                 setColor(Color.TRANSPARENT)
                 setStroke(dp(1), 0xCC9AA8AD.toInt())
             }
             alpha = 0.85f
+            contentDescription = "Обновить. Установленная версия CORRODE: $installedReleaseVersion"
             setCardClickListener(this) { checkForUpdates() }
         }
-        updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(108), dp(25)))
-        val installedReleaseVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
-        updateRow.addView(TextView(this).apply {
-            text = "v$installedReleaseVersion"
-            textSize = CorrodeTypography.Size.COMPACT
-            setTextColor(0xFFB8D5D0.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 0)
-            alpha = 0.85f
-            contentDescription = "Установленная версия CORRODE: $installedReleaseVersion"
-        }, LinearLayout.LayoutParams(dp(108), dp(14)))
+        updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(108), dp(36)))
         if (page == "island") {
             // Компактная кнопка и номер версии остаются внутри отступов карточки HUD.
             header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(40)))
