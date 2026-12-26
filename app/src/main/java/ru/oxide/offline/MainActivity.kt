@@ -63,6 +63,8 @@ class MainActivity : Activity() {
     private var updateStatus: TextView? = null
     private val updater by lazy { CorrodeUpdater(this, ::setUpdateStatus) }
     private var screenOverlay: FrameLayout? = null
+    private var activityRoot: FrameLayout? = null
+    private var snowOverlay: SnowOverlay? = null
     private val pendingScreenEffects = mutableListOf<() -> Unit>()
     private var dropNotice: FrameLayout? = null
     private var dropNoticeTimer: TextView? = null
@@ -950,7 +952,6 @@ class MainActivity : Activity() {
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(62)))
         val screen = SwipeFrameLayout(this) { direction -> switchPageBySwipe(direction) }
         screen.addView(root, FrameLayout.LayoutParams(-1, -1))
-        screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
         messageNotice = null
         if (page == "island") {
             // Отдельная кнопка фиксированного размера; 5% относится к полю самой картинки, не к кнопке.
@@ -1025,12 +1026,22 @@ class MainActivity : Activity() {
                 topMargin = dp(66); rightMargin = dp(10)
             })
         }
+        val previousScreen = screenOverlay
+        val host = activityRoot ?: FrameLayout(this).also { container ->
+            container.setBackgroundColor(Color.BLACK)
+            activityRoot = container
+            snowOverlay = SnowOverlay(this)
+            setContentView(container)
+            container.addView(snowOverlay, FrameLayout.LayoutParams(-1, -1))
+        }
+        previousScreen?.let { host.removeView(it) }
+        host.addView(screen, 0, FrameLayout.LayoutParams(-1, -1))
+        snowOverlay?.bringToFront()
         screenOverlay = screen
         if (dropNotice != null && !timerScheduled) {
             timerScheduled = true
             timerHandler.postDelayed(timerTick, 1000L)
         }
-        setContentView(screen)
         scroll.post { scroll.scrollTo(0, previousScrollY.coerceAtMost(content.height - scroll.height).coerceAtLeast(0)) }
 
         when (page) {
