@@ -2915,7 +2915,11 @@ class MainActivity : Activity() {
 
     private fun updateBattleMessageNotice() {
         val notice = messageNotice ?: return
-        notice.setColorFilter(if (unreadBattleMessages > 0) 0xFFFF7777.toInt() else Color.WHITE, android.graphics.PorterDuff.Mode.SRC_ATOP)
+        // Не тонируем саму кассету: сохраняем исходные цвета изображения.
+        (notice.background as? GradientDrawable)?.setStroke(
+            dp(1),
+            if (unreadBattleMessages > 0) 0xFFFF7777.toInt() else 0xCC77868B.toInt()
+        )
     }
 
     private fun showBattleMessages() {
