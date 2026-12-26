@@ -273,7 +273,7 @@ class MainActivity : Activity() {
                 text = "НЕ УДАЛОСЬ ВОСПРОИЗВЕСТИ ЗАСТАВКУ\\n\\nКод ошибки: $what / $extra"
                 setTextColor(Color.WHITE)
                 textSize = CorrodeTypography.Size.TITLE
-                gravity = Gravity.CENTER
+                setGravity(Gravity.CENTER)
             }, LinearLayout.LayoutParams(-1, -2))
             addView(Button(this@MainActivity).apply {
                 text = "ПРОДОЛЖИТЬ В ИГРУ"
