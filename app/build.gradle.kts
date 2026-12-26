@@ -152,7 +152,12 @@ val prepareCorrodeUiAssets by tasks.registering {
         file("src/main/assets/armor_icons")
     )
     val gasMask = file("src/main/assets/gas_mask.png")
+    val iconArchives = listOf("Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip", "шмот.zip")
+        .map { rootProject.file(it) }
+    val hazmatSources = fileTree(rootProject.file("assets/characters/hazmat")) { include("*.png") }
     inputs.files(sourceFolders.filter { it.exists() }.flatMap { it.walkTopDown().filter(File::isFile).toList() })
+    inputs.files(iconArchives)
+    inputs.files(hazmatSources)
     if (gasMask.exists()) inputs.file(gasMask)
     outputs.dir(corrodeUiGeneratedRoot)
 
@@ -217,9 +222,8 @@ val prepareCorrodeUiAssets by tasks.registering {
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
-                    if (entry.isDirectory || !entry.name.lowercase().endsWith(
-                            listOf(".png", ".jpg", ".jpeg", ".webp").any { entry.name.lowercase().endsWith(it) }.let { if (it) entry.name.substringAfterLast('.', "").lowercase().let { ext -> ".$ext" } else "" }
-                        )) continue
+                    val lowerEntryName = entry.name.lowercase()
+                    if (entry.isDirectory || !listOf(".png", ".jpg", ".jpeg", ".webp").any { lowerEntryName.endsWith(it) }) continue
                     val rawStem = File(entry.name).nameWithoutExtension.lowercase()
                     val stem = rawStem.replace(Regex("[^a-z0-9]+"), "_").trim('_')
                     if (stem.isBlank() || stem == "box_wooden_large") continue
