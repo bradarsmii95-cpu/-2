@@ -205,6 +205,29 @@ class MainActivity : Activity() {
         val videoFrame = FullscreenVideoFrame(this).apply {
             addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         }
+        // Кнопка пропуска располагается поверх заставки и закрывает только интро.
+        val skipIntroButton = TextView(this).apply {
+            text = "ПРОПУСТИТЬ"
+            textSize = CorrodeTypography.Size.COMPACT
+            typeface = primaryUiTypeface
+            setTextColor(Color.WHITE)
+            setGravity(Gravity.CENTER)
+            includeFontPadding = false
+            setPadding(dp(12), 0, dp(12), 0)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(7).toFloat()
+                setColor(0xCC182126.toInt())
+                setStroke(dp(1), 0xCC9AA8AD.toInt())
+            }
+            elevation = dp(20).toFloat()
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { finishIntroVideo() }
+        }
+        videoFrame.addView(skipIntroButton, FrameLayout.LayoutParams(dp(112), dp(36), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(22)
+            rightMargin = dp(18)
+        })
 
         val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         introDialog = dialog
@@ -786,19 +809,28 @@ class MainActivity : Activity() {
         }
         val updateRow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setPadding(dp(12), 0, dp(12), 0)
         }
-        val updateButton = button("↻ Обновить", transparent = true) { checkForUpdates() }.apply {
-            textSize = CorrodeTypography.Size.BODY
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = 0
-            minimumHeight = 0
-            setPadding(dp(8), 0, dp(8), 0)
+        // Используем обычный TextView вместо системной Button: никаких скрытых min-height/insets.
+        val updateButton = TextView(this).apply {
+            text = "↻ Обновить"
+            textSize = CorrodeTypography.Size.COMPACT
+            typeface = primaryUiTypeface
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
             isSingleLine = true
-            alpha = 0.8f
+            setPadding(dp(6), 0, dp(6), 0)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(6).toFloat()
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(1), 0xCC9AA8AD.toInt())
+            }
+            alpha = 0.85f
+            setCardClickListener(this) { checkForUpdates() }
         }
-        updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(124), dp(24)))
+        updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(108), dp(25)))
         val installedReleaseVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
         updateRow.addView(TextView(this).apply {
             text = "v$installedReleaseVersion"
@@ -808,9 +840,9 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 0)
             alpha = 0.85f
             contentDescription = "Установленная версия CORRODE: $installedReleaseVersion"
-        }, LinearLayout.LayoutParams(dp(124), dp(14)))
+        }, LinearLayout.LayoutParams(dp(108), dp(14)))
         if (page == "island") {
-            // Версия установлена постоянно под кнопкой обновления, без открытия проверки.
+            // Компактная кнопка и номер версии остаются внутри отступов карточки HUD.
             header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(40)))
         } else if (page == "craft") {
             // Workbench tiers are listed vertically, matching the Base HUD text scale.
@@ -899,7 +931,8 @@ class MainActivity : Activity() {
         screen.addView(SnowOverlay(this), FrameLayout.LayoutParams(-1, -1))
         messageNotice = null
         if (page == "island") {
-            messageNotice = cardIcon(R.drawable.messages_cassette, "Оперативные сообщения").apply {
+            // Отдельная кнопка фиксированного размера; 5% относится к полю самой картинки, не к кнопке.
+            val cassetteButton = FrameLayout(this).apply {
                 background = GradientDrawable().apply {
                     setColor(0xE620292D.toInt())
                     cornerRadius = dp(9).toFloat()
@@ -907,11 +940,18 @@ class MainActivity : Activity() {
                 }
                 isClickable = true
                 isFocusable = true
+                contentDescription = "Оперативные сообщения"
                 setCardClickListener(this) { showBattleMessages() }
             }
+            messageNotice = ImageView(this).apply {
+                setImageResource(R.drawable.messages_cassette)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Кассета оперативных сообщений"
+                setBackgroundColor(Color.TRANSPARENT)
+            }
+            cassetteButton.addView(messageNotice, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
             updateBattleMessageNotice()
-            // Компактная кнопка сообщений в левом верхнем углу хаба.
-            screen.addView(messageNotice, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.LEFT).apply {
+            screen.addView(cassetteButton, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.LEFT).apply {
                 leftMargin = dp(16)
                 topMargin = dp(14)
             })
