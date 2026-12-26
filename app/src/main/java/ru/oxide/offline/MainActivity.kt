@@ -486,7 +486,7 @@ class MainActivity : Activity() {
             "hqm" -> "home_mwk"
             else -> "home_straw"
         }
-        val resourceId = resources.getIdentifier(resourceName, "drawable", packageName)
+        val resourceId = CorrodeDrawableRegistry.id(resourceName)
         if (resourceId == 0) return null
         return loadBackground(resourceId, 150)
     }
@@ -599,16 +599,22 @@ class MainActivity : Activity() {
     private fun corrodeTileBackground(idleOpacity: Int = 175, selectedOpacity: Int = 190): android.graphics.drawable.Drawable {
         val adaptiveTexture = object : android.graphics.drawable.Drawable() {
             private var selected = false
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            private val destination = android.graphics.RectF()
+            private val clipPath = android.graphics.Path()
 
             override fun draw(canvas: Canvas) {
                 val rect = getBounds()
                 if (rect.width() <= 0 || rect.height() <= 0) return
-                val bitmap = corrodeTileTexture(selected)
-                if (bitmap != null) {
-                    val layer = tileTextureDrawable(bitmap, if (selected) selectedOpacity else idleOpacity)
-                    layer.bounds = rect
-                    layer.draw(canvas)
-                }
+                val bitmap = corrodeTileTexture(selected) ?: return
+                destination.set(rect)
+                clipPath.reset()
+                clipPath.addRoundRect(destination, dp(11).toFloat(), dp(11).toFloat(), android.graphics.Path.Direction.CW)
+                paint.alpha = if (selected) selectedOpacity else idleOpacity
+                val save = canvas.save()
+                canvas.clipPath(clipPath)
+                canvas.drawBitmap(bitmap, null, destination, paint)
+                canvas.restoreToCount(save)
             }
 
             override fun onStateChange(state: IntArray): Boolean {
@@ -622,8 +628,8 @@ class MainActivity : Activity() {
             }
 
             override fun isStateful(): Boolean = true
-            override fun setAlpha(alpha: Int) {}
-            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+            override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
             @Deprecated("Deprecated in Java")
             override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
         }
@@ -794,7 +800,7 @@ class MainActivity : Activity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL or Gravity.START
                     if (iconName != null) {
-                        val iconId = resources.getIdentifier(iconName, "drawable", packageName)
+                        val iconId = CorrodeDrawableRegistry.id(iconName.removePrefix("icon_"))
                         if (iconId != 0) {
                             addView(cardIcon(iconId, iconDescription), LinearLayout.LayoutParams(dp(22), dp(22)).apply {
                                 rightMargin = dp(6)
@@ -1350,7 +1356,7 @@ class MainActivity : Activity() {
             "workbench_t${level}_icon"
         )
         return candidates.asSequence()
-            .map { resources.getIdentifier("icon_" + it, "drawable", packageName) }
+            .map { CorrodeDrawableRegistry.id("icon_" + it) }
             .firstOrNull { it != 0 } ?: 0
     }
 
@@ -1361,7 +1367,7 @@ class MainActivity : Activity() {
             "hqm" -> "door_double_hinged_toptier"
             else -> "door_double_hinged_wood"
         }
-        return resources.getIdentifier("icon_" + doorName, "drawable", packageName)
+        return CorrodeDrawableRegistry.id("icon_" + doorName)
     }
 
     private fun addWorkbenchMenuTile(target: LinearLayout, tier: Int, title: String, detail: String, action: () -> Unit) {
@@ -2904,7 +2910,7 @@ class MainActivity : Activity() {
     private fun itemIconDrawable(id: String): Int {
         val candidates = listOfNotNull(itemIcons[id], id).distinct()
         return candidates.asSequence()
-            .map { resources.getIdentifier("icon_" + it, "drawable", packageName) }
+            .map { CorrodeDrawableRegistry.id("icon_" + it) }
             .firstOrNull { it != 0 } ?: 0
     }
 
