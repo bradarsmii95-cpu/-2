@@ -2755,50 +2755,64 @@ class MainActivity : Activity() {
 
     private fun showStorageMoveAnimation(items: Map<String, Int>, fromStorage: Boolean) {
         val host = screenOverlay ?: return
-        // Both player-initiated transfer directions use the same positive green accent.
+        val visibleItems = items.filterValues { it > 0 }.entries.toList()
+        if (visibleItems.isEmpty()) return
+
+        // Fixed animation template: fixed row/icon dimensions and one container animation.
+        // Avoid per-item layout animation and cardIcon's dynamic layout listener here.
         val accent = 0xFF72D58A.toInt()
         val textColor = 0xFFD8FFE0.toInt()
-
         val feed = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(7), dp(4), dp(7), dp(4))
-            alpha = 1f
+            alpha = 0f
+            translationY = -dp(32).toFloat()
         }
 
-        items.filterValues { it > 0 }.entries.forEachIndexed { index, (id, count) ->
+        visibleItems.forEach { (id, count) ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(7), dp(4), dp(9), dp(4))
+                setPadding(dp(7), 0, dp(9), 0)
                 background = GradientDrawable().apply {
                     setColor(0xDD20292D.toInt())
                     cornerRadius = dp(10).toFloat()
                     setStroke(dp(2), accent)
                 }
-                alpha = 0f
-                translationY = -dp(110).toFloat()
             }
             val iconId = itemIconDrawable(id)
-            row.addView(cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, itemNames[id] ?: id), LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(5) })
+            val icon = ImageView(this).apply {
+                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(1), dp(1), dp(1), dp(1))
+                contentDescription = itemNames[id] ?: id
+            }
+            row.addView(icon, LinearLayout.LayoutParams(dp(24), dp(24)).apply {
+                rightMargin = dp(6)
+            })
             row.addView(label("${itemNames[id] ?: id}  ×$count", CorrodeTypography.Size.COMPACT, true, textColor).apply {
                 maxLines = 1
-            })
-            feed.addView(row, LinearLayout.LayoutParams(-2, -2).apply {
+            }, LinearLayout.LayoutParams(-2, dp(40)))
+            feed.addView(row, LinearLayout.LayoutParams(-2, dp(44)).apply {
                 setMargins(0, dp(2), 0, dp(2))
             })
         }
 
-        // The destination sits below the falling resource, so the resource visually
-        // arrives at the backpack/storage instead of passing through it.
         val destinationIcon = if (fromStorage) {
             R.drawable.icon_largebackpack
         } else {
             itemIconDrawable("box_wooden_large")
         }
         if (destinationIcon != 0) {
-            feed.addView(cardIcon(destinationIcon, if (fromStorage) "Рюкзак" else "Склад"), LinearLayout.LayoutParams(dp(64), dp(64)).apply {
-                topMargin = dp(10)
+            val destination = ImageView(this).apply {
+                setImageResource(destinationIcon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                contentDescription = if (fromStorage) "Рюкзак" else "Склад"
+            }
+            feed.addView(destination, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
+                topMargin = dp(8)
             })
         }
 
@@ -2807,31 +2821,24 @@ class MainActivity : Activity() {
         host.addView(feed, FrameLayout.LayoutParams(-2, -2, gravity).apply {
             setMargins(dp(10), 0, dp(10), 0)
         })
-        // Slightly lower the complete animation while keeping its side alignment.
         feed.translationY = dp(78).toFloat()
 
-        // Each compact resource card falls toward the destination icon and fades on arrival.
-        feed.post {
-            val itemCount = items.count { it.value > 0 }
-            for (index in 0 until itemCount) {
-                val row = feed.getChildAt(index)
-                row.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setStartDelay(index * 190L)
-                    .setDuration(760L)
-                    .setInterpolator(DecelerateInterpolator(1.35f))
-                    .withEndAction {
-                        row.animate().alpha(0f).setDuration(180L).start()
-                    }
-                    .start()
+        // Animate the already-built fixed template once, regardless of item count.
+        feed.animate()
+            .alpha(1f)
+            .translationY(dp(78).toFloat())
+            .setDuration(520L)
+            .setInterpolator(DecelerateInterpolator(1.35f))
+            .withEndAction {
+                feed.postDelayed({
+                    feed.animate().alpha(0f).setDuration(260L)
+                        .withEndAction { host.removeView(feed) }
+                        .start()
+                }, 1050L)
             }
-        }
-        feed.postDelayed({
-            feed.animate().alpha(0f).setDuration(420L)
-                .withEndAction { host.removeView(feed) }.start()
-        }, 2500L + items.size * 190L)
+            .start()
     }
+
     private fun setUpdateStatus(message: String) {
         runOnUiThread {
             updateStatus?.text = message
