@@ -698,8 +698,6 @@ class MainActivity : Activity() {
             minWidth = 0
             minimumWidth = 0
             setPadding(dp(6), dp(4), dp(6), dp(4))
-            insetTop = 0
-            insetBottom = 0
             // Кнопка поверх карточки не перекрывает её текстуру: только прозрачный фон и контур.
             background = GradientDrawable().apply {
                 cornerRadius = dp(7).toFloat()
