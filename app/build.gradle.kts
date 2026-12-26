@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val corrodeUiGeneratedRes = layout.buildDirectory.dir("generated/corrodeUi/res")
+val corrodeUiGeneratedRoot = layout.buildDirectory.dir("generated/corrodeUi")
 val releaseStoreFile = System.getenv("ANDROID_KEYSTORE_PATH")
 val rustorePushProjectId = providers.gradleProperty("rustorePushProjectId").orElse("").get()
 val escapedRuStoreProjectId = rustorePushProjectId
@@ -14,6 +16,8 @@ val escapedRuStoreProjectId = rustorePushProjectId
 android {
     namespace = "ru.oxide.offline"
     compileSdk = 35
+
+    sourceSets.getByName("main").res.srcDir(corrodeUiGeneratedRes)
 
     defaultConfig {
         applicationId = "ru.oxide.offline"
@@ -57,6 +61,34 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
+}
+
+val prepareCorrodeUiAssets by tasks.registering(Exec::class) {
+    group = "corrode"
+    description = "Prepares deterministic, normalized UI image resources before Android packaging."
+    inputs.dir("app/src/main/assets/item_icons")
+    inputs.dir("app/src/main/assets/armor_icons")
+    inputs.file("app/src/main/assets/gas_mask.png")
+    inputs.file("scripts/prepare_ui_assets.py")
+    outputs.dir(corrodeUiGeneratedRoot)
+    commandLine(
+        "python3",
+        rootProject.file("scripts/prepare_ui_assets.py").absolutePath,
+        "--output",
+        corrodeUiGeneratedRoot.get().asFile.absolutePath
+    )
+}
+
+val verifyCorrodeUiArchitecture by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Rejects runtime layout-fitting callbacks in CORRODE source."
+    inputs.dir("app/src/main/java")
+    inputs.file("scripts/check_ui_runtime_fitting.py")
+    commandLine("python3", rootProject.file("scripts/check_ui_runtime_fitting.py").absolutePath)
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(prepareCorrodeUiAssets, verifyCorrodeUiArchitecture)
 }
 
 dependencies {
