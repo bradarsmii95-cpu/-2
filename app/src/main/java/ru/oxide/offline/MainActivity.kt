@@ -693,7 +693,7 @@ class MainActivity : Activity() {
         val control = TextView(this).apply {
             text = symbol
             textSize = CorrodeTypography.Size.DISPLAY
-            gravity = Gravity.CENTER
+            setGravity(Gravity.CENTER)
             setTextColor(0xFFFFFFFF.toInt())
             contentDescription = description
             background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
