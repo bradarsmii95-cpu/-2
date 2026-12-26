@@ -69,6 +69,81 @@ kotlin {
     }
 }
 
+
+import java.awt.Color
+import java.awt.geom.Path2D
+import java.util.zip.ZipFile
+
+fun corrodeWritePng(image: BufferedImage, target: File) {
+    target.parentFile.mkdirs()
+    check(ImageIO.write(image, "png", target)) { "JDK PNG writer unavailable: $target" }
+    check(target.isFile && target.length() > 0) { "Failed to write prepared artwork: $target" }
+}
+
+fun corrodeIconImage(source: BufferedImage): BufferedImage {
+    val scale = minOf(512.0 / source.width, 512.0 / source.height, 1.0)
+    val width = maxOf(1, (source.width * scale).toInt())
+    val height = maxOf(1, (source.height * scale).toInt())
+    val output = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+    val graphics = output.createGraphics()
+    graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+    graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+    graphics.drawImage(source, 0, 0, width, height, null)
+    graphics.dispose()
+    return output
+}
+
+fun corrodeInstallHazmatLayers(repositoryRoot: File, outputDir: File) {
+    val sourceDir = File(repositoryRoot, "assets/characters/hazmat")
+    val skins = mapOf(
+        "blue" to "hazmatsuit_scientist.png",
+        "arctic" to "hazmatsuit_scientist_arctic.png"
+    )
+    val polygons = linkedMapOf(
+        "head" to listOf(438 to 24, 600 to 24, 642 to 90, 646 to 190, 620 to 258, 570 to 278, 470 to 270, 430 to 220, 425 to 100),
+        "torso" to listOf(390 to 218, 438 to 205, 480 to 235, 590 to 230, 650 to 205, 690 to 250, 710 to 420, 704 to 570, 670 to 665, 600 to 665, 470 to 650, 400 to 625, 380 to 500),
+        "arm_l_upper" to listOf(405 to 220, 450 to 225, 475 to 265, 445 to 345, 405 to 425, 360 to 495, 320 to 530, 285 to 515, 300 to 445, 335 to 350, 370 to 275),
+        "arm_l_forearm" to listOf(285 to 485, 330 to 505, 315 to 555, 292 to 620, 270 to 670, 245 to 670, 230 to 630, 242 to 560, 260 to 515),
+        "arm_r_upper" to listOf(620 to 220, 665 to 225, 710 to 280, 755 to 355, 790 to 430, 810 to 490, 780 to 525, 742 to 495, 710 to 430, 675 to 350, 640 to 295),
+        "arm_r_forearm" to listOf(770 to 465, 810 to 480, 832 to 535, 850 to 585, 850 to 625, 830 to 645, 805 to 620, 785 to 575, 770 to 525),
+        "leg_l_upper" to listOf(395 to 545, 470 to 555, 535 to 575, 545 to 720, 535 to 815, 490 to 860, 420 to 840, 390 to 760, 385 to 650),
+        "leg_l_lower" to listOf(415 to 785, 490 to 820, 505 to 900, 500 to 985, 490 to 1025, 445 to 1040, 410 to 1015, 395 to 960, 400 to 870),
+        "leg_r_upper" to listOf(525 to 560, 600 to 555, 690 to 545, 705 to 650, 700 to 770, 675 to 850, 610 to 865, 550 to 830, 525 to 740),
+        "leg_r_lower" to listOf(565 to 805, 650 to 820, 680 to 885, 690 to 960, 690 to 1005, 660 to 1035, 615 to 1030, 590 to 995, 575 to 925)
+    )
+    skins.forEach { (skin, filename) ->
+        val sourceFile = File(sourceDir, filename)
+        check(sourceFile.isFile) { "Missing hazmat artwork source: $sourceFile" }
+        val source = ImageIO.read(sourceFile) ?: error("Unsupported hazmat artwork: $sourceFile")
+        check(source.width == 1080 && source.height == 1080) { "Unexpected hazmat image size: ${source.width}x${source.height}" }
+        val sourcePixels = source.getRGB(0, 0, source.width, source.height, null, 0, source.width)
+        polygons.forEach { (part, points) ->
+            val mask = BufferedImage(source.width, source.height, BufferedImage.TYPE_BYTE_GRAY)
+            val path = Path2D.Double()
+            points.forEachIndexed { index, point ->
+                if (index == 0) path.moveTo(point.first.toDouble(), point.second.toDouble())
+                else path.lineTo(point.first.toDouble(), point.second.toDouble())
+            }
+            path.closePath()
+            val maskGraphics = mask.createGraphics()
+            maskGraphics.color = Color.WHITE
+            maskGraphics.fill(path)
+            maskGraphics.dispose()
+            val maskRaster = mask.raster
+            val layerPixels = sourcePixels.copyOf()
+            for (index in layerPixels.indices) {
+                val coverage = maskRaster.getSample(index % source.width, index / source.width, 0)
+                val alpha = layerPixels[index] ushr 24
+                val maskedAlpha = alpha * coverage / 255
+                layerPixels[index] = (layerPixels[index] and 0x00ffffff) or (maskedAlpha shl 24)
+            }
+            val layer = BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB)
+            layer.setRGB(0, 0, source.width, source.height, layerPixels, 0, source.width)
+            corrodeWritePng(layer, File(outputDir, "hazmat_${skin}_${part}.png"))
+        }
+    }
+}
+
 val prepareCorrodeUiAssets by tasks.registering {
     group = "corrode"
     description = "Prepares normalized UI image resources using the JDK before Android packaging."
@@ -130,8 +205,107 @@ val prepareCorrodeUiAssets by tasks.registering {
             check(ImageIO.write(prepared, "png", File(drawable, name))) { "JDK PNG writer unavailable" }
             manifest += "${source.relativeTo(projectDir).invariantSeparatorsPath} -> $name"
         }
-        File(outputRoot, "corrode_ui_manifest.txt").writeText(manifest.joinToString("\n") + "\n")
-        logger.lifecycle("Prepared ${manifest.size} CORRODE UI images with JDK ImageIO.")
+                File(outputRoot, "corrode_ui_manifest.txt").writeText(manifest.joinToString("\n") + "\n")
+
+        val archives = listOf("Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip", "шмот.zip")
+        var installedCount = 0
+        val archiveIconNames = mutableSetOf<String>()
+        archives.forEach { archiveName ->
+            val archive = rootProject.file(archiveName)
+            check(archive.isFile) { "Missing game icon archive: $archiveName" }
+            ZipFile(archive).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory || !entry.name.lowercase().endsWith(
+                            listOf(".png", ".jpg", ".jpeg", ".webp").any { entry.name.lowercase().endsWith(it) }.let { if (it) entry.name.substringAfterLast('.', "").lowercase().let { ext -> ".$ext" } else "" }
+                        )) continue
+                    val rawStem = File(entry.name).nameWithoutExtension.lowercase()
+                    val stem = rawStem.replace(Regex("[^a-z0-9]+"), "_").trim('_')
+                    if (stem.isBlank() || stem == "box_wooden_large") continue
+                    val decoded = zip.getInputStream(entry).use { ImageIO.read(it) }
+                        ?: error("Unsupported image in $archiveName: ${entry.name}")
+                    val target = File(drawable, "icon_${stem}.png")
+                    corrodeWritePng(corrodeIconImage(decoded), target)
+                    archiveIconNames += stem
+                    installedCount++
+                }
+            }
+        }
+
+        fun applySelectedArtwork(sourceRelative: String, targetName: String) {
+            val source = rootProject.file(sourceRelative)
+            check(source.isFile) { "Missing selected artwork: $source" }
+            val decoded = ImageIO.read(source) ?: error("Unsupported selected artwork: $source")
+            corrodeWritePng(corrodeIconImage(decoded), File(drawable, targetName))
+            logger.lifecycle("Applied selected artwork: $sourceRelative -> $targetName")
+        }
+
+        listOf(
+            "rifle.semiauto.png" to "icon_rifle_semiauto.png",
+            "pistol.semiauto.png" to "icon_pistol_semiauto.png",
+            "pistol.revolver.png" to "icon_pistol_revolver.png",
+            "ammo.rocket.basic.png" to "icon_ammo_rocket_basic.png",
+            "smg.2.png" to "icon_smg.png",
+            "speargun.png" to "icon_harpoon.png",
+            "speargun.spear.png" to "icon_ammo_harpoon.png"
+        ).forEach { (source, target) -> applySelectedArtwork("app/src/main/assets/item_icons/$source", target) }
+
+        val aliases = mapOf(
+            "bow" to "bow_hunting", "large_furnace" to "furnace_large", "c4" to "explosive_timed",
+            "satchel" to "explosive_satchel", "molotov" to "grenade_molotov", "ak47" to "rifle_ak",
+            "medkit" to "largemedkit", "syringe" to "syringe_medical", "knife" to "knife_combat",
+            "pickaxe_stone" to "stone_pickaxe", "revolver" to "pistol_revolver",
+            "semi_rifle" to "rifle_semiauto", "smg" to "smg"
+        )
+        aliases.forEach { (alias, source) ->
+            val sourceFile = File(drawable, "icon_${source}.png")
+            val targetFile = File(drawable, "icon_${alias}.png")
+            if (sourceFile.isFile && !targetFile.exists()) sourceFile.copyTo(targetFile)
+        }
+
+        val iconCandidates = mapOf(
+            "rocket" to listOf("ammo_rocket_basic", "rocket", "rocket_ammo"),
+            "ammo_rocket_basic" to listOf("rocket", "ammo_rocket_basic", "rocket_ammo"),
+            "arrow" to listOf("arrow_wooden", "arrow"),
+            "ammo_556" to listOf("ammo_rifle", "ammo_rifle_556", "ammo_556"),
+            "ammo_pistol" to listOf("ammo_pistol", "ammo_pistol_9mm", "ammo_9mm"),
+            "revolver" to listOf("pistol_beretta", "pistol_deagle", "pistol_revolver", "revolver")
+        )
+        iconCandidates.forEach { (alias, candidates) ->
+            val target = File(drawable, "icon_${alias}.png")
+            if (!target.exists()) candidates.firstOrNull { File(drawable, "icon_${it}.png").isFile }?.let {
+                File(drawable, "icon_${it}.png").copyTo(target)
+            }
+        }
+
+        listOf("bow", "c4", "satchel", "molotov", "ak47", "revolver", "smg").forEach { required ->
+            val target = File(drawable, "icon_${required}.png")
+            check(target.isFile && target.length() > 0) { "Missing mapped game icon: $required" }
+        }
+        listOf("arrow", "ammo_556", "ammo_pistol").forEach { optional ->
+            if (!File(drawable, "icon_${optional}.png").isFile) logger.lifecycle("NOTICE: $optional artwork absent; UI placeholder retained.")
+        }
+
+        val furnace = File(drawable, "icon_furnace.png")
+        if (!furnace.exists()) {
+            listOf("furnace_small", "furnace_icon", "furnace_wood", "furnace").firstOrNull {
+                File(drawable, "icon_${it}.png").isFile
+            }?.let { File(drawable, "icon_${it}.png").copyTo(furnace) }
+        }
+
+        applySelectedArtwork("app/src/main/assets/gas_mask.png", "icon_hazmatsuit.png")
+        mapOf(
+            "burlap.headwrap.png" to "icon_armor_cloth.png",
+            "coffeecan.helmet.png" to "icon_armor_roadsign.png",
+            "wood.armor.helmet.png" to "icon_armor_wood.png",
+            "metal.facemask.png" to "icon_armor_metal.png"
+        ).forEach { (source, target) -> applySelectedArtwork("app/src/main/assets/armor_icons/$source", target) }
+        applySelectedArtwork("app/src/main/assets/item_icons/diving.wetsuit.png", "icon_diving_suit.png")
+
+        corrodeInstallHazmatLayers(rootProject.projectDir, drawable)
+        logger.lifecycle("Prepared $installedCount archived game icons and selected CORRODE artwork with Kotlin/JDK ImageIO.")
+
     }
 }
 
