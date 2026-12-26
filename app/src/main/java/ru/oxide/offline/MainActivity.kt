@@ -661,15 +661,19 @@ class MainActivity : Activity() {
     private fun cleanDisplayText(value: String): String =
         value.replace(Regex("[\\p{So}\\uFE0F\\u200D]"), "").replace(Regex("\\s{2,}"), " ").trim()
 
-    private fun button(text: String, selected: Boolean = false, transparent: Boolean = false, action: () -> Unit): Button =
+    private fun button(text: String, selected: Boolean = false, transparent: Boolean = true, action: () -> Unit): Button =
         Button(this).apply {
             this.text = cleanDisplayText(text)
             isAllCaps = false
             textSize = CorrodeTypography.Size.REPORT
             setTextColor(0xFFFFFFFF.toInt())
             typeface = primaryUiTypeface
-            // Кнопки используют ту же 2K-текстуру, но плотнее, чем обычные плитки.
-            background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
+            // Кнопка поверх карточки не перекрывает её текстуру: только прозрачный фон и контур.
+            background = GradientDrawable().apply {
+                cornerRadius = dp(7).toFloat()
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(1), if (selected) 0xFFFF8738.toInt() else 0xCC9AA8AD.toInt())
+            }
             setCardClickListener(this) { action() }
         }
 
@@ -881,7 +885,7 @@ class MainActivity : Activity() {
             messageNotice = ImageView(this).apply {
                 setImageResource(R.drawable.messages_cassette)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(7), dp(7), dp(7), dp(7))
+                setPadding(dp(2), dp(2), dp(2), dp(2))
                 background = GradientDrawable().apply {
                     setColor(0xE620292D.toInt())
                     cornerRadius = dp(9).toFloat()
@@ -1550,12 +1554,10 @@ class MainActivity : Activity() {
             isAllCaps = false
             isClickable = true
             isFocusable = true
-            background = if (page == "craft" || page == "base") {
-                corrodeTileBackground(idleOpacity = 220, selectedOpacity = 235)
-            } else GradientDrawable().apply {
+            background = GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 cornerRadius = dp(7).toFloat()
-                setStroke(dp(1).coerceAtLeast(1), 0xCC000000.toInt())
+                setStroke(dp(1), 0xCC9AA8AD.toInt())
             }
             setPadding(dp(5), 0, dp(5), 0)
             setCardClickListener(this) { action() }
@@ -2848,9 +2850,9 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = description
             setBackgroundColor(Color.TRANSPARENT)
-            // Иконка занимает 80% доступной области: по 10% свободного поля с каждой стороны.
+            // Единый стандарт всех игровых иконок: 5% свободного поля от края.
             addOnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
-                val inset = (minOf(right - left, bottom - top) * 0.10f).toInt().coerceAtLeast(dp(1))
+                val inset = (minOf(right - left, bottom - top) * 0.05f).toInt().coerceAtLeast(dp(1))
                 if (view.paddingLeft != inset || view.paddingTop != inset ||
                     view.paddingRight != inset || view.paddingBottom != inset
                 ) {
