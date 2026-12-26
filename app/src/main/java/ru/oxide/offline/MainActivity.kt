@@ -845,7 +845,7 @@ class MainActivity : Activity() {
         // Используем обычный TextView вместо системной Button: никаких скрытых min-height/insets.
         val installedReleaseVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
         val updateButton = TextView(this).apply {
-            text = "↻ Обновить\\nv$installedReleaseVersion"
+            text = "↻ Обновить\nv$installedReleaseVersion"
             textSize = CorrodeTypography.Size.COMPACT
             typeface = primaryUiTypeface
             setTextColor(Color.WHITE)
@@ -864,7 +864,7 @@ class MainActivity : Activity() {
             contentDescription = "Обновить. Установленная версия CORRODE: $installedReleaseVersion"
             setCardClickListener(this) { checkForUpdates() }
         }
-        updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(108), dp(36)))
+        updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(108), dp(25)))
         if (page == "island") {
             // Компактная кнопка и номер версии остаются внутри отступов карточки HUD.
             header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(40)))
