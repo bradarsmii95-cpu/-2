@@ -785,7 +785,7 @@ class MainActivity : Activity() {
             maxLines = 3
         }
         val updateRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
         }
         val updateButton = button("↻ Обновить", transparent = true) { checkForUpdates() }.apply {
@@ -798,9 +798,19 @@ class MainActivity : Activity() {
             isSingleLine = true
             alpha = 0.8f
         }
-        updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(124), dp(36)))
+        updateRow.addView(updateButton, LinearLayout.LayoutParams(dp(124), dp(24)))
+        val installedReleaseVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+        updateRow.addView(TextView(this).apply {
+            text = "v$installedReleaseVersion"
+            textSize = CorrodeTypography.Size.COMPACT
+            setTextColor(0xFFB8D5D0.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+            alpha = 0.85f
+            contentDescription = "Установленная версия CORRODE: $installedReleaseVersion"
+        }, LinearLayout.LayoutParams(dp(124), dp(14)))
         if (page == "island") {
-            // Main-screen HUD: 44dp title row + 40dp update row = 84dp content height.
+            // Версия установлена постоянно под кнопкой обновления, без открытия проверки.
             header.addView(updateRow, LinearLayout.LayoutParams(-1, dp(40)))
         } else if (page == "craft") {
             // Workbench tiers are listed vertically, matching the Base HUD text scale.
