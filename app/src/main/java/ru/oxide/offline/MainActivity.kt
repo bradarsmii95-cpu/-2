@@ -45,8 +45,8 @@ import android.widget.SeekBar
 import android.widget.TextView
 import kotlin.math.roundToInt
 
-private val CORRODE_DISPLAY_SYMBOLS = Regex("""[\\p{So}\\uFE0F\\u200D]""")
-private val CORRODE_DISPLAY_SPACES = Regex("""\\s{2,}""")
+private val CORRODE_DISPLAY_SYMBOLS = Regex("""[\p{So}\uFE0F\u200D]""")
+private val CORRODE_DISPLAY_SPACES = Regex("""\s{2,}""")
 
 // Startup intro video is bundled as res/raw/corrode_intro.mp4.
 class MainActivity : Activity() {
