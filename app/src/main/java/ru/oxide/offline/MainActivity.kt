@@ -251,9 +251,13 @@ class MainActivity : Activity() {
                 )
         }
 
+        video.setZOrderOnTop(false)
         video.setOnPreparedListener { player ->
             introPrepared = true
             videoFrame.setVideoSize(player.videoWidth, player.videoHeight)
+            // SurfaceView can otherwise cover sibling controls on some devices.
+            skipIntroButton.bringToFront()
+            skipIntroButton.invalidate()
             player.isLooping = false
             player.setVolume(1f, 1f)
             android.util.Log.i(
@@ -447,13 +451,21 @@ class MainActivity : Activity() {
             )
     }
 
+    // Большие фоновые изображения декодируются один раз, а не при каждом render().
+    // Повторное создание экранов использует уже готовые Bitmap и не блокирует UI декодированием.
+    private val backgroundBitmapCache = mutableMapOf<Int, Bitmap>()
+
     private fun loadBackground(resourceId: Int, alphaValue: Int): BitmapDrawable? {
         return try {
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = 4
-                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
-            }
-            val bitmap = BitmapFactory.decodeResource(resources, resourceId, options) ?: return null
+            val bitmap = backgroundBitmapCache[resourceId] ?: run {
+                val options = BitmapFactory.Options().apply {
+                    inSampleSize = 4
+                    inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                }
+                BitmapFactory.decodeResource(resources, resourceId, options)?.also {
+                    backgroundBitmapCache[resourceId] = it
+                }
+            } ?: return null
             BitmapDrawable(resources, bitmap).apply {
                 gravity = Gravity.FILL
                 alpha = alphaValue
