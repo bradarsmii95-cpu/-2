@@ -182,7 +182,7 @@ val generateCorrodeDrawableRegistry by tasks.registering {
 val verifyCorrodeUiArchitecture by tasks.registering {
     group = "verification"
     description = "Rejects post-layout visual fitting callbacks in Kotlin source."
-    val kotlinSources = fileTree("app/src/main/java") { include("**/*.kt") }
+    val kotlinSources = fileTree("src/main/java") { include("**/*.kt") }
     inputs.files(kotlinSources)
     doLast {
         val forbidden = listOf(
@@ -198,7 +198,7 @@ val verifyCorrodeUiArchitecture by tasks.registering {
         kotlinSources.files.forEach { source ->
             source.readLines().forEachIndexed { index, line ->
                 if (forbidden.any { it.containsMatchIn(line) }) {
-                    violations += "${source.relativeTo(projectDir).invariantSeparatorsPath}:${index + 1}: forbidden post-layout fitting API"
+                    violations += "${source.relativeTo(projectDir).invariantSeparatorsPath}:${index + 1}: forbidden runtime UI fitting/resource lookup API"
                 }
             }
         }
