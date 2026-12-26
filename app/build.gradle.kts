@@ -1,7 +1,10 @@
 import java.awt.AlphaComposite
+import java.awt.Color
 import java.awt.RenderingHints
+import java.awt.geom.Path2D
 import java.awt.image.BufferedImage
 import java.io.File
+import java.util.zip.ZipFile
 import javax.imageio.ImageIO
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -68,11 +71,6 @@ kotlin {
         jvmTarget.set(JvmTarget.JVM_17)
     }
 }
-
-
-import java.awt.Color
-import java.awt.geom.Path2D
-import java.util.zip.ZipFile
 
 fun corrodeWritePng(image: BufferedImage, target: File) {
     target.parentFile.mkdirs()
