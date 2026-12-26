@@ -167,13 +167,13 @@ val generateCorrodeDrawableRegistry by tasks.registering {
         check(names.isNotEmpty()) { "No drawable resources found for the CORRODE registry." }
         val output = corrodeDrawableRegistryDir.get().file("ru/oxide/offline/CorrodeDrawableRegistry.kt").asFile
         output.parentFile.mkdirs()
-        val entries = names.joinToString(",\n") { name -> "        \\"$name\\" to R.drawable.$name" }
+        val entries = names.joinToString(",\n") { name -> "        \"$name\" to R.drawable.$name" }
         output.writeText(
-            "package ru.oxide.offline\\n\\n" +
-            "internal object CorrodeDrawableRegistry {\\n" +
-            "    private val ids: Map<String, Int> = mapOf(\\n$entries\\n    )\\n" +
-            "    fun id(name: String): Int = ids[name] ?: 0\\n" +
-            "}\\n"
+            "package ru.oxide.offline\n\n" +
+            "internal object CorrodeDrawableRegistry {\n" +
+            "    private val ids: Map<String, Int> = mapOf(\n$entries\n    )\n" +
+            "    fun id(name: String): Int = ids[name] ?: 0\n" +
+            "}\n"
         )
         logger.lifecycle("Generated compile-time drawable registry: ${names.size} resources.")
     }
