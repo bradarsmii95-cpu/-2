@@ -214,7 +214,6 @@ val prepareCorrodeUiAssets by tasks.registering {
 
         val archives = listOf("Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip", "шмот.zip")
         var installedCount = 0
-        val archiveIconNames = mutableSetOf<String>()
         archives.forEach { archiveName ->
             val archive = rootProject.file(archiveName)
             check(archive.isFile) { "Missing game icon archive: $archiveName" }
@@ -231,7 +230,6 @@ val prepareCorrodeUiAssets by tasks.registering {
                         ?: error("Unsupported image in $archiveName: ${entry.name}")
                     val target = File(drawable, "icon_${stem}.png")
                     corrodeWritePng(corrodeIconImage(decoded), target)
-                    archiveIconNames += stem
                     installedCount++
                 }
             }
@@ -397,3 +395,4 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 // CORRODE release marker: pixel-art storage crate resource source corrected.
+// All game artwork preparation is performed by Kotlin Gradle tasks with JDK ImageIO.
