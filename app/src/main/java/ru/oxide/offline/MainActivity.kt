@@ -681,6 +681,29 @@ class MainActivity : Activity() {
         return resources.getDrawable(resourceId, theme).mutate()
     }
 
+    // Единый размер и оформление быстрых кнопок верхнего хаба главного экрана.
+    private fun addMainHubAction(
+        target: FrameLayout,
+        symbol: String,
+        description: String,
+        gravity: Int,
+        rightMargin: Int = 0,
+        action: () -> Unit
+    ) {
+        val control = TextView(this).apply {
+            text = symbol
+            textSize = CorrodeTypography.Size.DISPLAY
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            contentDescription = description
+            background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
+            setCardClickListener(this) { action() }
+        }
+        target.addView(control, FrameLayout.LayoutParams(dp(44), dp(44), gravity).apply {
+            this.rightMargin = rightMargin
+        })
+    }
+
     private fun render() {
         storageTransferSliderPopup?.dismiss()
         storageTransferSliderPopup = null
@@ -709,28 +732,12 @@ class MainActivity : Activity() {
         header.clipToOutline = true
         if (page == "island") {
             val titleRow = FrameLayout(this)
-            val eventsButton = TextView(this).apply {
-                text = "📡"
-                textSize = CorrodeTypography.Size.DISPLAY
-                gravity = Gravity.CENTER
-                setTextColor(0xFFFFFFFF.toInt())
-                contentDescription = "События острова"
-                background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-                setCardClickListener(this) { showEventsDialog() }
+            addMainHubAction(titleRow, "📡", "События острова", Gravity.END or Gravity.CENTER_VERTICAL, dp(49)) {
+                showEventsDialog()
             }
-            titleRow.addView(eventsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-                rightMargin = dp(49)
-            })
-            val settingsButton = TextView(this).apply {
-                text = "⚙"
-                textSize = CorrodeTypography.Size.DISPLAY
-                gravity = Gravity.CENTER
-                setTextColor(0xFFFFFFFF.toInt())
-                contentDescription = "Настройки"
-                background = corrodeTileBackground(idleOpacity = 205, selectedOpacity = 220)
-                setCardClickListener(this) { showSettingsDialog() }
+            addMainHubAction(titleRow, "⚙", "Настройки", Gravity.END or Gravity.CENTER_VERTICAL) {
+                showSettingsDialog()
             }
-            titleRow.addView(settingsButton, FrameLayout.LayoutParams(dp(44), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
             header.addView(titleRow, LinearLayout.LayoutParams(-1, dp(44)))
         }
         // Здоровье и параметры базы отображаются только в HUD вкладки «База».
@@ -779,7 +786,7 @@ class MainActivity : Activity() {
         }
         val updateRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
         }
         val updateButton = button("↻ Обновить", transparent = true) { checkForUpdates() }.apply {
             textSize = CorrodeTypography.Size.BODY
