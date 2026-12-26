@@ -210,6 +210,10 @@ val prepareCorrodeUiAssets by tasks.registering {
         }
                 File(outputRoot, "corrode_ui_manifest.txt").writeText(manifest.joinToString("\n") + "\n")
 
+        // Existing Android drawable files take precedence over archive copies with the same resource name.
+        val existingDrawableNames = fileTree(file("src/main/res")) { include("drawable*/**/*") }
+            .files.map { it.name.substringBeforeLast('.') }.toSet()
+
         val archives = listOf("Айтемы.zip", "Компоненты.zip", "Ресурсы.zip", "объекты ,структуры.zip", "шмот.zip")
         var installedCount = 0
         archives.forEach { archiveName ->
@@ -223,7 +227,7 @@ val prepareCorrodeUiAssets by tasks.registering {
                     if (entry.isDirectory || !listOf(".png", ".jpg", ".jpeg", ".webp").any { lowerEntryName.endsWith(it) }) continue
                     val rawStem = File(entry.name).nameWithoutExtension.lowercase()
                     val stem = rawStem.replace(Regex("[^a-z0-9]+"), "_").trim('_')
-                    if (stem.isBlank() || stem == "box_wooden_large") continue
+                    if (stem.isBlank() || stem == "box_wooden_large" || "icon_$stem" in existingDrawableNames) continue
                     val decoded = zip.getInputStream(entry).use { ImageIO.read(it) }
                         ?: error("Unsupported image in $archiveName: ${entry.name}")
                     val target = File(drawable, "icon_${stem}.png")
