@@ -668,7 +668,8 @@ class MainActivity : Activity() {
             setTextColor(color)
             typeface = if (bold) primaryUiTypeface else descriptionTypeface
             if (bold) setTypeface(primaryUiTypeface, Typeface.BOLD)
-            setPadding(dp(2), dp(5), dp(2), dp(5))
+            includeFontPadding = false
+            setPadding(dp(2), dp(3), dp(2), dp(3))
         }
 
     private fun descriptionLabel(text: String, size: Float = CorrodeTypography.Size.BODY, bold: Boolean = false, color: Int = 0xFFB8C6CB.toInt()): TextView =
@@ -691,6 +692,14 @@ class MainActivity : Activity() {
             textSize = CorrodeTypography.Size.REPORT
             setTextColor(0xFFFFFFFF.toInt())
             typeface = primaryUiTypeface
+            includeFontPadding = false
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            insetTop = 0
+            insetBottom = 0
             // Кнопка поверх карточки не перекрывает её текстуру: только прозрачный фон и контур.
             background = GradientDrawable().apply {
                 cornerRadius = dp(7).toFloat()
@@ -937,12 +946,7 @@ class MainActivity : Activity() {
                 contentDescription = "Оперативные сообщения"
                 setCardClickListener(this) { showBattleMessages() }
             }
-            messageNotice = ImageView(this).apply {
-                setImageResource(R.drawable.messages_cassette)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "Кассета оперативных сообщений"
-                setBackgroundColor(Color.TRANSPARENT)
-            }
+            messageNotice = cardIcon(R.drawable.messages_cassette, "Кассета оперативных сообщений")
             cassetteButton.addView(messageNotice, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
             updateBattleMessageNotice()
             screen.addView(cassetteButton, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.LEFT).apply {
@@ -2826,12 +2830,7 @@ class MainActivity : Activity() {
                 }
             }
             val iconId = itemIconDrawable(id)
-            val icon = ImageView(this).apply {
-                setImageResource(if (iconId != 0) iconId else R.drawable.ic_item_placeholder)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(1), dp(1), dp(1), dp(1))
-                contentDescription = itemNames[id] ?: id
-            }
+            val icon = cardIcon(if (iconId != 0) iconId else R.drawable.ic_item_placeholder, itemNames[id] ?: id)
             row.addView(icon, LinearLayout.LayoutParams(dp(24), dp(24)).apply {
                 rightMargin = dp(6)
             })
@@ -2849,12 +2848,7 @@ class MainActivity : Activity() {
             itemIconDrawable("box_wooden_large")
         }
         if (destinationIcon != 0) {
-            val destination = ImageView(this).apply {
-                setImageResource(destinationIcon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(2), dp(2), dp(2), dp(2))
-                contentDescription = if (fromStorage) "Рюкзак" else "Склад"
-            }
+            val destination = cardIcon(destinationIcon, if (fromStorage) "Рюкзак" else "Склад")
             feed.addView(destination, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
                 topMargin = dp(8)
             })
@@ -2867,20 +2861,11 @@ class MainActivity : Activity() {
         })
         feed.translationY = dp(46).toFloat()
 
-        // Animate the already-built fixed template once, regardless of item count.
-        feed.animate()
-            .alpha(1f)
-            .translationY(dp(78).toFloat())
-            .setDuration(520L)
-            .setInterpolator(DecelerateInterpolator(1.35f))
-            .withEndAction {
-                feed.postDelayed({
-                    feed.animate().alpha(0f).setDuration(260L)
-                        .withEndAction { host.removeView(feed) }
-                        .start()
-                }, 1050L)
-            }
-            .start()
+        // Keep transfer feedback static: avoid per-transaction property animation,
+        // frame callbacks and extra GPU composition on the inventory screen.
+        feed.alpha = 1f
+        feed.translationY = 0f
+        feed.postDelayed({ host.removeView(feed) }, 1750L)
     }
 
     private fun setUpdateStatus(message: String) {
@@ -2900,15 +2885,9 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = description
             setBackgroundColor(Color.TRANSPARENT)
-            // Единый стандарт всех игровых иконок: 5% свободного поля от края.
-            addOnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
-                val inset = (minOf(right - left, bottom - top) * 0.05f).toInt().coerceAtLeast(dp(1))
-                if (view.paddingLeft != inset || view.paddingTop != inset ||
-                    view.paddingRight != inset || view.paddingBottom != inset
-                ) {
-                    view.setPadding(inset, inset, inset, inset)
-                }
-            }
+            // Геометрия иконки фиксируется до показа: никаких layout-listener,
+            // пересчётов padding и повторных измерений во время работы APK.
+            setPadding(dp(2), dp(2), dp(2), dp(2))
         }
     }
 
