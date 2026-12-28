@@ -1,0 +1,31 @@
+name: Convert voice note
+on:
+  push:
+    branches:
+      - icon-inbox
+    paths:
+      - '.github/workflows/convert-awb.yml'
+      - 'incoming-icons/voiceЭйрону.awb'
+permissions:
+  contents: read
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out inbox
+        uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Convert AMR-WB to WAV
+        run: |
+          ffmpeg -y -i "incoming-icons/voiceЭйрону.awb" -ac 1 -ar 24000 -c:a pcm_s16le "/tmp/voiceЭйрону.wav"
+          test -s "/tmp/voiceЭйрону.wav"
+      - name: Upload converted audio
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-eyronu-wav
+          path: /tmp/voiceЭйрону.wav
+          if-no-files-found: error
+          retention-days: 7
