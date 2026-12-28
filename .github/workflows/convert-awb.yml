@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/convert-awb.yml'
       - 'incoming-icons/voiceЭйрону.awb'
+      - '.github/workflows/trigger-convert.txt'
 permissions:
   contents: read
 jobs:
